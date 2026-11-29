@@ -1,0 +1,150 @@
+// Confere as medidas, as regras e a checagem de foto com casos de resultado conhecido.
+// Uso: node tools/test_core.js
+const fs = require('fs');
+const path = require('path');
+
+const file = process.argv[2] || path.join(__dirname, '..', 'app', 'umero-proximal-rx.html');
+const html = fs.readFileSync(file, 'utf8');
+const m0 = { exports: {} };
+new Function('module', html.match(/<script id="core">([\s\S]*?)<\/script>/)[1])(m0);
+const C = m0.exports;
+
+try { new Function(html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1]); console.log('ok   script da interface: sintaxe'); }
+catch (e) { console.log('FAIL script da interface: ' + e.message); process.exitCode = 1; }
+
+let fail = 0;
+const near = (a, b, t) => Math.abs(a - b) <= t;
+const chk = (name, ok, got) => { if (!ok) fail++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + name + ' -> ' + got); };
+
+// --- medidas no desenho de exemplo
+const ms = C.computeMeasures(C.SAMPLE_PTS, { headDiameterMm: 46 });
+chk('AP ângulo ~108', near(ms.nsa, 108, 0.3), ms.nsa.toFixed(2));
+chk('AP DTI ~1,32', near(ms.dti, 1.3208, 0.002), ms.dti.toFixed(4));
+chk('AP calcar ~10,9 mm', near(ms.calcarMm, 10.93, 0.1), ms.calcarMm.toFixed(2));
+chk('AP dobradiça ~4,0 mm', near(ms.hingeMm, 4.0, 0.05), ms.hingeMm.toFixed(2));
+chk('AP translação ~14,8% medial', near(ms.translPct, 14.8, 0.2) && ms.translDir === 'medial', ms.translPct.toFixed(2) + ' ' + ms.translDir);
+chk('AP tuberosidade ~6,0 mm', near(ms.gtMm, 5.96, 0.05), ms.gtMm.toFixed(2));
+chk('perfil angulação ~30, ápice anterior', near(ms.pfAng, 30, 0.2) && ms.pfApex === 'anterior', ms.pfAng.toFixed(2) + ' ' + ms.pfApex);
+chk('perfil translação ~17,7%', near(ms.pfTranslPct, 17.7, 0.3), ms.pfTranslPct.toFixed(2));
+
+// --- AP construído, direito e esquerdo
+function buildAP(theta, mirror) {
+  const t = theta * Math.PI / 180, sx = mirror ? -1 : 1;
+  const h = { x: Math.sin(t) * sx, y: Math.cos(t) }, n = { x: -h.y * sx, y: h.x * sx };
+  const N = { x: 500 + 20 * sx, y: 400 }, a = 140;
+  return { H1: { x: N.x - n.x * a * sx, y: N.y - n.y * a * sx }, H2: { x: N.x + n.x * a * sx, y: N.y + n.y * a * sx }, H3: { x: N.x + h.x * 100, y: N.y + h.y * 100 },
+    P1: { x: 500 - 70 * sx, y: 700 }, P2: { x: 500 + 70 * sx, y: 700 }, X1: { x: 500 - 68 * sx, y: 1000 }, X2: { x: 500 - 48 * sx, y: 1000 }, X3: { x: 500 + 48 * sx, y: 1000 }, X4: { x: 500 + 68 * sx, y: 1000 } };
+}
+for (const [th, mir] of [[135, false], [135, true], [95, false], [160, true], [80, false]]) {
+  const r = C.computeMeasures(buildAP(th, mir), {});
+  chk('AP construído ' + th + '°' + (mir ? ' espelhado' : ''), near(r.nsa, th, 0.01), r.nsa.toFixed(3));
+}
+
+// --- perfil construído: cabeça inclinada "ang" graus para posterior (+x) ou anterior (-x), eixo vertical
+function buildPF(ang, toPosterior, shift) {
+  const t = ang * Math.PI / 180, sx = toPosterior ? 1 : -1;
+  const h = { x: Math.sin(t) * sx, y: -Math.cos(t) }, b = { x: -h.y, y: h.x };   // b: da borda anterior (-x) para a posterior (+x)
+  const Mb = { x: 500 + (shift || 0), y: 600 }, half = 90;
+  return { L1: { x: Mb.x - b.x * half, y: Mb.y - b.y * half }, L2: { x: Mb.x + b.x * half, y: Mb.y + b.y * half },
+    Q1: { x: 430, y: 800 }, Q2: { x: 570, y: 800 }, Q3: { x: 430, y: 1150 }, Q4: { x: 570, y: 1150 } };
+}
+let r = C.computeMeasures(buildPF(50, true, 0), {});
+chk('perfil 50° para posterior -> ápice anterior', near(r.pfAng, 50, 0.01) && r.pfApex === 'anterior' && near(r.pfTranslPct, 0, 0.01), r.pfAng.toFixed(2) + ' ' + r.pfApex + ' ' + r.pfTranslPct.toFixed(2));
+r = C.computeMeasures(buildPF(20, false, 0), {});
+chk('perfil 20° para anterior -> ápice posterior', near(r.pfAng, 20, 0.01) && r.pfApex === 'posterior', r.pfAng.toFixed(2) + ' ' + r.pfApex);
+r = C.computeMeasures(buildPF(0, true, 160), {});
+chk('perfil alinhado, deslocado 160 px -> 100%', near(r.pfAng, 0, 0.01) && r.pfApex === undefined && near(r.pfTranslPct, 100, 0.01), r.pfAng.toFixed(2) + ' ' + r.pfTranslPct.toFixed(2));
+chk('pontos colineares -> sem cabeça', C.computeMeasures({ H1: { x: 0, y: 0 }, H2: { x: 1, y: 1 }, H3: { x: 2, y: 2 } }, {}).head === undefined, 'ok');
+
+// --- regras
+const F0 = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: true };
+const ev = (m, f, c) => C.evaluate({ m, f: Object.assign({}, F0, f), c: Object.assign({ idade: null }, c) });
+r = ev(ms, {}, { idade: 72 });
+chk('72 anos, exemplo -> não operatório', r.level === 'ok' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.level + ' ' + r.fired.join(','));
+r = ev(ms, {}, { idade: 40 });
+chk('40 anos, exemplo -> discutir cirurgia', r.level === 'warn' && r.fired.includes('R13b'), r.title + ' | ' + r.desvio.join(','));
+r = ev(ms, { lux: 'posterior' }, { idade: 72 });
+chk('luxação -> urgente', r.level === 'crit' && r.fired.includes('R02'), r.level);
+r = ev(ms, {}, {});
+chk('sem idade -> faltam dados', r.level === 'na', r.title);
+r = ev({}, {}, { idade: 35 });
+chk('35 anos sem medidas -> faltam dados', r.level === 'na', r.title);
+r = ev(Object.assign({}, ms, { pfTranslPct: 120 }), {}, { idade: 70 });
+chk('70 anos, sem contato só no perfil -> exceção', r.level === 'warn' && r.fired.includes('R05') && r.fired.includes('R19'), r.title);
+r = ev({ nsa: 134, translPct: 5, pfAng: 52 }, { fx_tm: false }, { idade: 45 });
+chk('45 anos, só angulação no perfil 52° -> discutir cirurgia', r.level === 'warn' && r.desvio.join() === 'angulação no perfil' && r.fired.includes('R23'), r.title + ' | ' + r.desvio.join(','));
+r = ev({ nsa: 134, translPct: 5, pfAng: 20 }, { fx_tm: false }, { idade: 45 });
+chk('45 anos sem desvio -> não operatório', r.level === 'ok' && r.fired.includes('R13c') && r.fired.includes('R20'), r.level);
+r = ev(ms, { v_y: false }, { idade: 72 });
+chk('só AP -> pede perfil ou axilar', r.fired.includes('R04') && !r.fired.includes('R04c'), r.fired.filter(x => x.startsWith('R04')).join(','));
+
+// --- checagem da foto
+function img(w, h, fn) { const a = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = fn(x, y); return a; }
+const sharp = img(200, 200, (x, y) => ((x >> 3) + (y >> 3)) % 2 ? 180 : 60);
+const blurry = img(200, 200, (x, y) => 110 + 20 * Math.sin(x / 40) + 20 * Math.cos(y / 40));
+const glare = img(200, 200, (x, y) => (x > 150 ? 255 : (((x >> 3) + (y >> 3)) % 2 ? 180 : 60)));
+const dark = img(200, 200, (x, y) => ((x >> 3) + (y >> 3)) % 2 ? 30 : 5);
+let q = C.photoQuality(sharp, 200, 200, 2000);
+chk('foto nítida -> sem avisos', q.nivel === 'ok', 'nitidez ' + q.nitidez.toFixed(0));
+q = C.photoQuality(blurry, 200, 200, 2000);
+chk('foto borrada -> avisa', q.avisos.length === 1 && q.avisos[0].startsWith('parece borrada'), 'nitidez ' + q.nitidez.toFixed(2));
+q = C.photoQuality(glare, 200, 200, 2000);
+chk('reflexo -> avisa', q.avisos.some(a => a.startsWith('tem área estourada')), 'estouro ' + q.estouro.toFixed(2));
+q = C.photoQuality(dark, 200, 200, 2000);
+chk('foto escura -> avisa', q.avisos.some(a => a.startsWith('está escura')), 'média ' + q.media.toFixed(1));
+q = C.photoQuality(sharp, 200, 200, 600);
+chk('baixa resolução -> avisa', q.avisos.some(a => a.startsWith('tem baixa resolução')), 'lado ' + q.ladoMenorPx);
+
+// --- inclinação da foto
+r = C.computeMeasures({ E1: { x: 0, y: 0 }, E2: { x: 1000, y: 0 }, E3: { x: 1000, y: 1400 }, E4: { x: 0, y: 1400 } }, {});
+chk('quadro reto -> inclinação 0%', near(r.tiltAP.max, 1, 1e-9) && C.interpret(r, C.T).find(x => x.key === 'tiltap').status === 'ok', r.tiltAP.max.toFixed(3));
+r = C.computeMeasures({ F1: { x: 100, y: 0 }, F2: { x: 900, y: 0 }, F3: { x: 1000, y: 1400 }, F4: { x: 0, y: 1400 } }, {});
+chk('trapézio 800 por 1000 -> 25%, aviso', near(r.tiltPF.h, 1.25, 1e-9) && C.interpret(r, C.T).find(x => x.key === 'tiltpf').status === 'warn', r.tiltPF.max.toFixed(3));
+chk('foto inclinada entra nas regras', ev(Object.assign({}, ms, { tiltAP: { h: 1.25, v: 1.02, max: 1.25 } }), {}, { idade: 72 }).fired.includes('R28AP'), 'ok');
+
+// --- regras novas
+r = ev(ms, { rot: 'interna' }, { idade: 72 });
+chk('AP em rotação interna -> aviso de valgo aparente', r.fired.includes('R24') && C.interpret(ms, C.T, { rot: 'interna' })[0].note.includes('rotação interna'), r.fired.filter(x => x.startsWith('R24')).join(','));
+r = ev(ms, {}, { idade: 72 });
+chk('posição do braço não informada -> pede', r.fired.includes('R24b'), r.fired.filter(x => x.startsWith('R24')).join(','));
+r = ev(ms, { lux: null }, { idade: 72 });
+chk('luxação sem resposta -> não sugere', r.level === 'na' && r.title.startsWith('Responda'), r.title);
+r = ev(ms, { headsplit: null }, { idade: 72 });
+chk('head-split sem resposta -> não sugere', r.level === 'na', r.title);
+const prog = (m, c) => (ev(m, {}, c).items.find(i => i.id === 'R30') || { text: '' }).text;
+chk('ângulo 85° e translação 60% -> 83,7%', prog({ nsa: 85, translPct: 60 }, { idade: 70 }).includes('83,7%'), 'ok');
+chk('ângulo 150° -> 0,8%', prog({ nsa: 150 }, { idade: 70 }).includes('0,8%'), 'ok');
+chk('ângulo 130° sem translação medida -> 12,4%', prog({ nsa: 130 }, { idade: 70 }).includes('12,4%'), 'ok');
+chk('exemplo (108°, 18%) -> em torno de 1%', prog(ms, { idade: 70 }).includes('em torno de 1%'), 'ok');
+r = ev(ms, { partes: '3' }, { idade: 72 });
+chk('três ou quatro partes -> considere TC', r.fired.includes('R26'), 'ok');
+r = ev(ms, { mec: true }, { idade: 30 });
+chk('mecanismo de risco sem axilar -> pede incidência', r.fired.includes('R25'), 'ok');
+
+// --- algoritmo de St. Gallen 2019
+const AT = { demanda: 'alta', indep: 'independente' };
+const sg = (m, f, c) => C.sga2019(m, Object.assign({}, F0, f), c);
+let g = sg(ms, { partes: '2', impac: 'varo' }, { idade: 72, demanda: 'moderada', indep: 'independente' });
+chk('SGA: 72 anos ativo, DTI baixo, 2 partes impactada -> via 8', g.via === '8' && g.conduta === 'Não operatório', g.via + ' ' + g.conduta);
+g = sg({}, { partes: '3', impac: 'valgo' }, { idade: 50 });
+chk('SGA: 50 anos, impactada em valgo -> via 3', g.via === '3', g.via);
+g = sg({}, {}, { idade: 80, demanda: 'baixa', indep: 'dependente' });
+chk('SGA: 80 anos dependente sem luxação -> via 16', g.via === '16', g.via);
+g = sg({}, { lux: 'anterior' }, { idade: 80, demanda: 'baixa', indep: 'dependente' });
+chk('SGA: 80 anos dependente com luxação -> via 17', g.via === '17', g.via);
+g = sg({ dti: 1.2 }, { partes: '3', impac: 'nao' }, Object.assign({ idade: 75 }, AT));
+chk('SGA: 75 anos, DTI baixo, 3-4 partes não impactada -> via 14, reversa', g.via === '14' && g.conduta === 'Artroplastia reversa', g.via + ' ' + g.conduta);
+g = sg({ dti: 1.2, gtMm: 12 }, { partes: '3', impac: 'valgo' }, Object.assign({ idade: 68 }, AT));
+chk('SGA: 68 anos, valgo, tuberosidade 12 mm -> via 12 ou 13', g.via === '12 ou 13', g.via);
+g = sg({ dti: 1.2, gtMm: 6 }, { partes: '3', impac: 'valgo' }, Object.assign({ idade: 68 }, AT));
+chk('SGA: mesma fratura com tuberosidade 6 mm -> via 10', g.via === '10', g.via);
+g = sg({ dti: 1.5, gtMm: 7 }, { partes: '1' }, Object.assign({ idade: 66 }, AT));
+chk('SGA: 66 anos, osso bom, uma parte, tuberosidade 7 mm -> árvore jovem, via 1', g.via.startsWith('6') && g.via.includes('via 1') && g.conduta.startsWith('Redução'), g.via);
+g = sg({ dti: 1.2 }, { lux: 'posterior' }, Object.assign({ idade: 72 }, AT));
+chk('SGA: 72 anos, DTI baixo, fratura-luxação -> via 15, reversa', g.via === '15' && g.conduta === 'Artroplastia reversa', g.via + ' ' + g.conduta);
+g = sg({}, {}, { idade: 72 });
+chk('SGA: sem demanda nem independência -> pede o dado', !!g.falta, (g.falta || []).join(','));
+
+chk('todo ponto tem exemplo', C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
+console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
+if (fail) process.exitCode = 1;

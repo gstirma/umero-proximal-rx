@@ -1,0 +1,12 @@
+# Pesquisa e rascunhos que não fazem parte do app
+reports/
+research_notes/
+
+# Configuração local
+.claude/
+
+# Casos e imagens nunca entram no repositório
+casos/
+*.dcm
+ml/dados/
+ml/pesos/

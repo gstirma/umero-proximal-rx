@@ -1,0 +1,1433 @@
+<title>Úmero Proximal RX</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: mesa de leitura. Visor escuro de radiografia à esquerda (no topo, no celular); fichas à direita. */
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --surface-2:#e8edf1; --line:#d0d8df;
+  --fg:#15202a; --muted:#566573;
+  --accent:#0b6b7a; --accent-fg:#ffffff; --accent-soft:#d8eef1;
+  --ok:#1b7447; --ok-soft:#dcf1e6; --warn:#8f5400; --warn-soft:#fbebcd; --crit:#b3261e; --crit-soft:#fbdfdc;
+  --viewer:#0a0d11; --viewer-fg:#dbe4ec; --viewer-line:#2a3540; --viewer-btn:#18212b;
+  --g-cabeca:#ffc857; --g-colo:#ff7eb6; --g-diafise:#5ad1e6; --g-tm:#b6e36b; --g-quadro:#e6edf3;
+  --font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,"SF Mono",Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e141a; --surface:#161f28; --surface-2:#1d2933; --line:#2b3946;
+    --fg:#e6edf3; --muted:#9aa9b7;
+    --accent:#5cc8d6; --accent-fg:#06262b; --accent-soft:#12383f;
+    --ok:#62d19a; --ok-soft:#133224; --warn:#f0b755; --warn-soft:#3a2b0d; --crit:#ff8a80; --crit-soft:#411916;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e141a; --surface:#161f28; --surface-2:#1d2933; --line:#2b3946;
+  --fg:#e6edf3; --muted:#9aa9b7;
+  --accent:#5cc8d6; --accent-fg:#06262b; --accent-soft:#12383f;
+  --ok:#62d19a; --ok-soft:#133224; --warn:#f0b755; --warn-soft:#3a2b0d; --crit:#ff8a80; --crit-soft:#411916;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:15px;line-height:1.45}
+.shell{max-width:1240px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:20px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:16px;font-weight:600;text-wrap:balance}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.sub{color:var(--muted);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill-warn{background:var(--warn-soft);color:var(--warn)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:inherit;font-weight:600;padding:10px 12px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.work{display:flex;flex-direction:column;gap:16px}
+.viewer-col,.panel{min-width:0;display:flex;flex-direction:column;gap:10px}
+@media (max-width:899px){.work:not([data-tab="pontos"]) .viewer-col{display:none}}
+@media (min-width:900px){
+  .work{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+  .viewer-col{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+}
+.prompt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.prompt-text{flex:1 1 220px;min-width:0}
+.prompt-text strong{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prompt-text strong .code{margin-right:8px}
+.prompt-text>span{display:block;color:var(--muted);font-size:13px;min-height:calc(2 * 1.45em)}
+.code{font-family:var(--font-num);font-size:12px;font-weight:500;background:var(--viewer);border-radius:5px;padding:2px 6px;display:inline-block;min-width:30px;text-align:center}
+.code[data-c="cabeca"]{color:var(--g-cabeca)} .code[data-c="colo"]{color:var(--g-colo)}
+.code[data-c="diafise"]{color:var(--g-diafise)} .code[data-c="tm"]{color:var(--g-tm)} .code[data-c="quadro"]{color:var(--g-quadro)}
+.viewer{position:relative;background:var(--viewer);border-radius:var(--r);overflow:hidden;height:60vh;height:clamp(320px,60svh,640px)}
+@media (min-width:900px){.viewer{height:min(70vh,760px)}}
+.viewer canvas#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.views{position:absolute;left:10px;top:10px;display:flex;border:1px solid var(--viewer-line);border-radius:8px;overflow:hidden}
+.views button{appearance:none;border:0;background:var(--viewer-btn);color:var(--viewer-fg);font:600 13px/1 var(--font-ui);padding:10px 14px;cursor:pointer}
+.views button[aria-pressed="true"]{background:var(--viewer-fg);color:var(--viewer)}
+.viewer-tag{position:absolute;left:10px;bottom:10px;background:var(--viewer-btn);color:var(--viewer-fg);border:1px solid var(--viewer-line);border-radius:6px;padding:3px 8px;font-size:12px;pointer-events:none}
+.guide{position:absolute;right:10px;top:10px;width:96px;height:134px;border:1px solid var(--viewer-line);border-radius:6px;pointer-events:none;background:var(--viewer)}
+.viewer-tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.viewer-tools button{appearance:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--viewer-line);background:var(--viewer-btn);color:var(--viewer-fg);font:600 16px/1 var(--font-ui);cursor:pointer}
+.viewer-tools button.wide{width:auto;padding:0 12px;font-size:13px}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0}
+.chip small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip b{font-family:var(--font-num);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line)}
+.dot[data-s="ok"]{background:var(--ok)} .dot[data-s="warn"]{background:var(--warn)} .dot[data-s="crit"]{background:var(--crit)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{appearance:none;font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:9px 14px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:13px;max-width:65ch}
+.msg{color:var(--crit);font-size:13px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+.lm-group{display:flex;flex-direction:column;gap:4px}
+.lm-group>p{font-size:13px;color:var(--muted)}
+.lm{appearance:none;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;width:100%;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;color:var(--fg);cursor:pointer}
+.lm:hover{background:var(--surface-2)}
+.lm[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.lm .nm{flex:1;min-width:0}
+.lm .st{font-size:12px;color:var(--muted);white-space:nowrap}
+.lm .st[data-s="ok"]{color:var(--ok);font-weight:600}
+.field{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.field legend,.field>label.lbl{padding:0;font-size:13px;font-weight:600}
+.field small{color:var(--muted);font-size:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.seg input:checked+label{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+.checks{display:flex;flex-direction:column;gap:6px}
+.checks label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.checks input{margin-top:3px;accent-color:var(--accent)}
+input[type="number"],input[type="text"],select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input[type="number"]{width:110px;font-family:var(--font-num)}
+input[type="text"]{width:200px;max-width:100%;font-family:var(--font-num)}
+select{max-width:100%}
+textarea{width:100%;min-height:150px;font-family:var(--font-num);font-size:12px;resize:vertical}
+.verdict{border-radius:var(--r);padding:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.verdict[data-l="ok"]{background:var(--ok-soft);border-color:var(--ok)}
+.verdict[data-l="warn"]{background:var(--warn-soft);border-color:var(--warn)}
+.verdict[data-l="crit"]{background:var(--crit-soft);border-color:var(--crit)}
+.verdict .lvl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.verdict[data-l="ok"] .lvl{color:var(--ok)} .verdict[data-l="warn"] .lvl{color:var(--warn)} .verdict[data-l="crit"] .lvl{color:var(--crit)}
+.verdict p{max-width:65ch}
+.grp{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.items li{display:flex;flex-direction:column;gap:4px;max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px}
+.ev{border-radius:5px;padding:1px 6px;font-weight:600;background:var(--surface-2);color:var(--muted)}
+.ev[data-e="ecr"]{background:var(--ok-soft);color:var(--ok)}
+.ev[data-e="consenso"]{background:var(--accent-soft);color:var(--accent)}
+.ev[data-e="trabalho"]{background:var(--warn-soft);color:var(--warn)}
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+td .dot{display:inline-block;margin-right:6px}
+.quality{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);max-width:65ch}
+.quality .dot{margin-top:6px}
+.adj{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:6px}
+.adj label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.adj input[type="range"]{width:140px;max-width:100%;accent-color:var(--accent)}
+.adjwrap>summary{font-size:13px;font-weight:600;color:var(--muted)}
+details>summary{cursor:pointer;font-weight:600}
+details[open]>summary{margin-bottom:8px}
+@media (prefers-reduced-motion:no-preference){.btn,.lm,.seg label{transition:background-color .12s,border-color .12s}}
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div>
+      <h1>Úmero Proximal RX</h1>
+      <p class="sub">Medidas em foto de radiografia e rascunho de conduta com a evidência</p>
+    </div>
+    <span class="pill pill-warn">Protótipo de pesquisa · não validado</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Etapas">
+    <button role="tab" id="t-pontos" data-tab="pontos" aria-selected="true">Imagem</button>
+    <button role="tab" id="t-achados" data-tab="achados" aria-selected="false">Achados</button>
+    <button role="tab" id="t-paciente" data-tab="paciente" aria-selected="false">Paciente</button>
+    <button role="tab" id="t-resultado" data-tab="resultado" aria-selected="false">Resultado</button>
+  </nav>
+
+  <div class="work" id="work" data-tab="pontos">
+    <section class="viewer-col" aria-label="Visor">
+      <div class="prompt">
+        <div class="prompt-text" id="promptText"></div>
+        <div class="row">
+          <button class="btn small" id="btnSkip" type="button">Pular</button>
+          <button class="btn small" id="btnUndo" type="button">Desfazer</button>
+        </div>
+      </div>
+      <div class="viewer" id="viewer">
+        <canvas id="cv" aria-label="Radiografia com os pontos marcados"></canvas>
+        <div class="views" role="group" aria-label="Incidência">
+          <button type="button" id="vw-ap" data-view="ap" aria-pressed="true">AP</button>
+          <button type="button" id="vw-pf" data-view="pf" aria-pressed="false">Perfil</button>
+        </div>
+        <span class="viewer-tag" id="sampleTag">Exemplo</span>
+        <canvas class="guide" id="guide" width="192" height="268" hidden></canvas>
+        <div class="viewer-tools">
+          <button type="button" id="zOut" aria-label="Reduzir">−</button>
+          <button type="button" id="zIn" aria-label="Ampliar">+</button>
+          <button type="button" id="zFit" class="wide">Ajustar</button>
+        </div>
+      </div>
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <p class="quality" id="quality" hidden><span class="dot" id="qualityDot"></span><span id="qualityText"></span></p>
+      <details class="adjwrap">
+        <summary>Ajustar brilho e contraste</summary>
+        <div class="adj">
+          <label for="adjB">Brilho <input type="range" id="adjB" min="-100" max="100" value="0"></label>
+          <label for="adjC">Contraste <input type="range" id="adjC" min="-100" max="100" value="0"></label>
+          <button class="btn small" type="button" id="adjReset">Voltar ao original</button>
+        </div>
+        <p class="hint">Muda só o que você vê. As medidas e o arquivo da anotação usam a foto original.</p>
+      </details>
+      <div class="row">
+        <button class="btn primary" id="btnCam" type="button">Fotografar RX</button>
+        <button class="btn" id="btnPick" type="button">Escolher imagem</button>
+        <button class="btn" id="btnClear" type="button">Limpar pontos</button>
+        <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+        <input type="file" id="filePick" accept="image/*" hidden>
+      </div>
+      <p class="msg" id="msg" role="alert" hidden></p>
+      <p class="hint">A foto vai para a incidência selecionada no visor (AP ou Perfil). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
+    </section>
+
+    <section class="panel">
+      <div id="p-pontos" role="tabpanel" aria-labelledby="t-pontos">
+        <div class="card">
+          <h2 id="lmTitle">Pontos na incidência AP</h2>
+          <p class="hint">Toque num ponto da lista para marcar ou refazer. Pule os que não se aplicam, por exemplo a tuberosidade maior quando ela não está fraturada.</p>
+          <div id="lmList"></div>
+          <div class="field">
+            <label class="lbl" for="headD">Diâmetro presumido da cabeça (mm)</label>
+            <input type="number" id="headD" min="36" max="60" step="1" value="46" inputmode="numeric">
+            <small>A foto não tem escala. Os milímetros saem do círculo da cabeça no AP, supondo este diâmetro. Ângulos, DTI e translação não dependem dele.</small>
+          </div>
+          <div class="row"><button class="btn primary" type="button" data-go="achados">Continuar para achados</button></div>
+        </div>
+      </div>
+
+      <div id="p-achados" role="tabpanel" aria-labelledby="t-achados" hidden>
+        <form class="card" id="fAchados">
+          <h2>Achados que o médico confere</h2>
+          <p class="hint" data-sample-note>Valores de exemplo. Ao carregar a sua imagem, os campos são limpos.</p>
+          <fieldset class="field"><legend>Lado</legend>
+            <div class="seg">
+              <input type="radio" name="lado" id="lado_d" value="direito"><label for="lado_d">Direito</label>
+              <input type="radio" name="lado" id="lado_e" value="esquerdo"><label for="lado_e">Esquerdo</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Incidências disponíveis</legend>
+            <div class="checks">
+              <label for="v_ap"><input type="checkbox" id="v_ap"> AP verdadeiro (Grashey)</label>
+              <label for="v_y"><input type="checkbox" id="v_y"> Perfil escapular (Y)</label>
+              <label for="v_ax"><input type="checkbox" id="v_ax"> Axilar ou Velpeau</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Posição do braço no AP</legend>
+            <div class="seg">
+              <input type="radio" name="rot" id="rot_i" value="interna"><label for="rot_i">Tipoia ou rotação interna</label>
+              <input type="radio" name="rot" id="rot_n" value="neutra"><label for="rot_n">Neutra</label>
+              <input type="radio" name="rot" id="rot_e" value="externa"><label for="rot_e">Rotação externa</label>
+              <input type="radio" name="rot" id="rot_x" value="nao_sei"><label for="rot_x">Não sei</label>
+            </div>
+            <small>A rotação do braço muda o ângulo medido mais do que qualquer outro fator.</small>
+          </fieldset>
+          <fieldset class="field"><legend>Traços de fratura</legend>
+            <div class="checks">
+              <label for="fx_cc"><input type="checkbox" id="fx_cc"> Colo cirúrgico</label>
+              <label for="fx_tm"><input type="checkbox" id="fx_tm"> Tuberosidade maior</label>
+              <label for="fx_tme"><input type="checkbox" id="fx_tme"> Tuberosidade menor</label>
+              <label for="fx_ca"><input type="checkbox" id="fx_ca"> Colo anatômico</label>
+              <label for="com_med"><input type="checkbox" id="com_med"> Cominuição medial (calcar)</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Partes de Neer</legend>
+            <div class="seg">
+              <input type="radio" name="partes" id="pt_1" value="1"><label for="pt_1">Uma</label>
+              <input type="radio" name="partes" id="pt_2" value="2"><label for="pt_2">Duas</label>
+              <input type="radio" name="partes" id="pt_3" value="3"><label for="pt_3">Três ou quatro</label>
+            </div>
+            <small>Uma parte: nenhum segmento desviado mais de 1 cm ou 45°. Entra só no algoritmo de St. Gallen.</small>
+          </fieldset>
+          <fieldset class="field"><legend>Impacção da cabeça na diáfise</legend>
+            <div class="seg">
+              <input type="radio" name="impac" id="im_vg" value="valgo"><label for="im_vg">Em valgo</label>
+              <input type="radio" name="impac" id="im_vr" value="varo"><label for="im_vr">Em varo</label>
+              <input type="radio" name="impac" id="im_n" value="nao"><label for="im_n">Não impactada</label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label class="lbl" for="lux">Luxação glenoumeral</label>
+            <select id="lux">
+              <option value="">Ainda não avaliei</option>
+              <option value="nao">Não: cabeça centrada na glenoide</option>
+              <option value="anterior">Anterior</option>
+              <option value="posterior">Posterior</option>
+              <option value="nao_avaliavel">Não avaliável nestas incidências</option>
+            </select>
+          </div>
+          <fieldset class="field"><legend>Head-split ou traço articular</legend>
+            <div class="seg">
+              <input type="radio" name="hs" id="hs_n" value="nao"><label for="hs_n">Não vejo</label>
+              <input type="radio" name="hs" id="hs_s" value="suspeita"><label for="hs_s">Suspeita</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Bandeiras vermelhas</legend>
+            <div class="checks">
+              <label for="exposta"><input type="checkbox" id="exposta"> Fratura exposta ou pele em tenda</label>
+              <label for="neurovasc"><input type="checkbox" id="neurovasc"> Déficit neurológico ou vascular</label>
+              <label for="mec"><input type="checkbox" id="mec"> Convulsão, choque elétrico ou trauma de alta energia</label>
+            </div>
+          </fieldset>
+          <div class="row"><button class="btn primary" type="button" data-go="paciente">Continuar para paciente</button></div>
+        </form>
+      </div>
+
+      <div id="p-paciente" role="tabpanel" aria-labelledby="t-paciente" hidden>
+        <form class="card" id="fPaciente">
+          <h2>Dados do paciente</h2>
+          <p class="hint" data-sample-note>Valores de exemplo. Ao carregar a sua imagem, os campos são limpos.</p>
+          <p class="hint">Sem nome, iniciais ou número de prontuário.</p>
+          <div class="field">
+            <label class="lbl" for="idade">Idade (anos)</label>
+            <input type="number" id="idade" min="16" max="110" step="1" inputmode="numeric">
+          </div>
+          <fieldset class="field"><legend>Lado dominante acometido</legend>
+            <div class="seg">
+              <input type="radio" name="dom" id="dom_s" value="sim"><label for="dom_s">Sim</label>
+              <input type="radio" name="dom" id="dom_n" value="nao"><label for="dom_n">Não</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Demanda funcional</legend>
+            <div class="seg">
+              <input type="radio" name="demanda" id="dem_b" value="baixa"><label for="dem_b">Baixa</label>
+              <input type="radio" name="demanda" id="dem_m" value="moderada"><label for="dem_m">Moderada</label>
+              <input type="radio" name="demanda" id="dem_a" value="alta"><label for="dem_a">Alta</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Independência</legend>
+            <div class="seg">
+              <input type="radio" name="indep" id="ind_i" value="independente"><label for="ind_i">Independente</label>
+              <input type="radio" name="indep" id="ind_p" value="parcial"><label for="ind_p">Ajuda parcial</label>
+              <input type="radio" name="indep" id="ind_d" value="dependente"><label for="ind_d">Dependente</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Cognição</legend>
+            <div class="seg">
+              <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
+              <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Outros</legend>
+            <div class="checks">
+              <label for="comorb"><input type="checkbox" id="comorb"> Comorbidade grave (ASA 4 ou Charlson acima de 5)</label>
+              <label for="tabaco"><input type="checkbox" id="tabaco"> Tabagismo</label>
+            </div>
+          </fieldset>
+          <div class="row"><button class="btn primary" type="button" data-go="resultado">Ver resultado</button></div>
+        </form>
+      </div>
+
+      <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
+        <div class="card">
+          <div class="verdict" id="verdict"></div>
+          <p class="hint">Rascunho 0.3 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <div id="groups"></div>
+        </div>
+        <div class="card">
+          <h2>O que o algoritmo de St. Gallen (2019) indicaria</h2>
+          <div id="sga"></div>
+          <p class="hint">Árvore publicada por Spross em 2019, lida do fluxograma reproduzido em Moosmann 2026. As vias 11, 13 e 14 são a melhor leitura de uma figura de baixa resolução, e existe uma versão de 2021 que não foi conferida. Na validação externa, com 730 pacientes, a conduta coincidiu com o algoritmo em 43% dos casos, e a falha em 12 meses foi de 11% contra 14%, sem diferença significativa.</p>
+        </div>
+        <div class="card">
+          <h2>Medidas</h2>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Medida</th><th>Valor</th><th>Leitura</th></tr></thead>
+            <tbody id="mTable"></tbody>
+          </table></div>
+          <p class="hint" id="scaleNote"></p>
+        </div>
+        <div class="card">
+          <h2>Guardar esta anotação</h2>
+          <p class="hint">O texto abaixo tem os pontos, as medidas e os campos preenchidos. Não inclui as imagens nem identificação.</p>
+          <div class="field">
+            <label class="lbl" for="caso">Código do caso (opcional)</label>
+            <input type="text" id="caso" maxlength="24" autocomplete="off" spellcheck="false" placeholder="ex.: FUP-001">
+            <small>Um código seu, que não identifique o paciente. Serve para parear este arquivo com as fotos.</small>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="button" id="btnCopyJson">Copiar dados (JSON)</button>
+            <button class="btn" type="button" id="btnDownload" hidden>Baixar arquivo</button>
+            <button class="btn" type="button" id="btnCopyTxt">Copiar resumo em texto</button>
+            <span class="hint" id="copyMsg" aria-live="polite"></span>
+          </div>
+          <label class="lbl hint" for="outJson">Dados da anotação</label>
+          <textarea id="outJson" readonly spellcheck="false"></textarea>
+        </div>
+        <div class="card">
+          <details>
+            <summary>Base de evidências para a conduta</summary>
+            <p class="hint">Os estudos em que as regras se apoiam, como foram lidos na revisão de novembro de 2026. Atualize esta lista quando sair evidência nova.</p>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Estudo</th><th>Quem e o quê</th><th>Achado</th></tr></thead>
+              <tbody id="eTable"></tbody>
+            </table></div>
+          </details>
+        </div>
+        <div class="card">
+          <details>
+            <summary>Limiares do rascunho e de onde vêm</summary>
+            <p class="hint">Nenhum corte em milímetros ou graus foi validado como critério de tratamento em ensaio randomizado. Os mais bem apoiados são prognósticos; os demais vêm de populações de ensaio, de convenção ou de opinião.</p>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Parâmetro</th><th>Limiar</th><th>Origem</th></tr></thead>
+              <tbody id="tTable"></tbody>
+            </table></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script id="core">
+/* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
+var Core = (function () {
+  var VERSAO = '0.3';
+  var VIEWS = {
+    ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
+    pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' }
+  };
+  var GROUPS = {
+    quadro: { v: 'ap', cor: 'quadro', nome: 'Enquadramento (opcional)', rende: 'checagem da inclinação da foto' },
+    cabeca: { v: 'ap', cor: 'cabeca', nome: 'Cabeça', rende: 'ângulo cervicodiafisário e escala em milímetros' },
+    colo: { v: 'ap', cor: 'colo', nome: 'Colo cirúrgico', rende: 'calcar, dobradiça medial e translação' },
+    diafise: { v: 'ap', cor: 'diafise', nome: 'Diáfise', rende: 'eixo da diáfise e DTI' },
+    tm: { v: 'ap', cor: 'tm', nome: 'Tuberosidade maior', rende: 'desvio da tuberosidade maior' },
+    pquadro: { v: 'pf', cor: 'quadro', nome: 'Enquadramento (opcional)', rende: 'checagem da inclinação da foto' },
+    pcabeca: { v: 'pf', cor: 'cabeca', nome: 'Fragmento da cabeça', rende: 'angulação e translação no perfil' },
+    pdiafise: { v: 'pf', cor: 'diafise', nome: 'Diáfise', rende: 'eixo da diáfise no perfil' }
+  };
+  var CANTO = 'Canto da radiografia na tela ou no filme. Se os cantos não aparecem na foto, toque em Pular: os quatro são pulados.';
+  var LANDMARKS = [
+    { id: 'E1', v: 'ap', g: 'quadro', nome: 'Canto superior esquerdo', como: CANTO },
+    { id: 'E2', v: 'ap', g: 'quadro', nome: 'Canto superior direito', como: CANTO },
+    { id: 'E3', v: 'ap', g: 'quadro', nome: 'Canto inferior direito', como: CANTO },
+    { id: 'E4', v: 'ap', g: 'quadro', nome: 'Canto inferior esquerdo', como: CANTO },
+    { id: 'H1', v: 'ap', g: 'cabeca', nome: 'Margem articular superior', como: 'Onde a superfície articular encontra a tuberosidade maior.' },
+    { id: 'H2', v: 'ap', g: 'cabeca', nome: 'Margem articular inferior', como: 'Fim da superfície articular, junto ao calcar.' },
+    { id: 'H3', v: 'ap', g: 'cabeca', nome: 'Ápice da cabeça', como: 'Ponto da superfície articular mais distante da linha H1–H2.' },
+    { id: 'S1', v: 'ap', g: 'colo', nome: 'Ponta medial da cabeça', como: 'Fim da cortical medial que ficou presa ao fragmento da cabeça.' },
+    { id: 'S2', v: 'ap', g: 'colo', nome: 'Diáfise medial no traço', como: 'Começo da cortical medial da diáfise, na linha de fratura.' },
+    { id: 'P1', v: 'ap', g: 'diafise', nome: 'Diáfise lateral, proximal', como: 'Borda externa lateral da diáfise, 2 a 3 cm abaixo da fratura.' },
+    { id: 'P2', v: 'ap', g: 'diafise', nome: 'Diáfise medial, proximal', como: 'Borda externa medial, na altura de P1.' },
+    { id: 'X1', v: 'ap', g: 'diafise', nome: 'DTI: lateral, borda externa', como: 'Logo acima da tuberosidade deltoide, onde as corticais ficam paralelas. Amplie antes de marcar.' },
+    { id: 'X2', v: 'ap', g: 'diafise', nome: 'DTI: lateral, borda interna', como: 'Mesma altura, no limite entre a cortical lateral e o canal.' },
+    { id: 'X3', v: 'ap', g: 'diafise', nome: 'DTI: medial, borda interna', como: 'Mesma altura, no limite entre o canal e a cortical medial.' },
+    { id: 'X4', v: 'ap', g: 'diafise', nome: 'DTI: medial, borda externa', como: 'Mesma altura, borda externa medial.' },
+    { id: 'T1', v: 'ap', g: 'tm', nome: 'Tub. maior: fragmento', como: 'Um ponto reconhecível do fragmento desviado.' },
+    { id: 'T2', v: 'ap', g: 'tm', nome: 'Tub. maior: leito', como: 'Onde esse mesmo ponto deveria estar.' },
+    { id: 'F1', v: 'pf', g: 'pquadro', nome: 'Canto superior esquerdo', como: CANTO },
+    { id: 'F2', v: 'pf', g: 'pquadro', nome: 'Canto superior direito', como: CANTO },
+    { id: 'F3', v: 'pf', g: 'pquadro', nome: 'Canto inferior direito', como: CANTO },
+    { id: 'F4', v: 'pf', g: 'pquadro', nome: 'Canto inferior esquerdo', como: CANTO },
+    { id: 'L1', v: 'pf', g: 'pcabeca', nome: 'Cabeça no traço: canto anterior', como: 'Canto anterior do fragmento da cabeça, na linha de fratura.' },
+    { id: 'L2', v: 'pf', g: 'pcabeca', nome: 'Cabeça no traço: canto posterior', como: 'Canto posterior do fragmento da cabeça, na linha de fratura.' },
+    { id: 'Q1', v: 'pf', g: 'pdiafise', nome: 'Diáfise anterior, proximal', como: 'Borda externa anterior da diáfise, 2 a 3 cm abaixo da fratura.' },
+    { id: 'Q2', v: 'pf', g: 'pdiafise', nome: 'Diáfise posterior, proximal', como: 'Borda externa posterior, na altura de Q1.' },
+    { id: 'Q3', v: 'pf', g: 'pdiafise', nome: 'Diáfise anterior, distal', como: 'Borda externa anterior, o mais distal que a imagem permitir.' },
+    { id: 'Q4', v: 'pf', g: 'pdiafise', nome: 'Diáfise posterior, distal', como: 'Borda externa posterior, na altura de Q3.' }
+  ];
+  /* Pontos dos dois desenhos esquemáticos de exemplo (imagens de 1000 x 1400). */
+  var SAMPLE_PTS = {
+    E1: { x: 40, y: 40 }, E2: { x: 960, y: 40 }, E3: { x: 960, y: 1360 }, E4: { x: 40, y: 1360 },
+    F1: { x: 40, y: 40 }, F2: { x: 960, y: 40 }, F3: { x: 960, y: 1360 }, F4: { x: 40, y: 1360 },
+    H1: { x: 500.8, y: 384 }, H2: { x: 589.2, y: 656 }, H3: { x: 644, y: 487.8 },
+    S1: { x: 575, y: 726 }, S2: { x: 597, y: 740 },
+    P1: { x: 447.7, y: 800 }, P2: { x: 596.3, y: 800 },
+    X1: { x: 452, y: 1150 }, X2: { x: 469, y: 1150 }, X3: { x: 575, y: 1150 }, X4: { x: 592, y: 1150 },
+    T1: { x: 368, y: 485 }, T2: { x: 385, y: 520 },
+    L1: { x: 387.7, y: 542.5 }, L2: { x: 552.3, y: 637.5 },
+    Q1: { x: 425.9, y: 800 }, Q2: { x: 574.1, y: 800 }, Q3: { x: 428.3, y: 1150 }, Q4: { x: 571.7, y: 1150 }
+  };
+  var T = {
+    idadeECR: 60, varo: 120, varoAcentuado: 100, valgo: 150,
+    translDesvio: 50, translSemContato: 100, tmDesvio: 5, tmCirurgia: 10,
+    dti: 1.4, calcar: 8, dobradica: 2, angPerfil: 45,
+    inclinacao: 1.10, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180
+  };
+  var SRC = {
+    cochrane: { n: 'Cochrane 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/35727196/' },
+    profher: { n: 'PROFHER 2015', u: 'https://pubmed.ncbi.nlm.nih.gov/25756440/' },
+    nitep: { n: 'NITEP 2023', u: 'https://trepo.tuni.fi/bitstream/10024/153632/1/journal.pmed.1004308.pdf' },
+    delphi: { n: 'DelPhi 2020', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7508281' },
+    lopiz19: { n: 'Lopiz 2019', u: 'https://docta.ucm.es/entities/publication/49655f70-1f61-4601-a9fd-ab7b6e393a5e' },
+    lopiz25: { n: 'Lopiz 2025', u: 'https://docta.ucm.es/entities/publication/98b67ba2-ab5a-4d7e-bfd2-4a70934afebb/full' },
+    lapner: { n: 'Posição canadense 2024', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10959448/' },
+    neer: { n: 'Neer Circle 2025', u: 'https://pubmed.ncbi.nlm.nih.gov/39855326/' },
+    dach: { n: 'Delphi DACH 2023', u: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10635939/' },
+    kersch: { n: 'Kerschbaum 2025', u: 'https://epub.uni-regensburg.de/76703/' },
+    hertel: { n: 'Hertel 2004', u: 'https://pubmed.ncbi.nlm.nih.gov/15220884/' },
+    vacc: { n: 'Vaccalluzzo 2026', u: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12842701/' },
+    spross15: { n: 'Spross 2015', u: 'https://link.springer.com/doi/10.1007/s11999-015-4322-x' },
+    spek: { n: 'Spek 2024', u: 'https://europepmc.org/article/MED/39481431' },
+    pade: { n: 'Padegimas 2020', u: 'https://pubmed.ncbi.nlm.nih.gov/31447284/' },
+    chen: { n: 'Chen 2017', u: 'https://advances.massgeneral.org/ortho/journal.aspx?id=1073' },
+    mort: { n: 'Calculadora de mortalidade', u: 'https://bjarty.shinyapps.io/mortality_app/' },
+    goudie: { n: 'Goudie & Robinson 2021', u: 'https://doi.org/10.2106/JBJS.20.01139' },
+    jacxsens: { n: 'Jacxsens 2025', u: 'https://doi.org/10.1016/j.jse.2024.08.034' },
+    floyd: { n: 'Floyd 2025', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12659269/' },
+    kussad: { n: 'Kussad 2026', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC13774997/' },
+    moosmann: { n: 'Moosmann 2026', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC13416642/' },
+    spross19: { n: 'Spross 2019', u: 'https://doi.org/10.1016/j.jse.2019.02.015' },
+    rot1: { n: 'Rotação em ombros sem fratura', u: 'https://pubmed.ncbi.nlm.nih.gov/28576698/' },
+    rot2: { n: 'Rotação em fraturas operadas', u: 'https://pubmed.ncbi.nlm.nih.gov/37393111/' },
+    luxpost: { n: 'Revisão de luxação posterior', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12231864/' },
+    dasilva: { n: 'Da Silva 2025', u: 'https://doi.org/10.1007/s00590-025-04307-3' },
+    peters: { n: 'Peters 2020', u: 'https://doi.org/10.2106/JBJS.19.00320' },
+    platzer: { n: 'Platzer 2005', u: 'https://doi.org/10.1016/j.injury.2005.02.018' },
+    ao: { n: 'AO Surgery Reference', u: 'https://surgeryreference.aofoundation.org/orthopedic-trauma/adult-trauma/proximal-humerus/extraarticular-2-part-greater-tuberosity-displaced/definition' },
+    tmtc: { n: 'Desvio da tuberosidade na TC', u: 'https://pubmed.ncbi.nlm.nih.gov/39722336/' },
+    jung: { n: 'Jung 2015', u: 'https://doi.org/10.1097/BOT.0000000000000252' },
+    osterhoff: { n: 'Osterhoff 2012', u: 'https://doi.org/10.1016/j.injury.2012.04.015' },
+    iyengar: { n: 'Iyengar 2011', u: 'https://doi.org/10.1097/BOT.0b013e3182008df8' },
+    martinez: { n: 'Martínez 2021', u: 'https://doi.org/10.2106/JBJS.20.02137' },
+    hoskins: { n: 'Hoskins & Haase 2026', u: 'https://doi.org/10.1016/j.injury.2026.113748' },
+    nice: { n: 'NICE NG38', u: 'https://www.nice.org.uk/guidance/ng38/chapter/recommendations' },
+    fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' }
+  };
+
+  function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
+  function mul(a, k) { return { x: a.x * k, y: a.y * k }; }
+  function dot(a, b) { return a.x * b.x + a.y * b.y; }
+  function len(a) { return Math.hypot(a.x, a.y); }
+  function dist(a, b) { return len(sub(a, b)); }
+  function mid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  function unit(a) { var l = len(a); return l ? { x: a.x / l, y: a.y / l } : { x: 0, y: 0 }; }
+  function circle3(a, b, c) {
+    var d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if (Math.abs(d) < 1e-6) return null;
+    var a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
+    var ux = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
+    var uy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+    return { c: { x: ux, y: uy }, r: Math.hypot(a.x - ux, a.y - uy) };
+  }
+  function has(v) { return v != null && !Number.isNaN(v); }
+  function fmt(n, d) { return has(n) ? n.toFixed(d == null ? 1 : d).replace('.', ',') : '—'; }
+
+  function computeMeasures(p, opt) {
+    opt = opt || {};
+    var D = opt.headDiameterMm || 46, tol = opt.tolMm == null ? 4 : opt.tolMm;
+    var m = { headDiameterMm: D, mmLo: (D - tol) / D, mmHi: (D + tol) / D, tolMm: tol };
+    var ok = function () { for (var i = 0; i < arguments.length; i++) if (!p[arguments[i]]) return false; return true; };
+    /* Inclinação da foto: razão entre lados opostos do quadro (cantos sup. esq., sup. dir., inf. dir., inf. esq.) */
+    function inclin(a, b, c2, d) {
+      var top = dist(a, b), bot = dist(d, c2), lef = dist(a, d), rig = dist(b, c2);
+      if (Math.min(top, bot, lef, rig) < 1) return null;
+      var h = Math.max(top, bot) / Math.min(top, bot), v2 = Math.max(lef, rig) / Math.min(lef, rig);
+      return { h: h, v: v2, max: Math.max(h, v2) };
+    }
+    if (ok('E1', 'E2', 'E3', 'E4')) m.tiltAP = inclin(p.E1, p.E2, p.E3, p.E4);
+    if (ok('F1', 'F2', 'F3', 'F4')) m.tiltPF = inclin(p.F1, p.F2, p.F3, p.F4);
+    /* AP */
+    if (ok('P1', 'P2', 'X1', 'X4')) {
+      var a = mid(p.P1, p.P2), b = mid(p.X1, p.X4);
+      if (dist(a, b) > 1) m.axis = { a: a, b: b, dir: unit(sub(b, a)), widthPx: dist(p.P1, p.P2), med: unit(sub(p.P2, p.P1)) };
+    }
+    if (ok('H1', 'H2', 'H3')) {
+      var c = circle3(p.H1, p.H2, p.H3);
+      if (c && c.r > 1) {
+        var N = mid(p.H1, p.H2), n = unit(sub(p.H2, p.H1)), h = { x: -n.y, y: n.x };
+        if (dot(h, sub(p.H3, N)) < 0) h = mul(h, -1);
+        m.head = { c: c.c, r: c.r, N: N, h: h };
+        m.mmPerPx = D / (2 * c.r);
+      }
+    }
+    if (m.axis && m.head) m.nsa = Math.acos(Math.max(-1, Math.min(1, dot(m.head.h, m.axis.dir)))) * 180 / Math.PI;
+    if (ok('X1', 'X2', 'X3', 'X4') && dist(p.X2, p.X3) > 0.5) m.dti = dist(p.X1, p.X4) / dist(p.X2, p.X3);
+    if (ok('H2', 'S1') && m.mmPerPx) m.calcarMm = dist(p.H2, p.S1) * m.mmPerPx;
+    if (ok('S1', 'S2') && m.mmPerPx) m.hingeMm = dist(p.S1, p.S2) * m.mmPerPx;
+    if (ok('S1', 'S2') && m.axis && m.axis.widthPx > 1) {
+      var v = sub(p.S2, p.S1), perp = sub(v, mul(m.axis.dir, dot(v, m.axis.dir)));
+      m.translPct = len(perp) / m.axis.widthPx * 100;
+      m.translDir = dot(perp, m.axis.med) >= 0 ? 'medial' : 'lateral';
+    }
+    if (ok('T1', 'T2') && m.mmPerPx) m.gtMm = dist(p.T1, p.T2) * m.mmPerPx;
+    /* Perfil: o eixo aponta para proximal */
+    if (ok('Q1', 'Q2', 'Q3', 'Q4')) {
+      var pa = mid(p.Q1, p.Q2), pb = mid(p.Q3, p.Q4);
+      if (dist(pa, pb) > 1) m.pfAxis = { a: pa, b: pb, dir: unit(sub(pa, pb)), widthPx: dist(p.Q1, p.Q2) };
+    }
+    if (ok('L1', 'L2') && m.pfAxis && dist(p.L1, p.L2) > 1) {
+      var s = m.pfAxis.dir, bd = unit(sub(p.L2, p.L1)), hh = { x: -bd.y, y: bd.x };
+      if (dot(hh, s) < 0) hh = mul(hh, -1);
+      var Mb = mid(p.L1, p.L2), wb = dist(p.L1, p.L2);
+      m.pfHead = { Mb: Mb, h: hh, wPx: wb };
+      m.pfAng = Math.acos(Math.max(-1, Math.min(1, dot(hh, s)))) * 180 / Math.PI;
+      var lat = sub(hh, mul(s, dot(hh, s)));
+      /* cabeça inclinada para posterior = ápice anterior */
+      if (m.pfAng >= 3) m.pfApex = dot(lat, sub(p.L1, p.L2)) > 0 ? 'posterior' : 'anterior';
+      var vv = sub(Mb, m.pfAxis.a), pp = sub(vv, mul(s, dot(vv, s)));
+      m.pfTranslPct = len(pp) / ((m.pfAxis.widthPx + wb) / 2) * 100;
+    }
+    return m;
+  }
+
+  function interpret(m, th, f) {
+    th = th || T; f = f || {};
+    var rows = [];
+    function linhaInclin(v, key, t) {
+      if (t) push(v, key, 'Inclinação da foto', 'Inclinação', fmt((t.max - 1) * 100, 0) + '%', t.max <= th.inclinacao ? 'ok' : 'warn',
+        t.max <= th.inclinacao ? 'lados opostos quase iguais: foto de frente' : 'lados opostos diferem mais de 10%: refaça de frente para a tela');
+      else push(v, key, 'Inclinação da foto', 'Inclinação', '—', 'na', 'opcional: marque os 4 cantos da radiografia');
+    }
+    function faixa(v) { return fmt(v * m.mmLo) + ' a ' + fmt(v * m.mmHi) + ' mm'; }
+    function cruza(v, lim) { return v * m.mmLo < lim && v * m.mmHi > lim; }
+    function push(v, key, label, curto, value, status, note, extra) {
+      rows.push({ v: v, key: key, label: label, curto: curto, value: value, status: status, note: note, extra: extra || '' });
+    }
+    function transl(v, key, label, pct, dir, falta) {
+      if (has(pct)) {
+        var st = pct >= th.translSemContato ? 'crit' : (pct >= th.translDesvio ? 'warn' : 'ok');
+        var nt = pct >= th.translSemContato ? 'sem contato entre cabeça e diáfise' : (pct >= th.translDesvio ? 'metade da largura ou mais' : 'menos da metade da largura');
+        push(v, key, label, 'Translação', fmt(pct, 0) + '%', st, nt + (dir && pct >= 5 ? ', diáfise para ' + dir : ''));
+      } else push(v, key, label, 'Translação', '—', 'na', falta);
+    }
+    if (has(m.nsa)) {
+      var s = 'ok', n = 'habitual (referência em torno de 135°)';
+      if (m.nsa <= th.varoAcentuado) { s = 'crit'; n = 'varo acentuado (até ' + th.varoAcentuado + '°)'; }
+      else if (m.nsa < th.varo) { s = 'warn'; n = 'varo (abaixo de ' + th.varo + '°)'; }
+      else if (m.nsa > th.valgo) { s = 'warn'; n = 'valgo (acima de ' + th.valgo + '°)'; }
+      push('ap', 'nsa', 'Ângulo cervicodiafisário', 'Ângulo', fmt(m.nsa, 0) + '°', s, n + (f.rot === 'interna' ? '; AP em rotação interna: o ângulo parece mais valgo do que é' : ''));
+    } else push('ap', 'nsa', 'Ângulo cervicodiafisário', 'Ângulo', '—', 'na', 'marque a cabeça (H1 a H3) e a diáfise (P1, P2, X1, X4)');
+
+    if (has(m.dti)) push('ap', 'dti', 'DTI (qualidade óssea)', 'DTI', fmt(m.dti, 2), m.dti < th.dti ? 'warn' : 'ok',
+      m.dti < th.dti ? 'sugere baixa densidade óssea local (abaixo de 1,4); índice contestado' : 'acima do corte de 1,4');
+    else push('ap', 'dti', 'DTI (qualidade óssea)', 'DTI', '—', 'na', 'marque X1 a X4');
+
+    if (has(m.gtMm)) {
+      var st = m.gtMm > th.tmCirurgia ? 'crit' : (m.gtMm >= th.tmDesvio ? 'warn' : 'ok');
+      var nt = m.gtMm > th.tmCirurgia ? 'acima de 10 mm' : (m.gtMm >= th.tmDesvio ? 'entre 5 e 10 mm' : 'abaixo de 5 mm');
+      if (cruza(m.gtMm, th.tmDesvio) || cruza(m.gtMm, th.tmCirurgia)) { nt += '; limítrofe pela escala'; if (st === 'ok') st = 'warn'; }
+      push('ap', 'gt', 'Desvio da tuberosidade maior', 'Tub. maior', fmt(m.gtMm) + ' mm', st, nt, faixa(m.gtMm));
+    } else push('ap', 'gt', 'Desvio da tuberosidade maior', 'Tub. maior', '—', 'na', m.mmPerPx ? 'marque T1 e T2, se houver fratura' : 'marque T1, T2 e a cabeça (escala)');
+
+    if (has(m.calcarMm)) {
+      var sc = m.calcarMm < th.calcar ? 'warn' : 'ok', nc = m.calcarMm < th.calcar ? 'curto (abaixo de 8 mm)' : '8 mm ou mais';
+      if (cruza(m.calcarMm, th.calcar)) { nc += '; limítrofe pela escala'; sc = 'warn'; }
+      push('ap', 'calcar', 'Extensão metafisária (calcar)', 'Calcar', fmt(m.calcarMm) + ' mm', sc, nc, faixa(m.calcarMm));
+    } else push('ap', 'calcar', 'Extensão metafisária (calcar)', 'Calcar', '—', 'na', 'marque H2, S1 e a cabeça (escala)');
+
+    if (has(m.hingeMm)) {
+      var sh = m.hingeMm > th.dobradica ? 'warn' : 'ok', nh = m.hingeMm > th.dobradica ? 'rompida (mais de 2 mm)' : 'íntegra (até 2 mm)';
+      if (cruza(m.hingeMm, th.dobradica)) { nh += '; limítrofe pela escala'; sh = 'warn'; }
+      push('ap', 'hinge', 'Dobradiça medial', 'Dobradiça', fmt(m.hingeMm) + ' mm', sh, nh + '. Medida fina: confira com zoom', faixa(m.hingeMm));
+    } else push('ap', 'hinge', 'Dobradiça medial', 'Dobradiça', '—', 'na', 'marque S1, S2 e a cabeça (escala)');
+
+    transl('ap', 'transl', 'Translação no AP', m.translPct, m.translDir, 'marque S1, S2 e a diáfise');
+    linhaInclin('ap', 'tiltap', m.tiltAP);
+
+    if (has(m.pfAng)) push('pf', 'pfang', 'Angulação no perfil', 'Angulação', fmt(m.pfAng, 0) + '°', m.pfAng > th.angPerfil ? 'warn' : 'ok',
+      (m.pfAng > th.angPerfil ? 'acima de 45° (critério de Neer)' : 'até 45°') + (m.pfApex ? ', ápice ' + m.pfApex : ''));
+    else push('pf', 'pfang', 'Angulação no perfil', 'Angulação', '—', 'na', 'marque os 6 pontos do perfil');
+    transl('pf', 'pftransl', 'Translação no perfil', m.pfTranslPct, null, 'marque os 6 pontos do perfil');
+    linhaInclin('pf', 'tiltpf', m.tiltPF);
+    return rows;
+  }
+
+  function evaluate(ctx) {
+    var m = ctx.m, f = ctx.f, c = ctx.c, th = ctx.T || T, age = c.idade;
+    var items = [];
+    function add(id, kind, text, ev, src) { items.push({ id: id, kind: kind, text: text, ev: ev, src: src || [] }); }
+
+    if (f.exposta || f.neurovasc) add('R01', 'urg', 'Fratura exposta ou déficit neurovascular: avaliação imediata do ortopedista.', 'Prática padrão');
+    if (f.lux === 'anterior' || f.lux === 'posterior') add('R02', 'urg', 'Fratura-luxação: redução e avaliação por ombrista. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Consenso', [SRC.neer, SRC.cochrane]);
+
+    if (f.headsplit === 'suspeita') add('R03', 'cir', 'Suspeita de head-split ou traço articular: peça TC. O RX não é confiável para isso, e head-split teve 100% de acordo como gatilho de cirurgia em dois consensos. Numa série de osteossínteses de head-split houve 88% de complicações e 42% de necrose.', 'Consenso', [SRC.dach, SRC.floyd, SRC.peters]);
+    if (!f.v_ap && !f.v_y && !f.v_ax) add('R04a', 'img', 'Informe as incidências disponíveis na etapa Achados.', 'Dado ausente');
+    else if (!f.v_y && !f.v_ax) add('R04', 'img', 'Só com o AP, a luxação posterior não pode ser excluída. Peça o perfil escapular ou a axilar.', 'Prática padrão');
+    else if (!f.v_ax) add('R04c', 'img', 'Sem axilar, a luxação é avaliada no perfil escapular: confira se a cabeça está centrada na glenoide. A luxação posterior passa despercebida em 50 a 79% das primeiras avaliações. Se o perfil não permitir, peça axilar, Velpeau ou TC.', 'Prática padrão', [SRC.luxpost]);
+    if (f.lux === 'nao_avaliavel') add('R04b', 'img', 'Luxação não avaliável nestas incidências: peça axilar, Velpeau ou TC.', 'Prática padrão');
+    if (f.mec && !f.v_ax) add('R25', 'img', 'Convulsão, choque elétrico ou alta energia aumentam a chance de luxação posterior: peça axilar, Velpeau ou TC antes de decidir.', 'Regra de segurança');
+    if ((f.partes === '3' || f.fx_ca) && f.headsplit !== 'suspeita') add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
+    [['AP', m.tiltAP], ['perfil', m.tiltPF]].forEach(function (t) {
+      if (t[1] && t[1].max > th.inclinacao) add('R28' + t[0], 'img', 'A foto do ' + t[0] + ' está inclinada: os lados opostos do quadro diferem ' + fmt((t[1].max - 1) * 100, 0) + '%. Refaça de frente para a tela. Em simulação, 10° de inclinação somam cerca de 2° de erro no ângulo.', 'Limiar de trabalho', [SRC.fotoinc]);
+    });
+    if (has(m.nsa) && f.rot === 'interna') add('R24', 'mod', 'AP com o braço em rotação interna (tipoia): o ângulo parece mais valgo do que é. Em ombros sem fratura, a média foi de 145° na tipoia contra 132° em neutro. Um ângulo normal ou em valgo neste filme não exclui varo.', 'Estudo de medida', [SRC.rot1, SRC.rot2]);
+    else if (has(m.nsa) && (!f.rot || f.rot === 'nao_sei')) add('R24b', 'img', 'Informe a posição do braço no AP na etapa Achados: a rotação pode mudar o ângulo medido em mais de 10°.', 'Estudo de medida', [SRC.rot1]);
+
+    var tr = Math.max(has(m.translPct) ? m.translPct : -1, has(m.pfTranslPct) ? m.pfTranslPct : -1), temTr = tr >= 0;
+    if (temTr && tr >= th.translSemContato) add('R05', 'cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
+    if (has(m.gtMm) && m.gtMm > th.tmCirurgia) add('R06', 'cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
+    else if (has(m.gtMm) && m.gtMm >= th.tmDesvio) add('R07', 'mod', 'Tuberosidade maior desviada entre 5 e 10 mm: as fontes divergem. A AO considera significativo acima de 5 mm, e a posição canadense só recomenda cirurgia acima de 10 mm. A radiografia subestima o desvio posterior. Em paciente ativo, discuta com ombrista.', 'Opinião de especialistas', [SRC.ao, SRC.lapner, SRC.tmtc]);
+    else if (has(m.gtMm) && f.fx_tm) add('R07c', 'cons', 'Tuberosidade maior desviada menos de 5 mm: 97% de resultados bons ou excelentes sem cirurgia numa série de 135 pacientes.', 'Série de casos', [SRC.platzer]);
+
+    var desv = [];
+    if (has(m.nsa) && m.nsa < th.varo) desv.push('varo');
+    if (has(m.nsa) && m.nsa > th.valgo) desv.push('valgo');
+    if (temTr && tr >= th.translDesvio) desv.push('translação');
+    if (has(m.pfAng) && m.pfAng > th.angPerfil) desv.push('angulação no perfil');
+    if (has(m.gtMm) && m.gtMm >= th.tmDesvio) desv.push('tuberosidade maior');
+    var nMed = (has(m.nsa) ? 1 : 0) + (temTr ? 1 : 0) + (has(m.gtMm) ? 1 : 0) + (has(m.pfAng) ? 1 : 0);
+
+    if (has(age) && age >= th.idadeECR) {
+      add('R08', 'cons', 'A partir de 60 anos, o tratamento não operatório é o padrão: nos ensaios randomizados a cirurgia não deu melhor função em 1 e 2 anos e pode aumentar reoperações.', 'ECR', [SRC.cochrane, SRC.profher]);
+      var temMed = has(m.nsa) || has(m.pfAng) || temTr;
+      var grave = (has(m.nsa) && (m.nsa <= th.delphiVaro || m.nsa >= th.delphiValgo)) || (has(m.pfAng) && m.pfAng > th.angPerfil) || (temTr && tr > th.translDesvio);
+      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + (temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : ''), 'ECR', [SRC.delphi]);
+      if (age >= 65) add('R34', 'op', 'Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.', 'ECR', [SRC.kussad]);
+      add('R10', 'op', 'A placa em fraturas de 3 ou 4 partes, a partir de 60 anos, teve 45% de complicações e 22% de revisão.', 'ECR', [SRC.nitep]);
+      if (age >= 80) add('R11', 'op', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.', 'ECR', [SRC.lopiz19]);
+    } else if (has(age)) {
+      add('R13a', 'info', 'Abaixo de 60 anos, os ensaios randomizados são insuficientes para orientar a conduta.', 'ECR', [SRC.cochrane]);
+      if (desv.length) add('R13b', 'cir', 'Fratura desviada (' + desv.join(', ') + ') abaixo de 60 anos: discuta redução e fixação com ombrista. No Delphi do Neer Circle houve consenso para operar quase todos os padrões desviados em jovens saudáveis.', 'Consenso', [SRC.neer]);
+      else if (nMed > 0) add('R13c', 'cons', 'Nenhuma das medidas feitas atinge o limiar de desvio: tratamento não operatório.', 'Prática padrão');
+    }
+    if (c.cog === 'grave' || c.indep === 'dependente' || c.comorb) add('R12', 'cons', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.', 'Critérios publicados', [SRC.lopiz25]);
+    if (has(age) && age < 50) add('R20', 'op', 'Num levantamento com 340 cirurgiões, a preferência abaixo de 50 anos foi a placa.', 'Opinião de cirurgiões', [SRC.kersch]);
+    if (has(age) && age > 70) add('R20b', 'op', 'Num levantamento com 340 cirurgiões, a preferência acima de 70 anos foi a artroplastia reversa.', 'Opinião de cirurgiões', [SRC.kersch]);
+
+    if (has(m.dti) && m.dti < th.dti) add('R14', 'mod', 'DTI abaixo de 1,4: sugere baixa densidade óssea local. O índice é contestado: num estudo independente a concordância entre observadores foi de 0,55, e ele não previu falha da placa. Use como modificador, não como chave entre fixação e artroplastia.', 'Critério publicado', [SRC.spross15, SRC.dasilva, SRC.moosmann]);
+    if (has(m.nsa) && m.nsa < th.varoPlaca) add('R35', 'op', 'Ângulo pré-operatório abaixo de 110° foi fator independente de perda de redução depois de placa.', 'Coorte', [SRC.jung]);
+    var hc = has(m.calcarMm), hh = has(m.hingeMm);
+    if (hc && hh) {
+      var curto = m.calcarMm < th.calcar, romp = m.hingeMm > th.dobradica;
+      if (curto && romp) add('R15', 'mod', 'Calcar menor que 8 mm e dobradiça medial rompida: preditores de isquemia da cabeça. Em idosos o valor preditivo positivo foi de 24,7%, então isso não indica artroplastia por si só.', 'Critério publicado', [SRC.hertel, SRC.vacc]);
+      else if (curto || romp) add('R15b', 'mod', 'Um dos dois critérios de Hertel está presente (' + (curto ? 'calcar curto' : 'dobradiça rompida') + '). Sozinho, prediz pouco a isquemia da cabeça.', 'Critério publicado', [SRC.hertel, SRC.vacc]);
+      else add('R15c', 'mod', 'Critérios de Hertel ausentes: isquemia da cabeça é improvável (valor preditivo negativo de 99,2% em idosos).', 'Critério publicado', [SRC.hertel, SRC.vacc]);
+    }
+    if (has(m.nsa) && m.nsa <= th.varoAcentuado) add('R16', 'mod', 'Varo acentuado. Confira a medida com zoom: é o parâmetro em que a leitura automática do RX mais falhou.', 'Limiar de trabalho', [SRC.spek]);
+    if (has(m.pfAng) && m.pfAng > th.angPerfil) add('R23', 'mod', 'Angulação no perfil acima de 45°: desvio pela convenção de Neer, que a literatura descreve como arbitrária.', 'Limiar de trabalho');
+    if (f.com_med) add('R22', 'mod', 'Cominuição medial: razão de chances de 4,4 para resultado funcional ruim depois de placa, e o calcar não restaurado prediz colapso em varo.', 'Critério publicado', [SRC.osterhoff, SRC.pade]);
+
+    /* prognóstico sem cirurgia */
+    if (has(m.nsa)) {
+      var pt;
+      if (temTr && m.nsa <= th.hsaRuim && tr >= th.translDesvio) pt = 'Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia.';
+      else if (temTr && m.nsa > th.hsaRuim && tr < th.translDesvio) pt = 'Ângulo acima de 90° com translação abaixo de 50%: pseudartrose em torno de 1% sem cirurgia.';
+      else if (m.nsa > th.hsaBom) pt = 'Ângulo acima de 140°: pseudartrose de 0,8% sem cirurgia.';
+      else pt = 'Ângulo até 140°: pseudartrose de 12,4% sem cirurgia, no conjunto desse grupo.';
+      add('R30', 'prog', pt + ' Coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.', 'Coorte', [SRC.goudie]);
+      if (m.nsa < th.varoFuncao) add('R33', 'prog', 'Varo abaixo de 119° no AP em rotação interna, somado a tuberosidade maior alta no perfil, foi o pior grupo de função sem cirurgia numa coorte de 272 pacientes. Lido só no resumo.', 'Coorte', [SRC.jacxsens]);
+    }
+    if (c.tabaco) add('R31', 'prog', 'Tabagismo é preditor independente de pseudartrose.', 'Coorte', [SRC.goudie]);
+    if (has(age)) add('R32', 'prog', 'Sem cirurgia, a consolidação foi de 98% e o Constant médio de 74 numa revisão de 650 pacientes. Imobilizar por uma semana em vez de três não mudou dor nem função até dois anos.', 'Revisão e ECR', [SRC.iyengar, SRC.martinez]);
+
+    var temCir = items.some(function (i) { return i.kind === 'cir'; });
+    if (temCir) add('R19', 'img', 'Se a cirurgia for considerada, a TC com reconstrução 3D ajuda no planejamento.', 'Consenso', [SRC.neer]);
+    if (has(age) && age >= 65) add('R18', 'info', 'Para pesar o risco: há uma calculadora de mortalidade em 1 ano, validada externamente, para pacientes a partir de 65 anos.', 'Modelo validado', [SRC.mort]);
+    add('R17', 'info', 'Num ensaio em rádio distal, ler a imagem no celular aumentou a indicação de cirurgia (89% contra 78%). Confirme no PACS antes de indicar.', 'ECR', [SRC.chen]);
+
+    var falta = [];
+    if (!has(m.nsa)) falta.push('ângulo cervicodiafisário');
+    if (!has(m.translPct)) falta.push('translação no AP');
+    if (f.v_y && !has(m.pfAng)) falta.push('angulação e translação no perfil');
+    if (!has(m.gtMm) && f.fx_tm) falta.push('desvio da tuberosidade maior');
+    if (!has(m.dti)) falta.push('DTI');
+
+    var urg = items.some(function (i) { return i.kind === 'urg'; });
+    var level, title, lead;
+    if (urg) { level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.'; }
+    else if (!has(age)) { level = 'na'; title = 'Informe a idade para ver a sugestão'; lead = 'A evidência muda aos 60 anos, então o rascunho não sugere nada sem a idade.'; }
+    else if (!f.lux || !f.headsplit) { level = 'na'; title = 'Responda sobre luxação e head-split'; lead = 'São os dois achados que mais mudam a conduta e os que o AP e o perfil mais deixam passar. O rascunho não sugere nada sem essas duas respostas.'; }
+    else if (age < th.idadeECR && nMed === 0 && !temCir) { level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Abaixo de 60 anos a sugestão depende das medidas de desvio.'; }
+    else if (temCir && age >= th.idadeECR) { level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.'; }
+    else if (temCir) { level = 'warn'; title = 'Discutir cirurgia com ombrista'; lead = 'Há critério de desvio numa faixa etária em que os consensos favorecem operar.'; }
+    else { level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.'; }
+
+    return { level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }) };
+  }
+
+  /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
+  function sga2019(m, f, c, th) {
+    th = th || T;
+    var age = c.idade;
+    if (!has(age)) return { falta: ['idade'] };
+    var lux = f.lux === 'anterior' || f.lux === 'posterior', hs = f.headsplit === 'suspeita';
+    var temTub = f.fx_tm || f.fx_tme;
+    function jovem(via6, comReversa) {
+      var pre = via6 ? '6, pela árvore dos menores de 65 anos (via ' : '', pos = via6 ? ')' : '';
+      if (!f.partes && !lux) return { falta: ['partes de Neer'] };
+      if (f.partes === '1' && !lux) {
+        if (temTub && !has(m.gtMm)) return { falta: ['desvio da tuberosidade'] };
+        if (temTub && m.gtMm > th.tmDesvio) return { via: pre + '1' + pos, conduta: 'Redução aberta ou artroscópica com fixação da tuberosidade' };
+        return { via: pre + '2' + pos, conduta: 'Não operatório' };
+      }
+      if (!f.impac) return { falta: ['impacção da cabeça'] };
+      if (f.impac === 'valgo') return { via: pre + '3' + pos, conduta: 'Osteossíntese com placa terço de tubo' };
+      return { via: pre + '4 ou 5' + pos, conduta: 'Osteossíntese com placa bloqueada se a reconstrução estável e anatômica for possível; se não for, ' + (comReversa ? 'artroplastia reversa' : 'hemiartroplastia') };
+    }
+    if (age < 65) return jovem(false, false);
+    if (!c.demanda || !c.indep) return { falta: ['demanda funcional e independência'] };
+    if (c.demanda === 'baixa' || c.indep !== 'independente') {
+      if (!f.lux) return { falta: ['luxação'] };
+      return lux ? { via: '17', conduta: 'Hemiartroplastia' }
+        : { via: '16', conduta: 'Não operatório, com reavaliação em 3 semanas: dor persistente ou falta de rotação em bloco levam a hemiartroplastia' };
+    }
+    if (!has(m.dti)) return { falta: ['DTI'] };
+    if (m.dti >= th.dti) return jovem(true, age > 70);
+    var protese = age >= 70 ? 'Artroplastia reversa' : 'Hemiartroplastia';
+    if (lux || hs) return { via: '15', conduta: protese };
+    if (!f.partes) return { falta: ['partes de Neer'] };
+    if (f.partes === '1') return { via: '7', conduta: 'Não operatório' };
+    if (!f.impac) return { falta: ['impacção da cabeça'] };
+    if (f.partes === '2') return f.impac !== 'nao' ? { via: '8', conduta: 'Não operatório' } : { via: '9', conduta: 'Osteossíntese com placa bloqueada' };
+    if (f.impac !== 'valgo') return { via: '14', conduta: protese };
+    if (!has(m.gtMm)) return { falta: ['desvio da tuberosidade'] };
+    if (m.gtMm < 10) return { via: '10', conduta: 'Não operatório' };
+    if (age >= 70) return { via: '11', conduta: 'Artroplastia reversa' };
+    return { via: '12 ou 13', conduta: 'Osteossíntese com placa bloqueada se a redução anatômica for possível; se não for, hemiartroplastia' };
+  }
+
+  var LIMIARES = [
+    ['Idade em que os ensaios se aplicam', '60 anos ou mais', 'População de ensaio: Cochrane 2022'],
+    ['Ângulo e pseudartrose', 'acima de 140°; até 90° com translação de 50%', 'Prognóstico: Goudie & Robinson 2021'],
+    ['Varo com pior função', 'abaixo de 119° no AP em rotação interna', 'Prognóstico: Jacxsens 2025, lido só no resumo'],
+    ['Varo e perda de redução com placa', 'abaixo de 110° antes da cirurgia', 'Prognóstico: Jung 2015'],
+    ['Desvio grave do ensaio DelPhi', '45° de valgo, 30° de varo, 45° no perfil ou 50% de desvio', 'População de ensaio: DelPhi 2020'],
+    ['Varo', 'ângulo abaixo de 120°', 'Limiar de trabalho, a definir no consenso'],
+    ['Varo acentuado', 'ângulo até 100°', 'Característica avaliada em Spek 2024'],
+    ['Valgo', 'ângulo acima de 150°', 'Limiar de trabalho, a definir no consenso'],
+    ['Angulação no perfil', 'mais de 45°', 'Convenção de Neer, descrita como arbitrária'],
+    ['Translação (AP ou perfil)', '50% da largura', 'Definição do Delphi de Floyd 2025; prognóstico em Goudie & Robinson 2021'],
+    ['Diáfise sem contato', '100% da largura', 'Opinião: posição canadense 2024, certeza muito baixa'],
+    ['Tuberosidade maior desviada', '5 mm', 'Convenção: AO e Park 1997; 3 mm para atividade acima da cabeça'],
+    ['Tuberosidade maior, critério cirúrgico', 'mais de 10 mm', 'Opinião: posição canadense 2024, certeza muito baixa'],
+    ['DTI', 'abaixo de 1,4', 'Spross 2015; contestado em Da Silva 2025'],
+    ['Calcar', 'menor que 8 mm', 'Hertel 2004; Solberg 2009 usa 2 mm'],
+    ['Dobradiça medial', 'desvio maior que 2 mm', 'Hertel 2004'],
+    ['Inclinação da foto', 'lados opostos com até 10% de diferença', 'Limite provisório, de simulação']
+  ];
+
+  /* Checagem simples da foto. Limiares calibrados em 343 radiografias de ombro do FracAtlas com borrão, escurecimento
+     e reflexo simulados (tools/calibra_qualidade.py). Ainda falta calibrar com fotos de celular de verdade. */
+  var QT = { nitidez: 20, estouro: 0.03, escura: 40, lado: 900 };
+  function photoQuality(gray, w, h, ladoMenorPx) {
+    var total = w * h, soma = 0, claros = 0, i, x, y, n = 0, s1 = 0, s2 = 0, l;
+    for (i = 0; i < total; i++) { soma += gray[i]; if (gray[i] >= 250) claros++; }
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x; l = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - w] - gray[i + w];
+      s1 += l; s2 += l * l; n++;
+    }
+    var q = { nitidez: n ? s2 / n - (s1 / n) * (s1 / n) : 0, estouro: total ? claros / total : 0, media: total ? soma / total : 0, ladoMenorPx: ladoMenorPx, avisos: [] };
+    if (q.nitidez < QT.nitidez) q.avisos.push('parece borrada: apoie o celular e refaça');
+    if (q.estouro > QT.estouro) q.avisos.push('tem área estourada (reflexo ou fundo aceso): mude o ângulo ou enquadre só o osso');
+    if (q.media < QT.escura) q.avisos.push('está escura: aumente o brilho da tela');
+    if (ladoMenorPx < QT.lado) q.avisos.push('tem baixa resolução: aproxime ou use a câmera principal');
+    q.nivel = q.avisos.length ? 'warn' : 'ok';
+    return q;
+  }
+
+  var EVID = [
+    { n: 'PROFHER 2015, com 5 anos', u: SRC.profher.u, quem: '250 pacientes de 32 hospitais britânicos, fratura desviada com colo cirúrgico. Cirurgia contra não operatório.', achado: 'Oxford Shoulder Score em 2 anos: 39,07 contra 38,32. Sem diferença em complicações, reoperações ou mortalidade, e nada mudou em 5 anos.' },
+    { n: 'Cochrane 2022', u: SRC.cochrane.u, quem: '10 ensaios, 717 participantes, 66% com 3 ou 4 partes. Cirurgia contra não operatório.', achado: 'Certeza alta ou moderada de que a cirurgia não é melhor em 1 e 2 anos e pode aumentar reoperações. Evidência insuficiente abaixo de 60 anos, em trauma de alta energia, tuberosidade isolada e fratura-luxação.' },
+    { n: 'NITEP 2023', u: SRC.nitep.u, quem: '160 pacientes a partir de 60 anos, 3 ou 4 partes. Não operatório, placa ou hemiartroplastia.', achado: 'DASH em 2 anos sem diferença. Complicações de 5,8%, 45% e 10%; 22% de revisão na placa.' },
+    { n: 'DelPhi 2020', u: SRC.delphi.u, quem: '65 a 85 anos, AO/OTA B2 e C2. Artroplastia reversa contra placa.', achado: 'Constant 68,0 contra 54,6. Diferença de 18,7 pontos nas C2 e não significativa nas B2.' },
+    { n: 'Lopiz 2019', u: SRC.lopiz19.u, quem: '80 anos ou mais. Artroplastia reversa contra não operatório.', achado: 'Em 12 meses só a dor melhorou; a diferença funcional não foi significativa.' },
+    { n: 'PROFHER-2', u: 'https://isrctn.com/ISRCTN76296703', quem: 'Acima de 65 anos, 3 ou 4 partes. Reversa, hemiartroplastia ou não operatório.', achado: 'Concluído no registro; resultados não encontrados até novembro de 2026. Pode mudar o ramo da reversa.' },
+    { n: 'Posição canadense 2024', u: SRC.lapner.u, quem: 'Sociedades canadenses de ombro e de trauma.', achado: 'Acima de 60 anos, nenhuma cirurgia além da reversa melhora função ou dor; a reversa dá função parecida com a do não operatório, com menos dor. Sugere cirurgia, com baixa certeza, para diáfise sem contato e tuberosidade maior acima de 10 mm.' },
+    { n: 'Neer Circle 2025', u: SRC.neer.u, quem: 'Delphi com 86 especialistas da sociedade americana de ombro.', achado: 'Em jovens saudáveis, consenso para operar quase todos os padrões desviados. Em idosos com comorbidades, só a fratura-luxação de 4 partes. Consenso sobre o valor da TC 3D.' },
+    { n: 'Delphi DACH 2023', u: SRC.dach.u, quem: 'Especialistas da Alemanha, Áustria e Suíça.', achado: 'Head-split, tuberosidades desviadas e fratura-luxação foram os fatores da fratura com acordo.' },
+    { n: 'Spross 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/34129538/', quem: '334 pacientes tratados com um algoritmo explícito.', achado: 'Quando a conduta seguiu o algoritmo: complicações de 16,3% contra 30,8% e revisões de 10,6% contra 26,9%.' },
+    { n: 'Kerschbaum 2025', u: SRC.kersch.u, quem: '340 cirurgiões, 7.012 cenários.', achado: 'Preferência por placa abaixo de 50 anos e por reversa acima de 70.' },
+    { n: 'Lopiz 2025', u: SRC.lopiz25.u, quem: 'Critérios antes de indicar reversa em idosos.', achado: 'Pesam contra: comprometimento cognitivo grave, dependência, falta de apoio social e Charlson acima de 5.' },
+    { n: 'Hertel 2004 e Vaccalluzzo 2026', u: SRC.vacc.u, quem: 'Preditores de isquemia da cabeça: calcar abaixo de 8 mm e dobradiça medial rompida.', achado: 'Em idosos: sensibilidade de 95,5%, valor preditivo negativo de 99,2% e positivo de 24,7%. Serve para excluir isquemia, não para indicar artroplastia.' },
+    { n: 'Spross 2015', u: SRC.spross15.u, quem: 'Índice da tuberosidade deltoide (DTI) no AP.', achado: 'Correlação de 0,80 com a densidade óssea local. Abaixo de 1,4 indica osso de baixa densidade.' },
+    { n: 'Mennes 2026', u: SRC.mort.u, quem: '2.999 pacientes holandeses a partir de 65 anos.', achado: 'Calculadora de mortalidade em 1 ano, com AUC de 0,83 a 0,85 na validação externa.' },
+    { n: 'Goudie & Robinson 2021', u: SRC.goudie.u, quem: '2.230 pacientes tratados sem cirurgia; modelo de pseudartrose validado em outros 735.', achado: 'Pseudartrose de 0,8% com ângulo acima de 140° e de 12,4% com ângulo até 140°. Com ângulo até 90° e translação de 50% ou mais, 83,7%. Tabagismo é preditor independente.' },
+    { n: 'Jacxsens 2025', u: SRC.jacxsens.u, quem: '272 pacientes tratados sem cirurgia; medidas no AP em rotação interna e no perfil.', achado: 'Varo abaixo de 119° com tuberosidade maior alta no perfil foi o pior grupo. Cada 10° de varo custam cerca de 1 ponto de Constant e 4° de flexão. Lido só no resumo.' },
+    { n: 'Floyd 2025', u: SRC.floyd.u, quem: 'Consenso americano sobre os achados radiográficos que importam.', achado: 'Luxação e head-split com 100% de acordo, translação 93%, angulação 83%. Definições: desvio acima de 1 cm ou 45° (5 mm para tuberosidades), translação em 50% e 100%, head-split a partir de 20% da superfície articular.' },
+    { n: 'Spross 2019 e Moosmann 2026', u: SRC.moosmann.u, quem: 'Algoritmo de St. Gallen: 192 pacientes na coorte de origem e 730 na validação externa.', achado: 'Na origem, 83% foram tratados conforme o algoritmo. Na validação externa, a conduta coincidiu em 43% e a falha foi de 11% contra 14%, sem diferença significativa.' },
+    { n: 'Kussad 2026', u: SRC.kussad.u, quem: 'Meta-análise de três ensaios: reversa contra não operatório.', achado: 'A reversa somou 8,5 pontos de Constant em 12 meses (IC 95% de 0,5 a 16,5), abaixo da diferença mínima importante de 9,3.' },
+    { n: 'Rotação do braço e ângulo', u: SRC.rot1.u, quem: 'Ombros sem fratura em AP verdadeiro, e 24 fraturas fixadas com placa.', achado: 'Ângulo de 132° em neutro contra 145° na tipoia. Nas fraturas operadas, 26,4° a mais em rotação interna do que em rotação externa de 30°.' },
+    { n: 'Luxação posterior', u: SRC.luxpost.u, quem: 'Revisão sobre a luxação posterior do ombro.', achado: 'Passa despercebida em 50 a 79% das primeiras avaliações. A incidência axilar confirma o diagnóstico.' },
+    { n: 'Da Silva 2025', u: SRC.dasilva.u, quem: '100 fraturas tratadas com placa.', achado: 'O DTI não se correlacionou com cut-out, e a concordância entre observadores foi de 0,55.' },
+    { n: 'Peters 2020', u: SRC.peters.u, quem: 'Osteossíntese de fraturas com head-split.', achado: '88% de complicações e 42% de necrose.' },
+    { n: 'Platzer 2005', u: SRC.platzer.u, quem: '135 fraturas da tuberosidade maior com desvio de 1 a 5 mm, sem cirurgia.', achado: '97% de resultados bons ou excelentes.' },
+    { n: 'Iyengar 2011 e Martínez 2021', u: SRC.martinez.u, quem: 'Revisão de 650 pacientes sem cirurgia, e ensaio de imobilização por uma ou três semanas.', achado: 'Consolidação de 98% e Constant médio de 74. Uma semana de imobilização não mudou dor nem função até dois anos.' },
+    { n: 'Hoskins & Haase 2026', u: SRC.hoskins.u, quem: 'Revisão dos limiares em uso.', achado: 'Nenhum corte em milímetros ou graus foi validado como critério de tratamento em ensaio randomizado.' },
+    { n: 'NICE NG38', u: SRC.nice.u, quem: 'Diretriz britânica, recomendação 1.4.8.', achado: 'Tratamento não cirúrgico para fraturas desviadas de baixa energia sem complicação. Considerar cirurgia com ferida aberta, pele em tenda, lesão vascular, fratura-luxação ou head-split.' }
+  ];
+
+  return { VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
+    computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, fmt: fmt, has: has, circle3: circle3 };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+
+<script>
+(function () {
+  var C = Core, $ = function (id) { return document.getElementById(id); };
+  var GCOL = { cabeca: '#ffc857', colo: '#ff7eb6', diafise: '#5ad1e6', tm: '#b6e36b', quadro: '#e6edf3' };
+  var LM = {}; C.LANDMARKS.forEach(function (l) { LM[l.id] = l; });
+  function corKey(id) { return C.GROUPS[LM[id].g].cor; }
+  function colOf(id) { return GCOL[corKey(id)]; }
+  var PAIRS = { P1: 'P2', P2: 'P1', X1: 'X4', X4: 'X1', X2: 'X3', X3: 'X2', S1: 'S2', S2: 'S1', T1: 'T2', T2: 'T1', L1: 'L2', L2: 'L1', Q1: 'Q2', Q2: 'Q1', Q3: 'Q4', Q4: 'Q3', E1: 'E2', E2: 'E1', E3: 'E4', E4: 'E3', F1: 'F2', F2: 'F1', F3: 'F4', F4: 'F3' };
+  var cv = $('cv'), wrap = $('viewer'), guide = $('guide');
+  var S = { sample: true, cur: 'ap', im: { ap: null, pf: null }, pts: {}, skipped: {}, active: null,
+    cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null };
+  function I() { return S.im[S.cur]; }
+
+  function el(tag, attrs) {
+    var e = document.createElement(tag), i, k;
+    for (k in (attrs || {})) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    for (i = 2; i < arguments.length; i++) if (arguments[i]) e.appendChild(arguments[i]);
+    return e;
+  }
+  function clonePts(p) { var o = {}, k; for (k in p) o[k] = { x: p[k].x, y: p[k].y }; return o; }
+  function idsOf(v) { return C.LANDMARKS.filter(function (l) { return l.v === v; }).map(function (l) { return l.id; }); }
+
+  /* ---------- desenhos esquemáticos de exemplo ---------- */
+  function startSample() {
+    var c = document.createElement('canvas'); c.width = 1000; c.height = 1400;
+    var g = c.getContext('2d');
+    g.fillStyle = '#06080a'; g.fillRect(0, 0, 1000, 1400);
+    var rg = g.createRadialGradient(500, 720, 80, 500, 720, 680);
+    rg.addColorStop(0, 'rgba(84,94,104,.55)'); rg.addColorStop(1, 'rgba(20,24,28,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 1000, 1400);
+    try { g.filter = 'blur(1.6px)'; } catch (e) {}
+    return { c: c, g: g };
+  }
+  function poly(g, pts, fill) { g.beginPath(); pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); g.fillStyle = fill; g.fill(); }
+  function endSample(g, legenda) {
+    try { g.filter = 'none'; } catch (e) {}
+    g.strokeStyle = 'rgba(219,228,236,.35)'; g.lineWidth = 3; g.strokeRect(40, 40, 920, 1320);
+    g.strokeStyle = 'rgba(219,228,236,.8)'; g.lineWidth = 3; g.strokeRect(72, 150, 62, 62);
+    g.fillStyle = 'rgba(219,228,236,.9)'; g.font = '600 44px "IBM Plex Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', 103, 183);
+    g.font = '500 24px "IBM Plex Sans",sans-serif'; g.fillStyle = 'rgba(219,228,236,.6)';
+    g.fillText('EXEMPLO · ' + legenda + ', não é um exame', 500, 1326);
+  }
+  function makeSampleAP() {
+    var o = startSample(), g = o.g;
+    g.save(); g.translate(775, 520); g.rotate(0.12); g.beginPath(); g.ellipse(0, 0, 62, 150, 0, 0, Math.PI * 2); g.fillStyle = 'rgba(150,160,170,.30)'; g.fill(); g.restore();
+    poly(g, [[250, 235], [700, 250], [760, 300], [720, 335], [300, 300], [240, 275]], 'rgba(150,160,170,.26)');
+    poly(g, [[447, 745], [500, 722], [550, 750], [597, 740], [592, 1150], [586, 1400], [458, 1400], [452, 1150]], 'rgba(204,212,220,.58)');
+    poly(g, [[480, 860], [566, 860], [576, 960], [575, 1150], [568, 1400], [476, 1400], [469, 1150], [468, 960]], 'rgba(6,8,10,.55)');
+    g.beginPath(); g.moveTo(500.8, 384);
+    g.arc(501.3, 534.2, 150, -Math.PI / 2 - 0.0035, 0.946, false);
+    [[575, 726], [530, 712], [480, 725], [440, 700], [392, 600], [385, 520], [410, 440], [455, 395]].forEach(function (p) { g.lineTo(p[0], p[1]); });
+    g.closePath(); g.fillStyle = 'rgba(208,215,222,.60)'; g.fill();
+    g.beginPath(); g.arc(501.3, 534.2, 147, -Math.PI / 2, 0.946, false); g.strokeStyle = 'rgba(236,241,246,.45)'; g.lineWidth = 6; g.stroke();
+    poly(g, [[375, 565], [368, 485], [393, 405], [350, 420], [330, 500], [345, 560]], 'rgba(214,220,226,.55)');
+    endSample(g, 'desenho esquemático do AP');
+    return o.c;
+  }
+  function makeSamplePF() {
+    var o = startSample(), g = o.g;
+    function band(a, b, w) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = 'rgba(150,160,170,.24)'; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
+    band([545, 520], [612, 1120], 46); band([545, 520], [390, 300], 40); band([545, 520], [722, 270], 44);
+    poly(g, [[425, 665], [470, 640], [520, 672], [575, 655], [570, 1400], [430, 1400]], 'rgba(204,212,220,.58)');
+    poly(g, [[452, 860], [548, 860], [553, 960], [552, 1150], [548, 1400], [452, 1400], [448, 1150], [447, 960]], 'rgba(6,8,10,.55)');
+    g.beginPath(); g.moveTo(387.7, 542.5); g.arc(528, 489.5, 150, 2.7804, 1.4081 + Math.PI * 2, false); g.closePath();
+    g.fillStyle = 'rgba(208,215,222,.60)'; g.fill();
+    g.beginPath(); g.arc(528, 489.5, 147, 2.7804, 1.4081 + Math.PI * 2, false); g.strokeStyle = 'rgba(236,241,246,.40)'; g.lineWidth = 6; g.stroke();
+    endSample(g, 'desenho esquemático do perfil');
+    return o.c;
+  }
+  var SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF() };
+  function mk(c, info) { info = info || {}; return { img: c, view: null, adj: { b: 0, c: 0 }, q: null, w: c.width, h: c.height, factor: info.factor || 1, ow: info.ow || c.width, oh: info.oh || c.height, vt: { k: 1, x: 0, y: 0 }, auto: true }; }
+  /* qualidade da foto: lê uma cópia reduzida em tons de cinza */
+  function quality(c, ladoMenor) {
+    try {
+      var k = Math.min(1, 512 / Math.max(c.width, c.height)), w = Math.max(3, Math.round(c.width * k)), h = Math.max(3, Math.round(c.height * k));
+      var t = document.createElement('canvas'); t.width = w; t.height = h;
+      var g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, w, h);
+      var d = g.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h), i, j;
+      for (i = 0, j = 0; i < d.length; i += 4, j++) gray[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+      return C.photoQuality(gray, w, h, ladoMenor);
+    } catch (e) { return null; }
+  }
+  /* brilho e contraste: só para a visualização */
+  function applyAdj(im) {
+    var b = im.adj.b, c = im.adj.c, i;
+    if (!b && !c) { im.view = null; return; }
+    try {
+      var f = c >= 0 ? 1 + c / 50 : (100 + c) / 100, off = b * 1.2, lut = new Uint8ClampedArray(256);
+      for (i = 0; i < 256; i++) lut[i] = (i - 128) * f + 128 + off;
+      var t = im.view || document.createElement('canvas'); t.width = im.w; t.height = im.h;
+      var g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(im.img, 0, 0);
+      var id = g.getImageData(0, 0, im.w, im.h), d = id.data;
+      for (i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+      g.putImageData(id, 0, 0); im.view = t;
+    } catch (e) { im.view = null; }
+  }
+
+  /* ---------- estado ---------- */
+  function pushHist() { S.hist.push({ pts: clonePts(S.pts), skipped: Object.assign({}, S.skipped), active: S.active, cur: S.cur }); if (S.hist.length > 60) S.hist.shift(); }
+  function undo() { var h = S.hist.pop(); if (!h) return; S.pts = h.pts; S.skipped = h.skipped; S.active = h.active; if (h.cur !== S.cur) { S.cur = h.cur; syncView(); } refresh(); }
+  function nextPending(after, v) {
+    var ids = idsOf(v), start = after ? ids.indexOf(after) + 1 : 0, i, id;
+    for (i = 0; i < ids.length; i++) { id = ids[(start + i) % ids.length]; if (!S.pts[id] && !S.skipped[id]) return id; }
+    return null;
+  }
+  function syncView() {
+    $('vw-ap').setAttribute('aria-pressed', S.cur === 'ap' ? 'true' : 'false');
+    $('vw-pf').setAttribute('aria-pressed', S.cur === 'pf' ? 'true' : 'false');
+    $('lmTitle').textContent = C.VIEWS[S.cur].titulo;
+    $('sampleTag').hidden = !S.sample;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sample-note]'), function (n) { n.hidden = !S.sample; });
+    var im = I(); if (im && im.auto) fit();
+    $('adjB').value = im ? im.adj.b : 0; $('adjC').value = im ? im.adj.c : 0;
+  }
+  function renderQuality() {
+    var im = I(), box = $('quality');
+    if (!im || S.sample || !im.q) { box.hidden = true; return; }
+    box.hidden = false; $('qualityDot').setAttribute('data-s', im.q.nivel);
+    $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro ou resolução.') + ' Checagem simples, com limiares provisórios.';
+  }
+  function loadSample() {
+    S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
+    fillForms(true); syncView(); refresh();
+  }
+  function setReal(c, info) {
+    if (S.sample) { S.sample = false; S.im = { ap: null, pf: null }; S.pts = {}; S.skipped = {}; fillForms(false); }
+    S.hist = [];
+    idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
+    S.im[S.cur] = mk(c, info);
+    S.im[S.cur].q = quality(c, Math.min(info.ow || c.width, info.oh || c.height));
+    $(S.cur === 'ap' ? 'v_ap' : 'v_y').checked = true;
+    S.active = nextPending(null, S.cur);
+    syncView(); refresh();
+  }
+  function setView(v) {
+    if (v === S.cur) return;
+    S.cur = v; S.loupe = null; S.ghost = null;
+    S.active = (S.sample || !I()) ? null : nextPending(null, v);
+    syncView(); refresh();
+  }
+  function setRadio(name, val) { Array.prototype.forEach.call(document.querySelectorAll('input[name="' + name + '"]'), function (r) { r.checked = (r.value === val); }); }
+  function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
+  function fillForms(sample) {
+    $('fAchados').reset(); $('fPaciente').reset(); $('caso').value = '';
+    if (sample) {
+      setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
+      setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
+      setRadio('hs', 'nao'); $('idade').value = 72; setRadio('dom', 'sim'); setRadio('demanda', 'moderada'); setRadio('indep', 'independente'); setRadio('cog', 'preservada');
+    }
+  }
+  function readF() {
+    return { lado: radio('lado'), v_ap: $('v_ap').checked, v_y: $('v_y').checked, v_ax: $('v_ax').checked,
+      fx_cc: $('fx_cc').checked, fx_tm: $('fx_tm').checked, fx_tme: $('fx_tme').checked, fx_ca: $('fx_ca').checked,
+      com_med: $('com_med').checked, lux: $('lux').value || null, headsplit: radio('hs'), exposta: $('exposta').checked, neurovasc: $('neurovasc').checked,
+      mec: $('mec').checked, rot: radio('rot'), partes: radio('partes'), impac: radio('impac') };
+  }
+  function readC() {
+    var a = parseInt($('idade').value, 10);
+    return { idade: (isFinite(a) && a >= 16 && a <= 110) ? a : null, dominante: radio('dom'), demanda: radio('demanda'), indep: radio('indep'), cog: radio('cog'), comorb: $('comorb').checked, tabaco: $('tabaco').checked };
+  }
+  function headD() { var d = parseFloat($('headD').value); return (isFinite(d) && d >= 36 && d <= 60) ? d : 46; }
+  function caseCode() { return ($('caso').value || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24); }
+
+  /* ---------- visor ---------- */
+  function fit() {
+    var im = I(); if (!im || !S.cw) return;
+    var k = Math.min(S.cw / im.w, S.ch / im.h) * 0.97;
+    im.vt = { k: k, x: (S.cw - im.w * k) / 2, y: (S.ch - im.h * k) / 2 }; im.auto = true;
+  }
+  function resize() {
+    var r = wrap.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
+    S.dpr = window.devicePixelRatio || 1; S.cw = r.width; S.ch = r.height;
+    cv.width = Math.round(r.width * S.dpr); cv.height = Math.round(r.height * S.dpr);
+    ['ap', 'pf'].forEach(function (v) { var im = S.im[v]; if (im && im.auto) { var k = Math.min(S.cw / im.w, S.ch / im.h) * 0.97; im.vt = { k: k, x: (S.cw - im.w * k) / 2, y: (S.ch - im.h * k) / 2 }; } });
+    draw();
+  }
+  function toImg(p) { var v = I().vt; return { x: (p.x - v.x) / v.k, y: (p.y - v.y) / v.k }; }
+  function toScr(p) { var v = I().vt; return { x: p.x * v.k + v.x, y: p.y * v.k + v.y }; }
+  function clampImg(p) { var im = I(); return { x: Math.max(0, Math.min(im.w, p.x)), y: Math.max(0, Math.min(im.h, p.y)) }; }
+  function zoomAt(pos, f) {
+    var im = I(); if (!im) return;
+    var k = Math.max(0.05, Math.min(40, im.vt.k * f)), ip = toImg(pos);
+    im.vt = { k: k, x: pos.x - ip.x * k, y: pos.y - ip.y * k }; im.auto = false; draw();
+  }
+  var raf = 0;
+  function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }
+  function seg(g, a, b, col, w, dash) { g.beginPath(); g.setLineDash(dash || []); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); }
+  function label(g, t, p, col) {
+    g.font = '600 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.lineWidth = 4; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(t, p.x, p.y); g.fillStyle = col; g.fillText(t, p.x, p.y);
+  }
+  function arcLabel(g, at, d1, d2, txt) {
+    var a1 = Math.atan2(d1.y, d1.x), a2 = Math.atan2(d2.y, d2.x), df = a2 - a1;
+    while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
+    g.beginPath(); g.arc(at.x, at.y, 30, a1, a1 + df, df < 0); g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.stroke();
+    var bis = a1 + df / 2; label(g, txt, { x: at.x + Math.cos(bis) * 40 - 4, y: at.y + Math.sin(bis) * 40 }, '#ffffff');
+  }
+  function cross(a, b) { return a.x * b.y - a.y * b.x; }
+  function overlayAP(g, v, m, p) {
+    if (m.head) {
+      var c = toScr(m.head.c);
+      g.beginPath(); g.setLineDash([5, 5]); g.arc(c.x, c.y, m.head.r * v.k, 0, Math.PI * 2); g.strokeStyle = 'rgba(255,200,87,.7)'; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]);
+      seg(g, toScr(p.H1), toScr(p.H2), 'rgba(255,200,87,.9)', 1.5);
+    }
+    if (m.axis) {
+      var a = m.axis.a, b = m.axis.b, d = m.axis.dir, top = a, X = null;
+      if (m.head) {
+        var h = m.head.h, N = m.head.N, cr = cross(h, d);
+        if (Math.abs(cr) > 1e-3) {
+          var t = ((a.x - N.x) * d.y - (a.y - N.y) * d.x) / cr;
+          X = { x: N.x + h.x * t, y: N.y + h.y * t }; top = X;
+          seg(g, toScr(X), toScr({ x: m.head.c.x + h.x * m.head.r, y: m.head.c.y + h.y * m.head.r }), 'rgba(255,200,87,.95)', 2);
+        }
+      }
+      seg(g, toScr(top), toScr({ x: b.x + d.x * 40, y: b.y + d.y * 40 }), 'rgba(90,209,230,.95)', 2);
+      seg(g, toScr(p.P1), toScr(p.P2), 'rgba(90,209,230,.7)', 1.2);
+      if (X && C.has(m.nsa)) arcLabel(g, toScr(X), m.head.h, d, C.fmt(m.nsa, 0) + '°');
+    }
+    if (p.X1 && p.X4) seg(g, toScr(p.X1), toScr(p.X4), 'rgba(90,209,230,.6)', 1.2);
+    if (p.X1 && p.X2) seg(g, toScr(p.X1), toScr(p.X2), 'rgba(90,209,230,1)', 4);
+    if (p.X3 && p.X4) seg(g, toScr(p.X3), toScr(p.X4), 'rgba(90,209,230,1)', 4);
+    if (C.has(m.dti) && p.X4) { var x4 = toScr(p.X4); label(g, 'DTI ' + C.fmt(m.dti, 2), { x: x4.x + 12, y: x4.y + 16 }, GCOL.diafise); }
+    if (p.H2 && p.S1) seg(g, toScr(p.H2), toScr(p.S1), 'rgba(255,126,182,.9)', 2, [4, 4]);
+    if (p.S1 && p.S2) seg(g, toScr(p.S1), toScr(p.S2), 'rgba(255,126,182,1)', 2.5);
+    if (p.T1 && p.T2) {
+      seg(g, toScr(p.T1), toScr(p.T2), 'rgba(182,227,107,1)', 2.5);
+      if (C.has(m.gtMm)) { var tm = toScr({ x: (p.T1.x + p.T2.x) / 2, y: (p.T1.y + p.T2.y) / 2 }); label(g, C.fmt(m.gtMm) + ' mm', { x: tm.x - 20, y: tm.y - 30 }, GCOL.tm); }
+    }
+  }
+  function overlayPF(g, v, m, p) {
+    if (p.L1 && p.L2) seg(g, toScr(p.L1), toScr(p.L2), 'rgba(255,200,87,.95)', 2);
+    if (p.Q1 && p.Q2) seg(g, toScr(p.Q1), toScr(p.Q2), 'rgba(90,209,230,.7)', 1.2);
+    if (p.Q3 && p.Q4) seg(g, toScr(p.Q3), toScr(p.Q4), 'rgba(90,209,230,.7)', 1.2);
+    if (!m.pfAxis) return;
+    var a = m.pfAxis.a, b = m.pfAxis.b, s = m.pfAxis.dir, top = a, X = null, im = I();
+    if (m.pfHead) {
+      var h = m.pfHead.h, Mb = m.pfHead.Mb, cr = cross(h, s);
+      if (Math.abs(cr) > 0.05) {
+        var t = ((a.x - Mb.x) * s.y - (a.y - Mb.y) * s.x) / cr;
+        var cand = { x: Mb.x + h.x * t, y: Mb.y + h.y * t };
+        if (Math.hypot(cand.x - Mb.x, cand.y - Mb.y) < im.h * 2) X = cand;
+      }
+      var from = X || Mb, tip = { x: Mb.x + h.x * m.pfHead.wPx * 0.9, y: Mb.y + h.y * m.pfHead.wPx * 0.9 };
+      seg(g, toScr(from), toScr(tip), 'rgba(255,200,87,.95)', 2);
+      top = X || { x: a.x + s.x * Math.hypot(Mb.x - a.x, Mb.y - a.y), y: a.y + s.y * Math.hypot(Mb.x - a.x, Mb.y - a.y) };
+    }
+    seg(g, toScr(top), toScr({ x: b.x - s.x * 40, y: b.y - s.y * 40 }), 'rgba(90,209,230,.95)', 2);
+    if (m.pfHead && C.has(m.pfAng)) {
+      if (X) arcLabel(g, toScr(X), m.pfHead.h, s, C.fmt(m.pfAng, 0) + '°');
+      else { var ms = toScr(m.pfHead.Mb); label(g, C.fmt(m.pfAng, 0) + '°', { x: ms.x + 14, y: ms.y - 26 }, '#ffffff'); }
+    }
+  }
+  function overlayQuad(g, ids, t) {
+    var p = S.pts, i, a, b;
+    for (i = 0; i < 4; i++) { a = p[ids[i]]; b = p[ids[(i + 1) % 4]]; if (a && b) seg(g, toScr(a), toScr(b), 'rgba(230,237,243,.75)', 1.2, [6, 5]); }
+    if (t && p[ids[0]] && p[ids[1]]) {
+      var s = toScr({ x: (p[ids[0]].x + p[ids[1]].x) / 2, y: (p[ids[0]].y + p[ids[1]].y) / 2 });
+      label(g, 'inclinação ' + C.fmt((t.max - 1) * 100, 0) + '%', { x: s.x - 44, y: s.y + 16 }, t.max <= C.T.inclinacao ? '#e6edf3' : '#f0b755');
+    }
+  }
+  function paint() {
+    var g = cv.getContext('2d'), im = I(), m = S.m, p = S.pts, ids, i, id;
+    g.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    g.fillStyle = '#0a0d11'; g.fillRect(0, 0, S.cw, S.ch);
+    if (!im) {
+      g.fillStyle = '#dbe4ec'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '600 16px "IBM Plex Sans",system-ui,sans-serif'; g.fillText(S.cur === 'ap' ? 'Sem imagem do AP' : 'Sem imagem do perfil', S.cw / 2, S.ch / 2 - 12);
+      g.font = '400 13px "IBM Plex Sans",system-ui,sans-serif'; g.fillStyle = '#9aa9b7'; g.fillText('Use Fotografar RX ou Escolher imagem', S.cw / 2, S.ch / 2 + 14);
+      return;
+    }
+    var v = im.vt;
+    var pic = im.view || im.img;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(pic, v.x, v.y, im.w * v.k, im.h * v.k);
+    g.lineCap = 'round';
+    if (S.cur === 'ap') { overlayQuad(g, ['E1', 'E2', 'E3', 'E4'], m.tiltAP); overlayAP(g, v, m, p); }
+    else { overlayQuad(g, ['F1', 'F2', 'F3', 'F4'], m.tiltPF); overlayPF(g, v, m, p); }
+    ids = idsOf(S.cur);
+    for (i = 0; i < ids.length; i++) {
+      id = ids[i]; if (!p[id]) continue;
+      var s = toScr(p[id]), col = colOf(id);
+      g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = 'rgba(5,7,9,.75)'; g.lineWidth = 4.5; g.stroke();
+      g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(s.x, s.y, 1.6, 0, Math.PI * 2); g.fillStyle = col; g.fill();
+      var q = PAIRS[id], side = 1, dy = 0;
+      if (id === 'H1') { side = 0; dy = -16; } else if (q && p[q]) side = p[id].x <= p[q].x ? -1 : 1;
+      if (id === 'X2' || id === 'X3') dy = -15;
+      if (corKey(id) === 'quadro') side = -side;
+      g.font = '500 11px "IBM Plex Mono",ui-monospace,monospace'; g.textAlign = side < 0 ? 'right' : (side > 0 ? 'left' : 'center'); g.textBaseline = 'middle';
+      g.lineWidth = 3.5; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(id, s.x + side * 12, s.y + dy); g.fillStyle = col; g.fillText(id, s.x + side * 12, s.y + dy);
+    }
+    if (S.ghost && S.active) {
+      var gs = toScr(S.ghost), gc = colOf(S.active);
+      seg(g, { x: gs.x - 12, y: gs.y }, { x: gs.x + 12, y: gs.y }, gc, 1.5); seg(g, { x: gs.x, y: gs.y - 12 }, { x: gs.x, y: gs.y + 12 }, gc, 1.5);
+    }
+    if (S.loupe) {
+      var R = 58, lx = Math.max(R + 6, Math.min(S.cw - R - 6, S.loupe.x)), ly = S.loupe.y - 104; if (ly < R + 6) ly = S.loupe.y + 104;
+      var ip = toImg(S.loupe), kL = Math.max(v.k * 2.6, 1.2);
+      g.save(); g.beginPath(); g.arc(lx, ly, R, 0, Math.PI * 2); g.clip();
+      g.fillStyle = '#0a0d11'; g.fillRect(lx - R, ly - R, 2 * R, 2 * R);
+      g.drawImage(pic, lx - ip.x * kL, ly - ip.y * kL, im.w * kL, im.h * kL);
+      g.restore();
+      g.beginPath(); g.arc(lx, ly, R, 0, Math.PI * 2); g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.stroke();
+      seg(g, { x: lx - 14, y: ly }, { x: lx - 3, y: ly }, '#ffffff', 1.5); seg(g, { x: lx + 3, y: ly }, { x: lx + 14, y: ly }, '#ffffff', 1.5);
+      seg(g, { x: lx, y: ly - 14 }, { x: lx, y: ly - 3 }, '#ffffff', 1.5); seg(g, { x: lx, y: ly + 3 }, { x: lx, y: ly + 14 }, '#ffffff', 1.5);
+    }
+  }
+  function paintGuide() {
+    guide.hidden = !S.active; if (!S.active) return;
+    var g = guide.getContext('2d'), k = guide.width / 1000, sp = C.SAMPLE_PTS;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, guide.width, guide.height);
+    g.drawImage(SAMPLE[S.cur], 0, 0, guide.width, guide.height);
+    idsOf(S.cur).forEach(function (id) { g.beginPath(); g.arc(sp[id].x * k, sp[id].y * k, 2.5, 0, Math.PI * 2); g.fillStyle = 'rgba(219,228,236,.55)'; g.fill(); });
+    var a = sp[S.active], col = colOf(S.active);
+    g.beginPath(); g.arc(a.x * k, a.y * k, 9, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.arc(a.x * k, a.y * k, 3, 0, Math.PI * 2); g.fillStyle = col; g.fill();
+    g.font = '600 22px "IBM Plex Mono",monospace'; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(S.active, 8, 8);
+  }
+
+  /* ---------- gestos ---------- */
+  var ptrs = new Map(), gest = null;
+  function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function hit(pos, tol) {
+    var best = null, bd = tol;
+    idsOf(S.cur).forEach(function (id) { if (!S.pts[id]) return; var s = toScr(S.pts[id]), d = Math.hypot(s.x - pos.x, s.y - pos.y); if (d < bd) { bd = d; best = id; } });
+    return best;
+  }
+  function place(id, ip) { pushHist(); S.pts[id] = clampImg(ip); delete S.skipped[id]; S.active = nextPending(id, S.cur); refresh(); }
+  cv.addEventListener('pointerdown', function (e) {
+    var im = I(); if (!im) return;
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    var pos = local(e); ptrs.set(e.pointerId, pos);
+    if (ptrs.size === 2) {
+      var ps = Array.from(ptrs.values());
+      if (gest && gest.type === 'drag' && gest.h) { S.pts = gest.h.pts; S.hist.pop(); }
+      gest = { type: 'pinch', d0: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1, m0: { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 }, v0: Object.assign({}, im.vt) };
+      S.loupe = null; S.ghost = null; draw(); return;
+    }
+    if (ptrs.size > 2) return;
+    var touch = e.pointerType !== 'mouse', h = hit(pos, S.active ? (touch ? 12 : 6) : (touch ? 26 : 12));
+    if (h) { pushHist(); gest = { type: 'drag', id: h, touch: touch, moved: false, start: pos, h: S.hist[S.hist.length - 1] }; if (touch) S.loupe = pos; }
+    else if (S.active && touch) { gest = { type: 'place', id: S.active }; S.loupe = pos; S.ghost = toImg(pos); }
+    else gest = { type: 'pan', start: pos, v0: Object.assign({}, im.vt), moved: false };
+    draw();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    var im = I(); if (!im || !ptrs.has(e.pointerId) || !gest) return;
+    var pos = local(e); ptrs.set(e.pointerId, pos);
+    if (gest.type === 'pinch') {
+      if (ptrs.size < 2) return;
+      var ps = Array.from(ptrs.values()), d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1, mm = { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 };
+      var k = Math.max(0.05, Math.min(40, gest.v0.k * d / gest.d0)), ipx = (gest.m0.x - gest.v0.x) / gest.v0.k, ipy = (gest.m0.y - gest.v0.y) / gest.v0.k;
+      im.vt = { k: k, x: mm.x - ipx * k, y: mm.y - ipy * k }; im.auto = false;
+    } else if (gest.type === 'drag') {
+      if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) < 3) return;
+      gest.moved = true; S.pts[gest.id] = clampImg(toImg(pos)); if (gest.touch) S.loupe = pos; S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() }); renderReadout(); }
+    else if (gest.type === 'place') { S.ghost = toImg(pos); S.loupe = pos; }
+    else if (gest.type === 'pan') {
+      if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) > 5) gest.moved = true;
+      if (gest.moved) { im.vt = { k: gest.v0.k, x: gest.v0.x + pos.x - gest.start.x, y: gest.v0.y + pos.y - gest.start.y }; im.auto = false; }
+    }
+    draw();
+  });
+  function up(e, cancel) {
+    if (!ptrs.has(e.pointerId)) return;
+    var pos = local(e); ptrs.delete(e.pointerId);
+    var g0 = gest; if (!g0) return;
+    if (g0.type === 'pinch') { gest = ptrs.size ? { type: 'idle' } : null; return; }
+    if (g0.type === 'idle') { if (!ptrs.size) gest = null; return; }
+    gest = null; S.loupe = null;
+    if (g0.type === 'drag') {
+      if (!g0.moved) { S.hist.pop(); if (!cancel && S.active && S.active !== g0.id) { place(S.active, toImg(pos)); return; } }
+      refresh();
+    }
+    else if (g0.type === 'place') { var ip = S.ghost; S.ghost = null; if (!cancel && ip) place(g0.id, ip); else draw(); }
+    else if (g0.type === 'pan') { if (!g0.moved && !cancel && S.active && e.pointerType === 'mouse') place(S.active, toImg(pos)); else draw(); }
+  }
+  cv.addEventListener('pointerup', function (e) { up(e, false); });
+  cv.addEventListener('pointercancel', function (e) { up(e, true); });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(local(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  $('zIn').addEventListener('click', function () { zoomAt({ x: S.cw / 2, y: S.ch / 2 }, 1.4); });
+  $('zOut').addEventListener('click', function () { zoomAt({ x: S.cw / 2, y: S.ch / 2 }, 1 / 1.4); });
+  $('zFit').addEventListener('click', function () { fit(); draw(); });
+  $('vw-ap').addEventListener('click', function () { setView('ap'); });
+  $('vw-pf').addEventListener('click', function () { setView('pf'); });
+
+  /* ---------- painéis ---------- */
+  function promptLines(a, b) { var box = $('promptText'); box.appendChild(el('strong', { text: a })); box.appendChild(el('span', { text: b })); }
+  function renderPrompt() {
+    var box = $('promptText'); box.textContent = '';
+    var nome = S.cur === 'ap' ? 'AP' : 'perfil';
+    if (!I()) promptLines('Sem imagem do ' + nome, 'Fotografe ou escolha a imagem desta incidência. A outra incidência fica guardada.');
+    else if (S.active) {
+      var l = LM[S.active], strong = el('strong', {}, el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }));
+      strong.appendChild(document.createTextNode(l.nome)); box.appendChild(strong); box.appendChild(el('span', { text: l.como }));
+    }
+    else if (S.sample) promptLines('Exemplo do ' + nome + ' com os pontos marcados', 'Arraste um ponto para ver as medidas mudarem, ou carregue a sua imagem.');
+    else if (nextPending(null, S.cur)) promptLines('Nenhum ponto selecionado', 'Escolha um ponto na lista para continuar a marcação.');
+    else promptLines('Pontos do ' + nome + ' concluídos', 'Arraste um ponto para ajustar, ou escolha um na lista para refazer.');
+    $('btnSkip').disabled = !S.active; $('btnUndo').disabled = !S.hist.length;
+  }
+  function renderList() {
+    var box = $('lmList'); box.textContent = '';
+    Object.keys(C.GROUPS).forEach(function (gk) {
+      if (C.GROUPS[gk].v !== S.cur) return;
+      var grp = el('div', { 'class': 'lm-group' }, el('h3', { text: C.GROUPS[gk].nome }), el('p', { text: 'Rende: ' + C.GROUPS[gk].rende + '.' }));
+      C.LANDMARKS.filter(function (l) { return l.g === gk; }).forEach(function (l) {
+        var st = S.pts[l.id] ? ['ok', 'marcado'] : (S.skipped[l.id] ? ['', 'pulado'] : ['', 'pendente']);
+        grp.appendChild(el('button', { 'class': 'lm', type: 'button', 'data-lm': l.id, 'aria-current': S.active === l.id ? 'true' : 'false' },
+          el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }), el('span', { 'class': 'nm', text: l.nome }), el('span', { 'class': 'st', 'data-s': st[0], text: st[1] })));
+      });
+      box.appendChild(grp);
+    });
+  }
+  $('lmList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-lm]'); if (!b || !I()) return;
+    var id = b.getAttribute('data-lm'); S.active = (S.active === id) ? null : id; delete S.skipped[id];
+    refresh(); if (window.matchMedia('(max-width:899px)').matches) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  function renderReadout() {
+    var rows = C.interpret(S.m, C.T, readF()), box = $('readout'); box.textContent = '';
+    rows.forEach(function (r) {
+      if (r.v !== S.cur) return;
+      var b = el('b', {}, el('span', { 'class': 'dot', 'data-s': r.status })); b.appendChild(document.createTextNode(r.value));
+      box.appendChild(el('div', { 'class': 'chip', title: r.label + ': ' + r.note }, el('small', { text: r.curto }), b));
+    });
+    return rows;
+  }
+  var KINDS = [['urg', 'Urgência'], ['cir', 'Critérios para discutir cirurgia'], ['cons', 'A favor do tratamento não operatório'], ['prog', 'O que esperar sem cirurgia'], ['op', 'Se a opção for operar'], ['mod', 'O que pesa na escolha'], ['img', 'Imagem'], ['info', 'Lembretes']];
+  function evClass(ev) { return ev === 'ECR' ? 'ecr' : (ev === 'Consenso' ? 'consenso' : (ev === 'Limiar de trabalho' || ev === 'Dado ausente' || ev === 'Regra de segurança' ? 'trabalho' : '')); }
+  function renderResult(rows) {
+    var res = C.evaluate({ m: S.m, f: readF(), c: readC(), T: C.T }); S.res = res;
+    var sg = C.sga2019(S.m, readF(), readC(), C.T), sbox = $('sga'); S.sga = sg; sbox.textContent = '';
+    if (sg.falta) sbox.appendChild(el('p', { text: 'Faltam dados para percorrer a árvore: ' + sg.falta.join(', ') + '.' }));
+    else { sbox.appendChild(el('p', {}, el('strong', { text: sg.conduta + '.' }))); sbox.appendChild(el('p', { 'class': 'hint', text: 'Via ' + sg.via + ' da árvore.' })); }
+    var v = $('verdict'); v.textContent = ''; v.setAttribute('data-l', res.level);
+    var lvl = { ok: 'Sugestão do rascunho', warn: 'Sugestão do rascunho', crit: 'Atenção', na: 'Faltam dados' }[res.level];
+    v.appendChild(el('span', { 'class': 'lvl', text: lvl })); v.appendChild(el('h2', { text: res.title })); v.appendChild(el('p', { text: res.lead }));
+    if (res.falta.length) v.appendChild(el('p', { 'class': 'hint', text: 'Não medido: ' + res.falta.join(', ') + '. O que não foi medido não entra na sugestão.' }));
+    var box = $('groups'); box.textContent = '';
+    KINDS.forEach(function (k) {
+      var its = res.items.filter(function (i) { return i.kind === k[0]; }); if (!its.length) return;
+      var ul = el('ul', { 'class': 'items' });
+      its.forEach(function (i) {
+        var meta = el('div', { 'class': 'meta' }, el('span', { 'class': 'ev', 'data-e': evClass(i.ev), text: i.ev }));
+        i.src.forEach(function (s) { meta.appendChild(el('a', { href: s.u, target: '_blank', rel: 'noopener', text: s.n })); });
+        ul.appendChild(el('li', {}, el('span', { text: i.text }), meta));
+      });
+      box.appendChild(el('div', { 'class': 'grp' }, el('h3', { text: k[1] }), ul));
+    });
+    var tb = $('mTable'); tb.textContent = '';
+    rows.forEach(function (r) {
+      var val = el('td', { 'class': 'num' }, el('span', { 'class': 'dot', 'data-s': r.status })); val.appendChild(document.createTextNode(r.value));
+      tb.appendChild(el('tr', {}, el('td', { text: r.label }), val, el('td', { text: r.note + (r.extra ? ' (faixa ' + r.extra + ')' : '') })));
+    });
+    var d = headD();
+    $('scaleNote').textContent = S.m.mmPerPx ? 'Milímetros calculados com a cabeça em ' + d + ' mm de diâmetro. A faixa mostra o resultado para cabeças de ' + (d - 4) + ' a ' + (d + 4) + ' mm. Essa forma de calibrar ainda não foi validada.' : 'Sem os três pontos da cabeça no AP não há escala, e as medidas em milímetros ficam em branco.';
+    $('outJson').value = JSON.stringify(exportData(res), null, 1);
+  }
+  function round(n, d) { var k = Math.pow(10, d); return Math.round(n * k) / k; }
+  function imgInfo(im) {
+    if (!im) return null;
+    var o = { largura: im.w, altura: im.h, larguraOriginal: im.ow, alturaOriginal: im.oh, fatorReducao: round(im.factor, 4) };
+    if (im.q) o.qualidade = { nitidez: round(im.q.nitidez, 1), estouro: round(im.q.estouro, 4), media: round(im.q.media, 1), ladoMenorPx: im.q.ladoMenorPx, avisos: im.q.avisos.length };
+    return o;
+  }
+  function exportData(res) {
+    var pts = {}, id, m = S.m, med = {};
+    for (id in S.pts) pts[id] = { x: round(S.pts[id].x, 1), y: round(S.pts[id].y, 1) };
+    ['nsa', 'dti', 'gtMm', 'calcarMm', 'hingeMm', 'translPct', 'pfAng', 'pfTranslPct'].forEach(function (k) { if (C.has(m[k])) med[k] = round(m[k], 2); });
+    if (m.translDir) med.translDir = m.translDir; if (m.pfApex) med.pfApex = m.pfApex; if (m.mmPerPx) med.mmPorPixel = round(m.mmPerPx, 5);
+    return { app: 'umero-proximal-rx', versao: C.VERSAO, regras: 'rascunho-' + C.VERSAO, data: new Date().toISOString().slice(0, 10), caso: caseCode() || null, exemplo: S.sample,
+      imagens: { ap: imgInfo(S.im.ap), perfil: imgInfo(S.im.pf) },
+      diametroCabecaMm: headD(), pontos: pts, pulados: Object.keys(S.skipped), medidas: med, achados: readF(), paciente: readC(),
+      sugestao: res.title, regrasDisparadas: res.fired,
+      stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta } : null };
+  }
+  function summaryText() {
+    var rows = C.interpret(S.m, C.T, readF()), res = S.res, parts = rows.filter(function (r) { return r.status !== 'na'; }).map(function (r) { return r.label + ' ' + r.value; });
+    return 'Úmero Proximal RX, protótipo de pesquisa (rascunho ' + C.VERSAO + '). Pontos marcados à mão em foto de radiografia. ' + (parts.length ? 'Medidas: ' + parts.join('; ') + '. ' : '') + 'Sugestão do rascunho: ' + res.title + '. Ferramenta não validada; decisão do médico.';
+  }
+  function copy(text, okMsg) {
+    var out = $('copyMsg');
+    function fallback() { var t = $('outJson'); t.value = text; t.focus(); t.select(); out.textContent = 'Selecionei o texto. Copie com o menu do aparelho.'; }
+    try { navigator.clipboard.writeText(text).then(function () { out.textContent = okMsg; }, fallback); } catch (e) { fallback(); }
+  }
+  $('btnCopyJson').addEventListener('click', function () { copy($('outJson').value, 'Dados copiados.'); });
+  $('btnCopyTxt').addEventListener('click', function () { copy(summaryText(), 'Resumo copiado.'); });
+  if (window.UPRX_SITE) {
+    $('btnDownload').hidden = false;
+    $('btnDownload').addEventListener('click', function () {
+      var blob = new Blob([$('outJson').value], { type: 'application/json' }), a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url; a.download = 'uprx-' + (caseCode() || 'caso') + '-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      $('copyMsg').textContent = 'Arquivo gerado.';
+    });
+  }
+
+  function refresh() {
+    S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() });
+    renderPrompt(); renderList(); var rows = renderReadout(); renderQuality(); renderResult(rows); paintGuide(); draw();
+  }
+  var adjTimer = 0;
+  function onAdj() {
+    var im = I(); if (!im) return;
+    im.adj = { b: parseInt($('adjB').value, 10) || 0, c: parseInt($('adjC').value, 10) || 0 };
+    clearTimeout(adjTimer); adjTimer = setTimeout(function () { applyAdj(im); draw(); }, 120);
+  }
+  $('adjB').addEventListener('input', onAdj); $('adjC').addEventListener('input', onAdj);
+  $('adjReset').addEventListener('click', function () { $('adjB').value = 0; $('adjC').value = 0; onAdj(); });
+
+  /* ---------- ações ---------- */
+  $('btnSkip').addEventListener('click', function () {
+    if (!S.active) return; pushHist();
+    var g0 = LM[S.active].g;
+    if (C.GROUPS[g0].cor === 'quadro') C.LANDMARKS.forEach(function (l) { if (l.g === g0 && !S.pts[l.id]) S.skipped[l.id] = true; });
+    else S.skipped[S.active] = true;
+    S.active = nextPending(S.active, S.cur); refresh();
+  });
+  $('btnUndo').addEventListener('click', undo);
+  $('btnClear').addEventListener('click', function () {
+    if (!I()) return; pushHist();
+    idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
+    S.active = idsOf(S.cur)[0]; refresh();
+  });
+  $('btnCam').addEventListener('click', function () { $('fileCam').click(); });
+  $('btnPick').addEventListener('click', function () { $('filePick').click(); });
+  function onFile(e) {
+    var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    var msg = $('msg'); msg.hidden = true;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      setReal(c, { factor: k, ow: im.naturalWidth, oh: im.naturalHeight }); go('pontos');
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); msg.textContent = 'Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.'; msg.hidden = false; };
+    im.src = url;
+  }
+  $('fileCam').addEventListener('change', onFile); $('filePick').addEventListener('change', onFile);
+  ['fAchados', 'fPaciente'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); $(id).addEventListener('submit', function (e) { e.preventDefault(); }); });
+  $('headD').addEventListener('input', refresh); $('caso').addEventListener('input', refresh);
+
+  function go(tab) {
+    $('work').setAttribute('data-tab', tab);
+    ['pontos', 'achados', 'paciente', 'resultado'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+    if (tab === 'pontos') requestAnimationFrame(resize);
+  }
+  document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) go(b.getAttribute('data-tab')); });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { go(b.getAttribute('data-go')); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+
+  var tt = $('tTable'); C.LIMIARES.forEach(function (r) { tt.appendChild(el('tr', {}, el('td', { text: r[0] }), el('td', { 'class': 'num', text: r[1] }), el('td', { text: r[2] }))); });
+
+  var et = $('eTable'); C.EVID.forEach(function (r) { et.appendChild(el('tr', {}, el('td', {}, el('a', { href: r.u, target: '_blank', rel: 'noopener', text: r.n })), el('td', { text: r.quem }), el('td', { text: r.achado }))); });
+
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
+  loadSample();
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
+    SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF() };
+    if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; }
+    draw(); paintGuide();
+  });
+})();
+</script>
