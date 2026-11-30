@@ -62,6 +62,28 @@ Esses números **não são desempenho clínico**. No Bone Frac, as imagens com f
 
 O modelo exportado tem 111 MB, grande demais para rodar no celular. Antes de entrar no app precisa de uma rede menor ou de quantização.
 
+### Teste rigoroso: uma base inteira fora do treino
+
+Para cada base, a rede foi treinada sem ela (15 épocas) e testada só nela (`--fora`). Assim ela nunca viu imagens daquela origem.
+
+| Base deixada de fora | Imagens | Com fratura | AUC | IC 95% |
+|---|---|---|---|---|
+| FracAtlas | 343 | 63 | 0,646 | 0,564 a 0,727 |
+| OrthoFrac-XR | 148 | 104 | 0,627 | 0,521 a 0,728 |
+| Yachay | 936 | 322 | 0,490 | 0,449 a 0,530 |
+| Bone Frac (Zenodo) | 1.263 | 638 | 0,408 | 0,381 a 0,435 |
+
+Em todas as execuções a AUC de validação, dentro das bases de treino, ficou entre 0,956 e 0,979.
+
+Conclusão: o 0,95 do teste misturado vinha quase todo de a rede reconhecer a base de origem e a região da imagem, não a fratura. Em imagens de origem nova o resultado fica entre o acaso e 0,65. No Bone Frac ele fica abaixo do acaso, porque lá as fraturas são de ombro e os normais são de úmero, o inverso do que a rede viu nas outras bases.
+
+O que isso muda:
+
+- Juntar bases públicas não produz um detector de fratura confiável. Elas servem, no máximo, para pré-treino.
+- Todo resultado daqui em diante precisa ser medido em imagens de uma origem que a rede não viu.
+- O que dá acurácia são casos do próprio serviço, com a mesma forma de aquisição, e bases grandes e consistentes como MURA e AIDA SR2023, que exigem cadastro.
+- Recortar a região do úmero proximal antes de classificar tira da rede o atalho da região da imagem e deve ser o próximo passo técnico.
+
 ## Ordem de trabalho
 
 1. **Coleta.** Levantar no PACS os casos de fratura de úmero proximal com AP e perfil, mais ombros normais. Fotografar cada exame com 3 a 5 celulares.
