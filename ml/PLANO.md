@@ -87,6 +87,31 @@ O que isso muda:
 
 O modelo exportado tem 111 MB, grande demais para rodar no celular. Antes de entrar no app precisa de uma rede menor ou de quantização.
 
+## Modelos prontos de terceiros
+
+Levantamento de 29/11/2026 nos repositórios baixados: o que traz um modelo pronto para fratura de ombro ou úmero.
+
+| Repositório | O que oferece | Pesos | Situação |
+|---|---|---|---|
+| [mariamvol/shoulder-xray-multitask-model](https://github.com/mariamvol/shoulder-xray-multitask-model) | Classificador de fratura de ombro em radiografia (DenseNet-121, 224 pixels). A versão 2 também dá incidência e presença de material de síntese | Sim, 28 MB, licença MIT | Testado aqui (abaixo). O autor não informa os dados de treino |
+| [mariamvol/VTSC-shoulder-xray-multitask-model](https://github.com/mariamvol/VTSC-shoulder-xray-multitask-model) | Cadeia completa: incidência, detecção e segmentação do osso, fratura do úmero, fratura da tuberosidade maior e ângulo cervicodiafisário | Não publicados: a página de versões não traz o arquivo | Só o código de inferência. Vale pedir os pesos ao autor |
+| [Richardqiyi/classification-and-characterisation-of-PHFs](https://github.com/Richardqiyi/classification-and-characterisation-of-PHFs) | Modelo de Mennes 2026: partes, luxação, desvio da tuberosidade, translação, varo e envolvimento articular | Sim, 44 MB | Só para tomografia; não serve para radiografia |
+| [sixitingting/shoulder-c](https://github.com/sixitingting/shoulder-c) | Código de um artigo de 2021 sobre fratura de ombro no MURA | Não | Licença AGPL |
+| [vraul92/Humerus-Bone-Fracture-Detection](https://github.com/vraul92/Humerus-Bone-Fracture-Detection) | Cadernos de treino no MURA (úmero) | Não | Sem licença |
+
+Teste do classificador `shoulder-xray-multitask-model` nas nossas bases, com os pesos abertos só no modo seguro e sem executar código do repositório:
+
+| Base | Imagens | Com fratura | AUC v1.1 | AUC v2.0 | Sensibilidade v1.1 no corte de 0,5 |
+|---|---|---|---|---|---|
+| FracAtlas (ombro) | 343 | 63 | 0,740 | 0,642 | 0,19 |
+| OrthoFrac-XR (ombro) | 45 | 17 | 0,689 | 0,637 | 0,06 |
+| OrthoFrac-XR (úmero) | 104 | 88 | 0,579 | 0,633 | 0,13 |
+| Yachay (úmero) | 957 | 343 | 0,763 | 0,770 | 0,44 |
+
+Nos metadados do arquivo, o autor registra AUC de 0,853 por imagem e 0,871 por estudo na validação dele.
+
+Leitura: o modelo pronto fica na mesma faixa dos treinados aqui em bases não vistas (0,59 a 0,74) e, no corte padrão, deixa passar a maior parte das fraturas. Não serve para entrar no app como está. As bases de teste são fracas (crianças, imagens pequenas, cópias prováveis do MURA), então o número também não condena o modelo em radiografias de adulto bem feitas; só os casos do serviço dirão.
+
 ## Ordem de trabalho
 
 1. **Coleta.** Levantar no PACS os casos de fratura de úmero proximal com AP e perfil, mais ombros normais. Fotografar cada exame com 3 a 5 celulares.
