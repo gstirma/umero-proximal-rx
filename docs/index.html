@@ -151,6 +151,19 @@ td .dot{display:inline-block;margin-right:6px}
 .adjwrap>summary{font-size:13px;font-weight:600;color:var(--muted)}
 details>summary{cursor:pointer;font-weight:600}
 details[open]>summary{margin-bottom:8px}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.regbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.regbar .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}
+.regbtns{display:flex;flex-wrap:wrap;gap:6px}
+.bank{display:flex;flex-direction:column;gap:10px}
+input[type="text"].wide{width:100%;font-family:var(--font-ui)}
+.caso{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.caso img{width:54px;height:70px;object-fit:cover;border-radius:6px;background:var(--viewer);flex:none}
+.caso .inf{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.caso .inf b{font-weight:600;overflow-wrap:anywhere}
+.caso .inf small{color:var(--muted);font-size:12px}
+.caso .acts{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:520px){.tabs{gap:0}.tabs button{flex:1 1 auto;padding:10px 4px;font-size:13px}}
 @media (prefers-reduced-motion:no-preference){.btn,.lm,.seg label{transition:background-color .12s,border-color .12s}}
 </style>
 </head>
@@ -170,6 +183,7 @@ details[open]>summary{margin-bottom:8px}
     <button role="tab" id="t-achados" data-tab="achados" aria-selected="false">Achados</button>
     <button role="tab" id="t-paciente" data-tab="paciente" aria-selected="false">Paciente</button>
     <button role="tab" id="t-resultado" data-tab="resultado" aria-selected="false">Resultado</button>
+    <button role="tab" id="t-casos" data-tab="casos" aria-selected="false">Casos</button>
   </nav>
 
   <div class="work" id="work" data-tab="pontos">
@@ -177,6 +191,7 @@ details[open]>summary{margin-bottom:8px}
       <div class="prompt">
         <div class="prompt-text" id="promptText"></div>
         <div class="row">
+          <button class="btn small" id="btnRegDel" type="button" hidden>Apagar caixa</button>
           <button class="btn small" id="btnSkip" type="button">Pular</button>
           <button class="btn small" id="btnUndo" type="button">Desfazer</button>
         </div>
@@ -196,6 +211,14 @@ details[open]>summary{margin-bottom:8px}
           <button type="button" id="zFit" class="wide">Ajustar</button>
         </div>
       </div>
+      <div class="regbar" role="group" aria-label="O que mostrar sobre a radiografia"><span class="lbl">Mostrar</span><span class="regbtns" id="showBtns">
+        <button class="btn small" type="button" data-show="pts" aria-pressed="true">Pontos</button>
+        <button class="btn small" type="button" data-show="med" aria-pressed="true">Linhas</button>
+        <button class="btn small" type="button" data-show="reg" aria-pressed="true">Caixas</button>
+        <button class="btn small" type="button" data-show="nomes" aria-pressed="true">Textos</button>
+        <button class="btn small" type="button" data-show="limpo" aria-pressed="false">Só a radiografia</button>
+      </span></div>
+      <div class="regbar" role="group" aria-label="Caixa em volta da fratura"><span class="lbl">Caixa da fratura</span><span class="regbtns" id="regBtns"></span></div>
       <div class="readout" id="readout" aria-live="polite"></div>
       <p class="quality" id="quality" hidden><span class="dot" id="qualityDot"></span><span id="qualityText"></span></p>
       <details class="adjwrap">
@@ -215,6 +238,7 @@ details[open]>summary{margin-bottom:8px}
         <input type="file" id="filePick" accept="image/*" hidden>
       </div>
       <p class="msg" id="msg" role="alert" hidden></p>
+      <p class="hint" data-save></p>
       <p class="hint">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
     </section>
 
@@ -229,6 +253,7 @@ details[open]>summary{margin-bottom:8px}
             <input type="number" id="headD" min="36" max="60" step="1" value="46" inputmode="numeric">
             <small>A foto não tem escala. Os milímetros saem do círculo da cabeça no AP, supondo este diâmetro. Ângulos, DTI e translação não dependem dele.</small>
           </div>
+          <p class="hint">Depois dos pontos, marque onde está a fratura: toque no nome do traço em "Caixa da fratura", logo abaixo da radiografia, e arraste sobre a imagem em volta dele. Repita em cada incidência em que o traço aparece.</p>
           <div class="row"><button class="btn primary" type="button" data-go="achados">Continuar para achados</button></div>
         </div>
       </div>
@@ -359,7 +384,7 @@ details[open]>summary{margin-bottom:8px}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.4 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.5 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -376,21 +401,62 @@ details[open]>summary{margin-bottom:8px}
           <p class="hint" id="scaleNote"></p>
         </div>
         <div class="card">
-          <h2>Guardar esta anotação</h2>
-          <p class="hint">O texto abaixo tem os pontos, as medidas e os campos preenchidos. Não inclui as imagens nem identificação.</p>
-          <div class="field">
-            <label class="lbl" for="caso">Código do caso (opcional)</label>
-            <input type="text" id="caso" maxlength="24" autocomplete="off" spellcheck="false" placeholder="ex.: FUP-001">
-            <small>Um código seu, que não identifique o paciente. Serve para parear este arquivo com as fotos.</small>
-          </div>
+          <h2>Guardar o caso</h2>
+          <p class="hint" data-save></p>
+          <form id="fBanco" class="bank">
+            <div class="field">
+              <label class="lbl" for="caso">Código do caso (opcional)</label>
+              <input type="text" id="caso" maxlength="24" autocomplete="off" spellcheck="false" placeholder="ex.: FUP-0002">
+              <small>Um código seu, que não identifique o paciente. Sem código, o banco de casos dá o próximo número.</small>
+            </div>
+            <fieldset class="field"><legend>Sexo</legend>
+              <div class="seg">
+                <input type="radio" name="sexo" id="sx_f" value="F"><label for="sx_f">Feminino</label>
+                <input type="radio" name="sexo" id="sx_m" value="M"><label for="sx_m">Masculino</label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label class="lbl" for="conduta">Conduta escolhida</label>
+              <select id="conduta">
+                <option value="">Ainda não definida</option>
+                <option value="nao_operatorio">Não operatório</option>
+                <option value="placa">Placa</option>
+                <option value="haste">Haste</option>
+                <option value="fixacao_tuberosidade">Fixação da tuberosidade</option>
+                <option value="hemiartroplastia">Hemiartroplastia</option>
+                <option value="reversa">Artroplastia reversa</option>
+                <option value="outra">Outra</option>
+              </select>
+              <small>A conduta que o serviço adotou, não a sugestão do rascunho.</small>
+            </div>
+            <div class="field">
+              <label class="lbl" for="obs">Observação (opcional)</label>
+              <input type="text" id="obs" class="wide" maxlength="200" autocomplete="off">
+              <small>Sem nome, iniciais ou número de prontuário.</small>
+            </div>
+            <div class="checks">
+              <label for="conferido"><input type="checkbox" id="conferido"> Conferi os pontos, as caixas e os achados deste caso</label>
+            </div>
+          </form>
+          <p class="hint" id="regFalta" hidden></p>
           <div class="row">
-            <button class="btn primary" type="button" id="btnCopyJson">Copiar dados (JSON)</button>
-            <button class="btn" type="button" id="btnDownload" hidden>Baixar arquivo</button>
-            <button class="btn" type="button" id="btnCopyTxt">Copiar resumo em texto</button>
-            <span class="hint" id="copyMsg" aria-live="polite"></span>
+            <button class="btn primary" type="button" id="btnSave">Salvar agora</button>
+            <button class="btn" type="button" id="btnExpOne">Exportar este caso</button>
+            <button class="btn" type="button" data-go="casos">Ver casos salvos</button>
           </div>
-          <label class="lbl hint" for="outJson">Dados da anotação</label>
-          <textarea id="outJson" readonly spellcheck="false"></textarea>
+          <p class="hint" id="saveMsg" aria-live="polite"></p>
+          <details>
+            <summary>Dados da anotação em texto</summary>
+            <p class="hint">Pontos, caixas, medidas e campos preenchidos. Não inclui as imagens.</p>
+            <div class="row">
+              <button class="btn" type="button" id="btnCopyJson">Copiar dados (JSON)</button>
+              <button class="btn" type="button" id="btnDownload" hidden>Baixar arquivo</button>
+              <button class="btn" type="button" id="btnCopyTxt">Copiar resumo em texto</button>
+              <span class="hint" id="copyMsg" aria-live="polite"></span>
+            </div>
+            <label class="lbl hint" for="outJson">Dados da anotação</label>
+            <textarea id="outJson" readonly spellcheck="false"></textarea>
+          </details>
         </div>
         <div class="card">
           <details>
@@ -413,6 +479,22 @@ details[open]>summary{margin-bottom:8px}
           </details>
         </div>
       </div>
+
+      <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
+        <div class="card">
+          <h2>Casos salvos neste aparelho</h2>
+          <p class="hint" id="dbNote">Cada caso fica guardado só neste aparelho, com as imagens e a marcação. Nada é enviado sozinho. Exporte de tempos em tempos e mande o arquivo para o banco de casos do serviço.</p>
+          <div class="row">
+            <button class="btn primary" type="button" id="btnNew">Novo caso</button>
+            <button class="btn" type="button" id="btnExpNew">Exportar os novos</button>
+            <button class="btn" type="button" id="btnExpAll">Exportar todos</button>
+            <button class="btn" type="button" id="btnImp">Abrir arquivo de casos</button>
+            <input type="file" id="fileImp" accept=".json,application/json" hidden>
+          </div>
+          <p class="hint" id="casosMsg" aria-live="polite"></p>
+          <div id="casosList"></div>
+        </div>
+      </div>
     </section>
   </div>
 </div>
@@ -420,7 +502,7 @@ details[open]>summary{margin-bottom:8px}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.4';
+  var VERSAO = '0.5';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -992,7 +1074,56 @@ var Core = (function () {
     { n: 'NICE NG38', u: SRC.nice.u, quem: 'Diretriz britânica, recomendação 1.4.8.', achado: 'Tratamento não cirúrgico para fraturas desviadas de baixa energia sem complicação. Considerar cirurgia com ferida aberta, pele em tenda, lesão vascular, fratura-luxação ou head-split.' }
   ];
 
-  return { VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
+  /* Caixa em volta de cada traço de fratura, por incidência. É o rótulo de localização para o treino do detector. */
+  var REGIOES = [
+    { id: 'cc', nome: 'Colo cirúrgico', chave: 'colo_cirurgico', campo: 'fx_cc' },
+    { id: 'tm', nome: 'Tuberosidade maior', chave: 'tuberosidade_maior', campo: 'fx_tm' },
+    { id: 'tme', nome: 'Tuberosidade menor', chave: 'tuberosidade_menor', campo: 'fx_tme' },
+    { id: 'ca', nome: 'Colo anatômico', chave: 'colo_anatomico', campo: 'fx_ca' },
+    { id: 'hs', nome: 'Head-split', chave: 'head_split', campo: null }
+  ];
+  var VISTA_SAIDA = { ap: 'ap', pf: 'perfil', ax: 'axilar' };
+  function r1(x) { return Math.round(x * 10) / 10; }
+  /* dois cantos quaisquer viram uma caixa dentro da imagem; caixa menor que 8 px não vale */
+  function normRegiao(a, b, w, h) {
+    if (!a || !b) return null;
+    var x1 = Math.max(0, Math.min(w, Math.min(a.x, b.x))), x2 = Math.max(0, Math.min(w, Math.max(a.x, b.x)));
+    var y1 = Math.max(0, Math.min(h, Math.min(a.y, b.y))), y2 = Math.max(0, Math.min(h, Math.max(a.y, b.y)));
+    if (!(x2 - x1 >= 8) || !(y2 - y1 >= 8)) return null;
+    return { x1: x1, y1: y1, x2: x2, y2: y2 };
+  }
+  function regioesSaida(reg) {
+    return (reg || []).map(function (r) {
+      var d = REGIOES.filter(function (q) { return q.id === r.t; })[0];
+      return (d && VISTA_SAIDA[r.v]) ? { incidencia: VISTA_SAIDA[r.v], traco: d.chave, x1: r1(r.x1), y1: r1(r.y1), x2: r1(r.x2), y2: r1(r.y2) } : null;
+    }).filter(Boolean);
+  }
+  /* lê as caixas de um arquivo: ignora o que não reconhece e fica com uma caixa por traço em cada incidência */
+  function regioesEntrada(lista) {
+    var out = [], visto = {};
+    (Array.isArray(lista) ? lista : []).forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var v = null, k, d = REGIOES.filter(function (q) { return q.chave === r.traco; })[0];
+      for (k in VISTA_SAIDA) if (VISTA_SAIDA[k] === r.incidencia) v = k;
+      if (!v || !d || visto[v + ':' + d.id]) return;
+      var q2 = normRegiao({ x: +r.x1, y: +r.y1 }, { x: +r.x2, y: +r.y2 }, Infinity, Infinity);
+      if (!q2 || !isFinite(q2.x2) || !isFinite(q2.y2)) return;
+      visto[v + ':' + d.id] = true; out.push({ v: v, t: d.id, x1: q2.x1, y1: q2.y1, x2: q2.x2, y2: q2.y2 });
+    });
+    return out;
+  }
+  /* traços assinalados nos achados que ainda não têm caixa em nenhuma incidência */
+  function regioesFaltando(f, reg) {
+    var out = [];
+    REGIOES.forEach(function (d) {
+      var marcado = !!f && (d.campo ? f[d.campo] === true : f.headsplit === 'suspeita');
+      if (marcado && !(reg || []).some(function (r) { return r.t === d.id; })) out.push(d.nome);
+    });
+    return out;
+  }
+
+  return { REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
+    VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, QT: QT, fmt: fmt, has: has, circle3: circle3 };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -1008,7 +1139,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   var PAIRS = { P1: 'P2', P2: 'P1', X1: 'X4', X4: 'X1', X2: 'X3', X3: 'X2', S1: 'S2', S2: 'S1', T1: 'T2', T2: 'T1', L1: 'L2', L2: 'L1', Q1: 'Q2', Q2: 'Q1', Q3: 'Q4', Q4: 'Q3', E1: 'E2', E2: 'E1', E3: 'E4', E4: 'E3', F1: 'F2', F2: 'F1', F3: 'F4', F4: 'F3', K1: 'K2', K2: 'K1', K3: 'K4', K4: 'K3', M1: 'M2', M2: 'M1' };
   var cv = $('cv'), wrap = $('viewer'), guide = $('guide');
   var S = { sample: true, cur: 'ap', im: { ap: null, pf: null, ax: null }, pts: {}, skipped: {}, active: null,
-    cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null };
+    cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null,
+    reg: [], regMode: null, caseId: null, criado: null, exportado: null, salvoJson: null, salvoEm: null, mini: null };
   function I() { return S.im[S.cur]; }
 
   function el(tag, attrs) {
@@ -1080,6 +1212,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return o.c;
   }
   var SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
+  var SAMPLE_REG = [{ v: 'ap', t: 'cc', x1: 425, y1: 690, x2: 610, y2: 770 }, { v: 'ap', t: 'tm', x1: 320, y1: 395, x2: 402, y2: 575 }, { v: 'pf', t: 'cc', x1: 410, y1: 625, x2: 590, y2: 695 }];
   function mk(c, info) { info = info || {}; return { img: c, view: null, adj: { b: 0, c: 0 }, q: null, w: c.width, h: c.height, factor: info.factor || 1, ow: info.ow || c.width, oh: info.oh || c.height, vt: { k: 1, x: 0, y: 0 }, auto: true }; }
   /* moiré: nove recortes de 256 px na resolução em que a foto foi carregada */
   function moireDaFoto(c) {
@@ -1121,8 +1254,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- estado ---------- */
-  function pushHist() { S.hist.push({ pts: clonePts(S.pts), skipped: Object.assign({}, S.skipped), active: S.active, cur: S.cur }); if (S.hist.length > 60) S.hist.shift(); }
-  function undo() { var h = S.hist.pop(); if (!h) return; S.pts = h.pts; S.skipped = h.skipped; S.active = h.active; if (h.cur !== S.cur) { S.cur = h.cur; syncView(); } refresh(); }
+  function pushHist() { S.hist.push({ pts: clonePts(S.pts), skipped: Object.assign({}, S.skipped), active: S.active, cur: S.cur, reg: S.reg.slice() }); if (S.hist.length > 60) S.hist.shift(); }
+  function undo() { var h = S.hist.pop(); if (!h) return; S.pts = h.pts; S.skipped = h.skipped; S.active = h.active; if (h.reg) S.reg = h.reg; S.regMode = null; if (h.cur !== S.cur) { S.cur = h.cur; syncView(); } refresh(); }
   function nextPending(after, v) {
     var ids = idsOf(v), start = after ? ids.indexOf(after) + 1 : 0, i, id;
     for (i = 0; i < ids.length; i++) { id = ids[(start + i) % ids.length]; if (!S.pts[id] && !S.skipped[id]) return id; }
@@ -1146,12 +1279,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function loadSample() {
     S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf), ax: mk(SAMPLE.ax) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
+    S.reg = SAMPLE_REG.slice(); S.regMode = null; zeraCaso();
     fillForms(true); syncView(); refresh();
   }
   function setReal(c, info) {
-    if (S.sample) { S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; fillForms(false); }
+    if (S.sample) { S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.reg = []; zeraCaso(); fillForms(false); }
     S.hist = [];
     idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
+    S.regMode = null; S.reg = S.reg.filter(function (r) { return r.v !== S.cur; }); mostra('pts');
     S.im[S.cur] = mk(c, info);
     S.im[S.cur].q = quality(c, Math.min(info.ow || c.width, info.oh || c.height));
     $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[S.cur]).checked = true;
@@ -1160,14 +1295,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function setView(v) {
     if (v === S.cur) return;
-    S.cur = v; S.loupe = null; S.ghost = null;
+    S.cur = v; S.loupe = null; S.ghost = null; S.regMode = null;
     S.active = (S.sample || !I()) ? null : nextPending(null, v);
     syncView(); refresh();
   }
   function setRadio(name, val) { Array.prototype.forEach.call(document.querySelectorAll('input[name="' + name + '"]'), function (r) { r.checked = (r.value === val); }); }
   function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
   function fillForms(sample) {
-    $('fAchados').reset(); $('fPaciente').reset(); $('caso').value = '';
+    $('fAchados').reset(); $('fPaciente').reset(); $('fBanco').reset(); $('caso').value = '';
     if (sample) {
       setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('v_ax').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
       setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
@@ -1212,6 +1347,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }
   function seg(g, a, b, col, w, dash) { g.beginPath(); g.setLineDash(dash || []); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); }
   function label(g, t, p, col) {
+    if (!ver('nomes')) return;
     g.font = '600 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.lineWidth = 4; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(t, p.x, p.y); g.fillStyle = col; g.fillText(t, p.x, p.y);
   }
@@ -1317,12 +1453,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     var pic = im.view || im.img;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(pic, v.x, v.y, im.w * v.k, im.h * v.k);
     g.lineCap = 'round';
-    if (S.cur === 'ap') { overlayQuad(g, ['E1', 'E2', 'E3', 'E4'], m.tiltAP); overlayAP(g, v, m, p); }
+    if (!ver('med')) { /* linhas e medidas escondidas */ }
+    else if (S.cur === 'ap') { overlayQuad(g, ['E1', 'E2', 'E3', 'E4'], m.tiltAP); overlayAP(g, v, m, p); }
     else if (S.cur === 'pf') { overlayQuad(g, ['F1', 'F2', 'F3', 'F4'], m.tiltPF); overlayPF(g, v, m, p); }
     else { overlayQuad(g, ['K1', 'K2', 'K3', 'K4'], m.tiltAX); overlayAX(g, v, m, p); }
+    paintReg(g);
     ids = idsOf(S.cur);
     for (i = 0; i < ids.length; i++) {
-      id = ids[i]; if (!p[id]) continue;
+      id = ids[i]; if (!p[id] || !ver('pts')) continue;
       var s = toScr(p[id]), col = colOf(id);
       g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = 'rgba(5,7,9,.75)'; g.lineWidth = 4.5; g.stroke();
       g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
@@ -1332,7 +1470,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (id === 'X2' || id === 'X3') dy = -15;
       if (corKey(id) === 'quadro') side = -side;
       g.font = '500 11px "IBM Plex Mono",ui-monospace,monospace'; g.textAlign = side < 0 ? 'right' : (side > 0 ? 'left' : 'center'); g.textBaseline = 'middle';
-      g.lineWidth = 3.5; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(id, s.x + side * 12, s.y + dy); g.fillStyle = col; g.fillText(id, s.x + side * 12, s.y + dy);
+      if (ver('nomes')) { g.lineWidth = 3.5; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(id, s.x + side * 12, s.y + dy); g.fillStyle = col; g.fillText(id, s.x + side * 12, s.y + dy); }
     }
     if (S.ghost && S.active) {
       var gs = toScr(S.ghost), gc = colOf(S.active);
@@ -1350,6 +1488,20 @@ if (typeof module !== 'undefined') module.exports = Core;
       seg(g, { x: lx, y: ly - 14 }, { x: lx, y: ly - 3 }, '#ffffff', 1.5); seg(g, { x: lx, y: ly + 3 }, { x: lx, y: ly + 14 }, '#ffffff', 1.5);
     }
   }
+  var REGCOL = '#ff6b5e';
+  function regNome(t) { var i; for (i = 0; i < C.REGIOES.length; i++) if (C.REGIOES[i].id === t) return C.REGIOES[i].nome; return t; }
+  function boxScr(g, r, txt, dash) {
+    var a = toScr({ x: r.x1, y: r.y1 }), b = toScr({ x: r.x2, y: r.y2 }), w = b.x - a.x, h = b.y - a.y;
+    g.setLineDash(dash || []);
+    g.strokeStyle = 'rgba(5,7,9,.8)'; g.lineWidth = 4.5; g.strokeRect(a.x, a.y, w, h);
+    g.strokeStyle = REGCOL; g.lineWidth = 2; g.strokeRect(a.x, a.y, w, h);
+    g.setLineDash([]);
+    if (txt) label(g, txt, { x: a.x + 2, y: a.y > 20 ? a.y - 10 : b.y + 12 }, REGCOL);
+  }
+  function paintReg(g) {
+    if (ver('reg')) S.reg.forEach(function (r) { if (r.v === S.cur) boxScr(g, r, regNome(r.t)); });
+    if (gest && gest.type === 'box') boxScr(g, { x1: Math.min(gest.a.x, gest.b.x), y1: Math.min(gest.a.y, gest.b.y), x2: Math.max(gest.a.x, gest.b.x), y2: Math.max(gest.a.y, gest.b.y) }, null, [6, 4]);
+  }
   function paintGuide() {
     guide.hidden = !S.active; if (!S.active) return;
     var g = guide.getContext('2d'), k = guide.width / 1000, sp = C.SAMPLE_PTS;
@@ -1366,11 +1518,12 @@ if (typeof module !== 'undefined') module.exports = Core;
   var ptrs = new Map(), gest = null;
   function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   function hit(pos, tol) {
+    if (!ver('pts')) return null;
     var best = null, bd = tol;
     idsOf(S.cur).forEach(function (id) { if (!S.pts[id]) return; var s = toScr(S.pts[id]), d = Math.hypot(s.x - pos.x, s.y - pos.y); if (d < bd) { bd = d; best = id; } });
     return best;
   }
-  function place(id, ip) { pushHist(); S.pts[id] = clampImg(ip); delete S.skipped[id]; S.active = nextPending(id, S.cur); refresh(); }
+  function place(id, ip) { mostra('pts'); pushHist(); S.pts[id] = clampImg(ip); delete S.skipped[id]; S.active = nextPending(id, S.cur); refresh(); }
   cv.addEventListener('pointerdown', function (e) {
     var im = I(); if (!im) return;
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
@@ -1382,7 +1535,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.loupe = null; S.ghost = null; draw(); return;
     }
     if (ptrs.size > 2) return;
-    var touch = e.pointerType !== 'mouse', h = hit(pos, S.active ? (touch ? 12 : 6) : (touch ? 26 : 12));
+    var touch = e.pointerType !== 'mouse';
+    if (S.regMode) { var ip0 = clampImg(toImg(pos)); gest = { type: 'box', a: ip0, b: ip0, touch: touch }; if (touch) S.loupe = pos; draw(); return; }
+    var h = hit(pos, S.active ? (touch ? 12 : 6) : (touch ? 26 : 12));
     if (h) { pushHist(); gest = { type: 'drag', id: h, touch: touch, moved: false, start: pos, h: S.hist[S.hist.length - 1] }; if (touch) S.loupe = pos; }
     else if (S.active && touch) { gest = { type: 'place', id: S.active }; S.loupe = pos; S.ghost = toImg(pos); }
     else gest = { type: 'pan', start: pos, v0: Object.assign({}, im.vt), moved: false };
@@ -1399,6 +1554,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     } else if (gest.type === 'drag') {
       if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) < 3) return;
       gest.moved = true; S.pts[gest.id] = clampImg(toImg(pos)); if (gest.touch) S.loupe = pos; S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() }); renderReadout(); }
+    else if (gest.type === 'box') { gest.b = clampImg(toImg(pos)); if (gest.touch) S.loupe = pos; }
     else if (gest.type === 'place') { S.ghost = toImg(pos); S.loupe = pos; }
     else if (gest.type === 'pan') {
       if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) > 5) gest.moved = true;
@@ -1413,6 +1569,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (g0.type === 'pinch') { gest = ptrs.size ? { type: 'idle' } : null; return; }
     if (g0.type === 'idle') { if (!ptrs.size) gest = null; return; }
     gest = null; S.loupe = null;
+    if (g0.type === 'box') { if (!cancel && S.regMode) addReg(S.regMode, g0.a, g0.b); else draw(); return; }
     if (g0.type === 'drag') {
       if (!g0.moved) { S.hist.pop(); if (!cancel && S.active && S.active !== g0.id) { place(S.active, toImg(pos)); return; } }
       refresh();
@@ -1436,6 +1593,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var box = $('promptText'); box.textContent = '';
     var nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     if (!I()) promptLines('Sem imagem do ' + nome, 'Fotografe ou escolha a imagem desta incidência. A outra incidência fica guardada.');
+    else if (S.regMode) promptLines('Caixa: ' + regNome(S.regMode), 'Arraste sobre a imagem, de um canto ao outro, em volta do traço. Dois dedos movem e ampliam.');
     else if (S.active) {
       var l = LM[S.active], strong = el('strong', {}, el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }));
       strong.appendChild(document.createTextNode(l.nome)); box.appendChild(strong); box.appendChild(el('span', { text: l.como }));
@@ -1443,7 +1601,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (S.sample) promptLines('Exemplo do ' + nome + ' com os pontos marcados', 'Arraste um ponto para ver as medidas mudarem, ou carregue a sua imagem.');
     else if (nextPending(null, S.cur)) promptLines('Nenhum ponto selecionado', 'Escolha um ponto na lista para continuar a marcação.');
     else promptLines('Pontos do ' + nome + ' concluídos', 'Arraste um ponto para ajustar, ou escolha um na lista para refazer.');
-    $('btnSkip').disabled = !S.active; $('btnUndo').disabled = !S.hist.length;
+    $('btnSkip').disabled = !S.active; $('btnUndo').disabled = !S.hist.length; $('btnRegDel').hidden = !(S.regMode && temReg(S.cur, S.regMode));
   }
   function renderList() {
     var box = $('lmList'); box.textContent = '';
@@ -1460,7 +1618,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   $('lmList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-lm]'); if (!b || !I()) return;
-    var id = b.getAttribute('data-lm'); S.active = (S.active === id) ? null : id; delete S.skipped[id];
+    var id = b.getAttribute('data-lm'); S.active = (S.active === id) ? null : id; delete S.skipped[id]; S.regMode = null; if (S.active) mostra('pts');
     refresh(); if (window.matchMedia('(max-width:899px)').matches) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
   function renderReadout() {
@@ -1518,6 +1676,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return { app: 'umero-proximal-rx', versao: C.VERSAO, regras: 'rascunho-' + C.VERSAO, data: new Date().toISOString().slice(0, 10), caso: caseCode() || null, exemplo: S.sample,
       imagens: { ap: imgInfo(S.im.ap), perfil: imgInfo(S.im.pf), axilar: imgInfo(S.im.ax) },
       diametroCabecaMm: headD(), pontos: pts, pulados: Object.keys(S.skipped), medidas: med, achados: readF(), paciente: readC(),
+      regioes: C.regioesSaida(S.reg), banco: readB(), conferido: $('conferido').checked,
       sugestao: res.title, regrasDisparadas: res.fired,
       stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta } : null };
   }
@@ -1544,7 +1703,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   function refresh() {
     S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() });
-    renderPrompt(); renderList(); var rows = renderReadout(); renderQuality(); renderResult(rows); paintGuide(); draw();
+    renderPrompt(); renderList(); renderReg(); var rows = renderReadout(); renderQuality(); renderResult(rows); paintGuide(); draw(); scheduleSave();
   }
   var adjTimer = 0;
   function onAdj() {
@@ -1585,16 +1744,378 @@ if (typeof module !== 'undefined') module.exports = Core;
     im.src = url;
   }
   $('fileCam').addEventListener('change', onFile); $('filePick').addEventListener('change', onFile);
-  ['fAchados', 'fPaciente'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); $(id).addEventListener('submit', function (e) { e.preventDefault(); }); });
-  $('headD').addEventListener('input', refresh); $('caso').addEventListener('input', refresh);
+  ['fAchados', 'fPaciente', 'fBanco'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); $(id).addEventListener('submit', function (e) { e.preventDefault(); }); });
+  $('headD').addEventListener('input', refresh);
 
   function go(tab) {
     $('work').setAttribute('data-tab', tab);
-    ['pontos', 'achados', 'paciente', 'resultado'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+    ['pontos', 'achados', 'paciente', 'resultado', 'casos'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+    if (tab === 'casos') renderCasos();
     if (tab === 'pontos') requestAnimationFrame(resize);
   }
   document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) go(b.getAttribute('data-tab')); });
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { go(b.getAttribute('data-go')); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+
+  /* ---------- o que aparece sobre a radiografia ---------- */
+  var SHOW = { pts: true, med: true, reg: true, nomes: true, limpo: false };
+  try {
+    var sv = JSON.parse(localStorage.getItem('uprx-mostrar') || 'null');
+    if (sv && typeof sv === 'object') ['pts', 'med', 'reg', 'nomes'].forEach(function (k) { if (typeof sv[k] === 'boolean') SHOW[k] = sv[k]; });
+  } catch (e) {}
+  function ver(k) { return !SHOW.limpo && SHOW[k]; }
+  function renderShow() { Array.prototype.forEach.call(document.querySelectorAll('#showBtns [data-show]'), function (b) { b.setAttribute('aria-pressed', SHOW[b.getAttribute('data-show')] ? 'true' : 'false'); }); }
+  function guardaShow() { try { localStorage.setItem('uprx-mostrar', JSON.stringify(SHOW)); } catch (e) {} }
+  /* marcar um ponto ou uma caixa volta a mostrar essa camada */
+  function mostra(k) { if (ver(k)) return; SHOW[k] = true; SHOW.limpo = false; guardaShow(); renderShow(); }
+  $('showBtns').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-show]'); if (!b) return;
+    var k = b.getAttribute('data-show'); SHOW[k] = !SHOW[k]; if (k !== 'limpo') SHOW.limpo = false;
+    guardaShow(); renderShow(); draw();
+  });
+  renderShow();
+  function qt(v, um, varios) { return v + ' ' + (v === 1 ? um : varios); }
+
+  /* ---------- caixa em volta da fratura ---------- */
+  function temReg(v, t) { return S.reg.some(function (r) { return r.v === v && r.t === t; }); }
+  function addReg(t, a, b) {
+    var im = I(), r = im ? C.normRegiao(a, b, im.w, im.h) : null;
+    if (!r) { draw(); return; }
+    pushHist();
+    S.reg = S.reg.filter(function (x) { return !(x.v === S.cur && x.t === t); });
+    mostra('reg'); S.reg.push({ v: S.cur, t: t, x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 });
+    C.REGIOES.forEach(function (d) { if (d.id !== t) return; if (d.campo) $(d.campo).checked = true; else if (t === 'hs') setRadio('hs', 'suspeita'); });
+    S.regMode = null; refresh();
+  }
+  function renderReg() {
+    var box = $('regBtns'), im = I(); box.textContent = '';
+    C.REGIOES.forEach(function (d) {
+      var b = el('button', { 'class': 'btn small', type: 'button', 'data-reg': d.id, 'aria-pressed': S.regMode === d.id ? 'true' : 'false', text: d.nome + (temReg(S.cur, d.id) ? ' \u2713' : '') });
+      if (!im) b.disabled = true;
+      box.appendChild(b);
+    });
+    var falta = S.sample ? [] : C.regioesFaltando(readF(), S.reg), p = $('regFalta');
+    p.hidden = !falta.length;
+    p.textContent = falta.length ? 'Falta a caixa de: ' + falta.join(', ').toLowerCase() + '. Marque na aba Imagem, logo abaixo da radiografia.' : '';
+  }
+  $('regBtns').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-reg]'); if (!b || !I()) return;
+    var t = b.getAttribute('data-reg'); S.regMode = (S.regMode === t) ? null : t; if (S.regMode) { S.active = null; mostra('reg'); }
+    refresh(); if (S.regMode && window.matchMedia('(max-width:899px)').matches) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  $('btnRegDel').addEventListener('click', function () {
+    if (!S.regMode) return; pushHist();
+    var t = S.regMode; S.reg = S.reg.filter(function (x) { return !(x.v === S.cur && x.t === t); }); S.regMode = null; refresh();
+  });
+
+  /* ---------- casos guardados neste aparelho (IndexedDB) ---------- */
+  var DB = null, dbErr = null, VS = ['ap', 'pf', 'ax'], VN = { ap: 'ap', pf: 'perfil', ax: 'axilar' };
+  function zeraCaso() { S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; }
+  function readB() { return { sexo: radio('sexo'), conduta: $('conduta').value || null, obs: ($('obs').value || '').trim().slice(0, 200) || null }; }
+  function dbOpen() {
+    if (DB) return Promise.resolve(DB);
+    if (dbErr) return Promise.reject(dbErr);
+    return new Promise(function (ok, no) {
+      var r;
+      try { r = window.indexedDB.open('uprx-casos', 1); } catch (e) { dbErr = e || new Error('sem banco'); no(dbErr); return; }
+      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('casos')) d.createObjectStore('casos', { keyPath: 'id' }); if (!d.objectStoreNames.contains('imagens')) d.createObjectStore('imagens'); };
+      r.onsuccess = function () { DB = r.result; ok(DB); };
+      r.onerror = function () { dbErr = r.error || new Error('sem banco'); no(dbErr); };
+    });
+  }
+  function dbTx(mode, fn) {
+    return dbOpen().then(function (d) {
+      return new Promise(function (ok, no) {
+        var t = d.transaction(['casos', 'imagens'], mode), out = {};
+        t.oncomplete = function () { ok(out.v); };
+        t.onerror = function () { no(t.error || new Error('erro no banco')); };
+        t.onabort = function () { no(t.error || new Error('gravação interrompida')); };
+        fn(t.objectStore('casos'), t.objectStore('imagens'), out);
+      });
+    });
+  }
+  function dbPut(rec, imgs) { return dbTx('readwrite', function (c, i) { c.put(rec); VS.forEach(function (v) { if (imgs && imgs[v]) i.put(imgs[v], rec.id + ':' + v); }); }); }
+  function dbList() { return dbTx('readonly', function (c, i, out) { var r = c.getAll(); r.onsuccess = function () { out.v = (r.result || []).sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; }); }; }); }
+  function dbGet(id) {
+    return dbTx('readonly', function (c, i, out) {
+      out.v = { rec: null, imgs: {} };
+      var r = c.get(id); r.onsuccess = function () { out.v.rec = r.result || null; };
+      VS.forEach(function (v) { var q = i.get(id + ':' + v); q.onsuccess = function () { if (q.result) out.v.imgs[v] = q.result; }; });
+    });
+  }
+  function dbDel(id) { return dbTx('readwrite', function (c, i) { c.delete(id); VS.forEach(function (v) { i.delete(id + ':' + v); }); }); }
+  function dbMark(ids, quando) { return dbTx('readwrite', function (c) { ids.forEach(function (id) { var r = c.get(id); r.onsuccess = function () { if (r.result) { r.result.exportado = quando; c.put(r.result); } }; }); }); }
+
+  function novoId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function temImagem() { return !!(S.im.ap || S.im.pf || S.im.ax); }
+  function hora(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function diaHora(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora(iso); }
+  function saveText(t) { Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function (n2) { n2.textContent = t; }); }
+  function saveState(fase, erro) {
+    if (S.sample) saveText('Este é o exemplo e nada dele é guardado. Ao carregar a sua radiografia, o caso passa a ser salvo sozinho neste aparelho.');
+    else if (dbErr) saveText('Este endereço não deixa o app guardar casos no aparelho. Abra o app pelo site para salvar.');
+    else if (!temImagem()) saveText('Caso novo. Carregue a radiografia para começar; ele é salvo sozinho neste aparelho.');
+    else if (fase === 'erro') saveText('Não consegui salvar este caso no aparelho (' + erro + '). Exporte o caso para não perder a marcação.');
+    else if (fase === 'pendente') saveText('Salvando\u2026');
+    else if (S.salvoEm) saveText('Caso salvo neste aparelho às ' + hora(S.salvoEm) + '. As imagens ficam só aqui até você exportar.');
+    else saveText('');
+  }
+  /* o que conta como mudança: tudo, menos a data do dia e a versão do app */
+  function assinatura(d) { return JSON.stringify(Object.assign({}, d, { data: null, versao: null, regras: null })); }
+  function miniDe(c) {
+    var k = 140 / Math.max(c.width, c.height), t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(c.width * k)); t.height = Math.max(1, Math.round(c.height * k));
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    return t.toDataURL('image/jpeg', 0.7);
+  }
+  var saveTimer = 0, saving = null, saveAgain = false, pediuPersist = false;
+  function mudou() { return VS.some(function (v) { return S.im[v] && !S.im[v].salva; }) || assinatura(exportData(S.res)) !== S.salvoJson; }
+  function scheduleSave() {
+    if (S.sample || !temImagem() || dbErr || !S.res) { saveState(); return; }
+    if (!mudou()) { saveState(); return; }
+    saveState('pendente'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 600);
+  }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (S.sample || !temImagem() || dbErr || !S.res) return Promise.resolve(false);
+    if (saving) { saveAgain = true; return saving; }
+    if (!mudou()) { saveState(); return Promise.resolve(true); }
+    var agora = new Date().toISOString(), dados = exportData(S.res), j = assinatura(dados), imgs = {}, feitas = [], rec;
+    if (!S.caseId) { S.caseId = novoId(); S.criado = agora; }
+    try {
+      VS.forEach(function (v) { var im = S.im[v]; if (im && !im.salva) { imgs[v] = im.img.toDataURL('image/jpeg', 0.92); feitas.push(im); } });
+      if (!S.mini || feitas.length) S.mini = miniDe((S.im.ap || S.im.pf || S.im.ax).img);
+    } catch (e) { saveState('erro', (e && e.name) || 'erro'); return Promise.resolve(false); }
+    rec = { id: S.caseId, codigo: caseCode(), criado: S.criado || agora, alterado: agora, exportado: S.exportado || null, conferido: $('conferido').checked,
+      vistas: VS.filter(function (v) { return !!S.im[v]; }), nPontos: Object.keys(S.pts).length, nCaixas: S.reg.length, mini: S.mini, dados: dados };
+    var id = S.caseId;
+    saving = dbPut(rec, imgs).then(function () {
+      saving = null; feitas.forEach(function (im) { im.salva = true; });
+      if (S.caseId === id) { S.salvoJson = j; S.salvoEm = agora; }
+      try { localStorage.setItem('uprx-aberto', id); } catch (e) {}
+      if (!pediuPersist && navigator.storage && navigator.storage.persist) { pediuPersist = true; try { navigator.storage.persist().catch(function () {}); } catch (e) {} }
+      if (saveAgain) { saveAgain = false; return saveNow(); }
+      saveState(); return true;
+    }, function (e) { saving = null; saveAgain = false; saveState('erro', (e && e.name) || 'erro'); return false; });
+    return saving;
+  }
+
+  /* ---------- abrir um caso guardado ---------- */
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  function decode(u) {
+    return new Promise(function (ok, no) {
+      var im = new Image();
+      im.onload = function () {
+        if (!im.naturalWidth || im.naturalWidth > 5000 || im.naturalHeight > 5000) { no(new Error('imagem fora do tamanho')); return; }
+        var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        c.getContext('2d').drawImage(im, 0, 0); ok(c);
+      };
+      im.onerror = function () { no(new Error('imagem inválida')); };
+      im.src = u;
+    });
+  }
+  function setSel(id, v) { var s2 = $(id); s2.value = typeof v === 'string' ? v : ''; if (s2.selectedIndex < 0) s2.value = ''; }
+  function writeF(f) {
+    f = (f && typeof f === 'object') ? f : {};
+    ['lado', 'rot', 'partes', 'impac'].forEach(function (k) { if (typeof f[k] === 'string') setRadio(k, f[k]); });
+    if (typeof f.headsplit === 'string') setRadio('hs', f.headsplit);
+    ['v_ap', 'v_y', 'v_ax', 'fx_cc', 'fx_tm', 'fx_tme', 'fx_ca', 'com_med', 'exposta', 'neurovasc', 'mec'].forEach(function (k) { $(k).checked = f[k] === true; });
+    setSel('lux', f.lux);
+  }
+  function writeC(c) {
+    c = (c && typeof c === 'object') ? c : {};
+    $('idade').value = (num(c.idade) && c.idade >= 16 && c.idade <= 110) ? Math.round(c.idade) : '';
+    [['dominante', 'dom'], ['demanda', 'demanda'], ['indep', 'indep'], ['cog', 'cog']].forEach(function (p) { if (typeof c[p[0]] === 'string') setRadio(p[1], c[p[0]]); });
+    $('comorb').checked = c.comorb === true; $('tabaco').checked = c.tabaco === true;
+  }
+  function writeB(b) {
+    b = (b && typeof b === 'object') ? b : {};
+    if (typeof b.sexo === 'string') setRadio('sexo', b.sexo);
+    setSel('conduta', b.conduta); $('obs').value = typeof b.obs === 'string' ? b.obs.slice(0, 200) : '';
+  }
+  function limpaCod(v) { return typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) : ''; }
+  function loadData(d, imgs, meta) {
+    d = (d && typeof d === 'object') ? d : {};
+    var vs = VS.filter(function (v) { return typeof imgs[v] === 'string'; });
+    if (!vs.length) return Promise.reject(new Error('caso sem imagem'));
+    return Promise.all(vs.map(function (v) { return decode(imgs[v]); })).then(function (cs) {
+      var info = (d.imagens && typeof d.imagens === 'object') ? d.imagens : {}, p = (d.pontos && typeof d.pontos === 'object') ? d.pontos : {};
+      S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.hist = []; S.active = null; S.regMode = null; S.loupe = null; S.ghost = null;
+      vs.forEach(function (v, k) {
+        var c = cs[k], q = (info[VN[v]] && typeof info[VN[v]] === 'object') ? info[VN[v]] : {};
+        var ow = num(q.larguraOriginal) ? q.larguraOriginal : c.width, oh = num(q.alturaOriginal) ? q.alturaOriginal : c.height;
+        S.im[v] = mk(c, { factor: num(q.fatorReducao) ? q.fatorReducao : 1, ow: ow, oh: oh });
+        S.im[v].q = quality(c, Math.min(ow, oh)); S.im[v].salva = true;
+      });
+      C.LANDMARKS.forEach(function (l) {
+        var q = p[l.id], im = S.im[l.v];
+        if (q && num(q.x) && num(q.y) && im) S.pts[l.id] = { x: Math.max(0, Math.min(im.w, q.x)), y: Math.max(0, Math.min(im.h, q.y)) };
+      });
+      (Array.isArray(d.pulados) ? d.pulados : []).forEach(function (id) { if (LM[id] && !S.pts[id]) S.skipped[id] = true; });
+      S.reg = [];
+      C.regioesEntrada(d.regioes).forEach(function (r) {
+        var im = S.im[r.v], q = im ? C.normRegiao({ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y2 }, im.w, im.h) : null;
+        if (q) S.reg.push({ v: r.v, t: r.t, x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 });
+      });
+      fillForms(false); writeF(d.achados); writeC(d.paciente); writeB(d.banco);
+      $('caso').value = limpaCod(meta.codigo || d.caso);
+      $('headD').value = (num(d.diametroCabecaMm) && d.diametroCabecaMm >= 36 && d.diametroCabecaMm <= 60) ? d.diametroCabecaMm : 46;
+      $('conferido').checked = meta.conferido === true;
+      S.caseId = meta.id; S.criado = meta.criado || null; S.exportado = meta.exportado || null; S.mini = meta.mini || null; S.salvoEm = meta.alterado || null; S.salvoJson = null;
+      S.cur = vs[0];
+      syncView(); refresh();
+      clearTimeout(saveTimer); S.salvoJson = assinatura(exportData(S.res)); saveState();
+      try { localStorage.setItem('uprx-aberto', meta.id); } catch (e) {}
+    });
+  }
+  function openCase(id, semSalvar) {
+    return (semSalvar ? Promise.resolve() : saveNow()).then(function () { return dbGet(id); }).then(function (r) {
+      if (!r || !r.rec) throw new Error('caso não encontrado');
+      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini });
+    });
+  }
+  function newCase() {
+    return saveNow().then(function () {
+      S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.reg = []; S.hist = []; S.active = null; S.regMode = null; S.cur = 'ap';
+      zeraCaso(); fillForms(false); $('headD').value = 46;
+      try { localStorage.removeItem('uprx-aberto'); } catch (e) {}
+      syncView(); refresh();
+    });
+  }
+
+  /* ---------- exportar e abrir arquivo de casos ---------- */
+  function baixa(blob, nome) {
+    function link() {
+      var a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      return 'baixado';
+    }
+    var arq = null, pode = false;
+    try { arq = new File([blob], nome, { type: 'application/json' }); pode = !!(navigator.canShare && window.matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [arq] })); } catch (e) { pode = false; }
+    if (!pode) return Promise.resolve(link());
+    return navigator.share({ files: [arq], title: nome }).then(function () { return 'compartilhado'; }, function (e) { return (e && e.name === 'AbortError') ? 'cancelado' : link(); });
+  }
+  function exportCases(ids, rotulo) {
+    return saveNow().then(function () {
+      var agora = new Date().toISOString(), k = 0, seq = Promise.resolve();
+      var parts = ['{"app":"umero-proximal-rx","tipo":"banco-de-casos","versao":' + JSON.stringify(C.VERSAO) + ',"exportado":' + JSON.stringify(agora) + ',"casos":['];
+      ids.forEach(function (id) {
+        seq = seq.then(function () { return dbGet(id); }).then(function (r) {
+          if (!r || !r.rec) return;
+          var c = { id: r.rec.id, codigo: r.rec.codigo || null, criado: r.rec.criado, alterado: r.rec.alterado, conferido: r.rec.conferido === true, dados: r.rec.dados,
+            imagens: { ap: r.imgs.ap || null, perfil: r.imgs.pf || null, axilar: r.imgs.ax || null } };
+          parts.push((k ? ',' : '') + JSON.stringify(c)); k++;
+        });
+      });
+      return seq.then(function () {
+        if (!k) return { n: 0 };
+        parts.push(']}');
+        var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+        var nome = 'uprx-' + (limpaCod(rotulo) || 'casos') + '-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+        return baixa(new Blob(parts, { type: 'application/json' }), nome).then(function (como) {
+          if (como === 'cancelado') return { n: 0, cancelado: true };
+          return dbMark(ids, agora).then(function () { if (ids.indexOf(S.caseId) >= 0) S.exportado = agora; return { n: k, nome: nome }; });
+        });
+      });
+    });
+  }
+  function textoExport(r) { return r.cancelado ? 'Exportação cancelada.' : (r.n ? 'Arquivo ' + r.nome + ' gerado com ' + r.n + (r.n === 1 ? ' caso' : ' casos') + '. Mande esse arquivo para o banco de casos do serviço.' : 'Não há caso para exportar.'); }
+  function lerTexto(arq) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = function () { no(r.error || new Error('leitura')); }; r.readAsText(arq); }); }
+  var RE_IMG = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+=*$/;
+  function importFile(arq) {
+    return saveNow().then(function () { return lerTexto(arq); }).then(function (t) {
+      var o = JSON.parse(t);
+      if (!o || o.app !== 'umero-proximal-rx' || !Array.isArray(o.casos)) throw new Error('formato');
+      var seq = Promise.resolve(), feitos = [], agora = new Date().toISOString();
+      o.casos.slice(0, 500).forEach(function (c) {
+        if (!c || typeof c !== 'object') return;
+        var id = (typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id)) ? c.id : novoId(), src = (c.imagens && typeof c.imagens === 'object') ? c.imagens : {}, imgs = {};
+        VS.forEach(function (v) { var u = src[VN[v]]; if (typeof u === 'string' && u.length < 12e6 && RE_IMG.test(u)) imgs[v] = u; });
+        var vs = VS.filter(function (v) { return !!imgs[v]; }); if (!vs.length) return;
+        var d = (c.dados && typeof c.dados === 'object') ? c.dados : {};
+        seq = seq.then(function () { return decode(imgs[vs[0]]); }).then(function (c0) {
+          var alt = typeof c.alterado === 'string' ? c.alterado : agora;
+          return dbPut({ id: id, codigo: limpaCod(c.codigo || d.caso), criado: typeof c.criado === 'string' ? c.criado : agora, alterado: alt, exportado: alt, conferido: c.conferido === true,
+            vistas: vs, nPontos: (d.pontos && typeof d.pontos === 'object') ? Object.keys(d.pontos).length : 0, nCaixas: Array.isArray(d.regioes) ? d.regioes.length : 0, mini: miniDe(c0), dados: d }, imgs);
+        }).then(function () { feitos.push(id); }, function () {});
+      });
+      return seq.then(function () { return feitos; });
+    });
+  }
+
+  /* ---------- lista de casos ---------- */
+  function precisaExportar(r) { return !r.exportado || r.exportado < r.alterado; }
+  function renderCasos() {
+    var box = $('casosList');
+    if (dbErr) {
+      box.textContent = ''; $('dbNote').textContent = 'Este endereço não deixa o app guardar casos no aparelho. Abra o app pelo site para usar o banco de casos.';
+      ['btnNew', 'btnExpNew', 'btnExpAll', 'btnImp'].forEach(function (id) { $(id).disabled = true; });
+      return Promise.resolve();
+    }
+    return dbList().then(function (l) {
+      var novos = l.filter(precisaExportar).length;
+      box.textContent = '';
+      $('btnExpAll').disabled = !l.length; $('btnExpAll').textContent = 'Exportar todos (' + l.length + ')';
+      $('btnExpNew').disabled = !novos; $('btnExpNew').textContent = 'Exportar os novos (' + novos + ')';
+      if (!l.length) box.appendChild(el('p', { 'class': 'hint', text: 'Nenhum caso salvo ainda. Carregue uma radiografia na aba Imagem e o caso passa a ser guardado sozinho.' }));
+      l.forEach(function (r) {
+        var vis = (Array.isArray(r.vistas) ? r.vistas : []).map(function (v) { return C.VIEWS[v] ? C.VIEWS[v].nome : ''; }).filter(Boolean).join(' + ');
+        var inf = el('div', { 'class': 'inf' },
+          el('b', { text: (r.codigo || 'Caso sem código') + (r.id === S.caseId ? ' (aberto)' : '') }),
+          el('small', { text: vis + ' \u00b7 ' + qt(r.nPontos || 0, 'ponto', 'pontos') + ' \u00b7 ' + qt(r.nCaixas || 0, 'caixa', 'caixas') }),
+          el('small', { text: (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado')) }));
+        var acts = el('div', { 'class': 'acts' },
+          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'abrir', text: 'Abrir' }),
+          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
+          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'apagar', text: 'Apagar' }));
+        var mini = (typeof r.mini === 'string' && /^data:image\/jpeg;base64,/.test(r.mini)) ? el('img', { src: r.mini, alt: '' }) : null;
+        box.appendChild(el('div', { 'class': 'caso', 'data-id': r.id, 'data-cod': r.codigo || '' }, mini, inf, acts));
+      });
+    }, function () { box.textContent = ''; $('casosMsg').textContent = 'Não consegui ler os casos guardados.'; });
+  }
+  $('casosList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var row = b.closest('[data-id]'), id = row.getAttribute('data-id'), act = b.getAttribute('data-act'), msg = $('casosMsg');
+    if (act === 'abrir') openCase(id).then(function () { go('pontos'); window.scrollTo({ top: 0 }); }, function () { msg.textContent = 'Não consegui abrir este caso.'; });
+    else if (act === 'exportar') exportCases([id], row.getAttribute('data-cod') || 'caso').then(function (r) { msg.textContent = textoExport(r); return renderCasos(); }, function () { msg.textContent = 'Não consegui exportar este caso.'; });
+    else if (act === 'apagar') {
+      if (b.getAttribute('data-armado') !== '1') {
+        b.setAttribute('data-armado', '1'); b.textContent = 'Apagar mesmo?';
+        setTimeout(function () { b.removeAttribute('data-armado'); b.textContent = 'Apagar'; }, 4000); return;
+      }
+      (id === S.caseId ? Promise.resolve(clearTimeout(saveTimer)) : Promise.resolve()).then(function () { return dbDel(id); }).then(function () {
+        if (id === S.caseId) { try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
+        msg.textContent = 'Caso apagado deste aparelho.'; return renderCasos();
+      }, function () { msg.textContent = 'Não consegui apagar este caso.'; });
+    }
+  });
+  $('btnNew').addEventListener('click', function () { newCase().then(function () { go('pontos'); window.scrollTo({ top: 0 }); }); });
+  function exportaLista(filtro) {
+    var msg = $('casosMsg');
+    saveNow().then(function () { return dbList(); }).then(function (l) { return exportCases(l.filter(filtro).map(function (r) { return r.id; }), 'casos'); }).then(function (r) { msg.textContent = textoExport(r); return renderCasos(); }, function () { msg.textContent = 'Não consegui exportar.'; });
+  }
+  $('btnExpNew').addEventListener('click', function () { exportaLista(precisaExportar); });
+  $('btnExpAll').addEventListener('click', function () { exportaLista(function () { return true; }); });
+  $('btnImp').addEventListener('click', function () { $('fileImp').click(); });
+  $('fileImp').addEventListener('change', function (e) {
+    var arq = e.target.files && e.target.files[0], msg = $('casosMsg'); e.target.value = ''; if (!arq) return;
+    importFile(arq).then(function (feitos) {
+      if (!feitos.length) { msg.textContent = 'O arquivo não tem caso com imagem que o app reconheça.'; return renderCasos(); }
+      msg.textContent = feitos.length === 1 ? 'Caso aberto do arquivo.' : feitos.length + ' casos trazidos do arquivo.';
+      var alvo = feitos.length === 1 ? feitos[0] : (feitos.indexOf(S.caseId) >= 0 ? S.caseId : null);
+      if (!alvo) return renderCasos();
+      return openCase(alvo, true).then(function () { if (feitos.length === 1) { go('pontos'); window.scrollTo({ top: 0 }); } else return renderCasos(); });
+    }, function () { msg.textContent = 'Não consegui ler esse arquivo. Ele precisa ser um arquivo de casos exportado por este app.'; });
+  });
+  $('btnSave').addEventListener('click', function () {
+    var msg = $('saveMsg');
+    if (S.sample) { msg.textContent = 'Este é o exemplo. Carregue a sua radiografia para salvar um caso.'; return; }
+    saveNow().then(function (ok) { msg.textContent = ok ? 'Caso salvo neste aparelho.' : 'Não foi possível salvar.'; });
+  });
+  $('btnExpOne').addEventListener('click', function () {
+    var msg = $('saveMsg');
+    if (S.sample || !temImagem()) { msg.textContent = 'Carregue a sua radiografia antes de exportar.'; return; }
+    saveNow().then(function () { if (!S.caseId) throw new Error('sem caso'); return exportCases([S.caseId], caseCode() || 'caso'); }).then(function (r) { msg.textContent = textoExport(r); }, function () { msg.textContent = 'Não consegui exportar este caso.'; });
+  });
 
   var tt = $('tTable'); C.LIMIARES.forEach(function (r) { tt.appendChild(el('tr', {}, el('td', { text: r[0] }), el('td', { 'class': 'num', text: r[1] }), el('td', { text: r[2] }))); });
 
@@ -1603,6 +2124,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
   loadSample();
   resize();
+  dbOpen().then(function () {
+    var id = null; try { id = localStorage.getItem('uprx-aberto'); } catch (e) {}
+    if (id) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
+  }, function () {}).then(function () { saveState(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
     if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; S.im.ax.img = SAMPLE.ax; }

@@ -128,8 +128,8 @@ def confere_anotacao(pasta, nome_caso, imagens):
         avisos.append('anotacao.json não veio do app')
     if a.get('exemplo'):
         avisos.append('anotação feita sobre o desenho de exemplo, não sobre a radiografia')
-    if a.get('conferido') is False:
-        avisos.append('marcação feita pelo assistente, ainda não conferida pelo médico: não usar em treino')
+    if a.get('conferido') is not True:
+        avisos.append('marcação ainda não conferida pelo médico: não usar em treino')
     if a.get('caso') and a['caso'] != nome_caso:
         avisos.append('anotação com o código ' + str(a['caso']) + ' dentro da pasta ' + nome_caso)
     pts = a.get('pontos') or {}
@@ -139,15 +139,25 @@ def confere_anotacao(pasta, nome_caso, imagens):
         dims = info.get(inc)
         if dims and inc in imagens:
             w, h = imagens[inc]
+            # os pontos valem na imagem como o app a guardou (largura x altura); a foto original também serve, com o fator de redução
+            la, aa = dims.get('largura'), dims.get('altura')
             lo, ao = dims.get('larguraOriginal'), dims.get('alturaOriginal')
-            if lo and ao and (lo, ao) != (w, h):
-                avisos.append('%s: anotação feita em imagem de %sx%s, arquivo tem %sx%s' % (inc, lo, ao, w, h))
+            if la and aa and (la, aa) != (w, h) and (lo, ao) != (w, h):
+                avisos.append('%s: anotação feita em imagem de %sx%s, arquivo tem %sx%s' % (inc, la, aa, w, h))
         if dims and inc not in imagens:
             avisos.append(inc + ': anotado no app, mas a imagem não está na pasta')
         for nome, ids in grupos.items():
             if all(i in pts for i in ids):
                 medidas.append(nome)
-    return {'anotado': True, 'conferido': a.get('conferido') is not False, 'versao': a.get('versao'), 'pontos': len(pts), 'medidas': medidas,
+    caixas = [r for r in (a.get('regioes') or []) if isinstance(r, dict)]
+    for r in caixas:
+        inc = r.get('incidencia')
+        if inc in imagens and not (0 <= min(r.get('x1', -1), r.get('x2', -1)) and max(r.get('x1', 0), r.get('x2', 0)) <= imagens[inc][0] + 1
+                                   and 0 <= min(r.get('y1', -1), r.get('y2', -1)) and max(r.get('y1', 0), r.get('y2', 0)) <= imagens[inc][1] + 1):
+            avisos.append('%s: caixa de %s fora da imagem' % (inc, r.get('traco')))
+        if inc not in imagens:
+            avisos.append('caixa de %s em incidência sem imagem (%s)' % (r.get('traco'), inc))
+    return {'anotado': True, 'conferido': a.get('conferido') is True, 'versao': a.get('versao'), 'pontos': len(pts), 'caixas': len(caixas), 'medidas': medidas,
             'partes': (a.get('achados') or {}).get('partes'), 'idade': (a.get('paciente') or {}).get('idade')}, avisos
 
 
@@ -234,12 +244,12 @@ def main():
     os.makedirs(saida, exist_ok=True)
     with open(os.path.join(saida, 'relatorio.csv'), 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f, delimiter=';')
-        w.writerow(['caso', 'ap', 'perfil', 'axilar', 'completo', 'anotado', 'conferido', 'pontos', 'medidas', 'erros', 'avisos'])
+        w.writerow(['caso', 'ap', 'perfil', 'axilar', 'completo', 'anotado', 'conferido', 'pontos', 'caixas', 'medidas', 'erros', 'avisos'])
         for nome, c in casos:
             a, r = c['arquivos'], c['resumo']
             w.writerow([nome] + ['sim' if i in a else 'nao' for i in INCIDENCIAS] +
                        ['sim' if 'ap' in a and 'perfil' in a and not c['erros'] else 'nao', 'sim' if r.get('anotado') else 'nao',
-                        ('sim' if r.get('conferido') else 'nao') if r.get('anotado') else '', r.get('pontos', ''), ', '.join(r.get('medidas', [])), ' | '.join(c['erros']), ' | '.join(c['avisos'])])
+                        ('sim' if r.get('conferido') else 'nao') if r.get('anotado') else '', r.get('pontos', ''), r.get('caixas', ''), ', '.join(r.get('medidas', [])), ' | '.join(c['erros']), ' | '.join(c['avisos'])])
 
     n = len(casos)
     conta = {i: sum(1 for _, c in casos if i in c['arquivos']) for i in INCIDENCIAS}
@@ -249,6 +259,8 @@ def main():
     print('casos: %d | AP %d | perfil %d | axilar %d | completos (AP e perfil, sem erro) %d | com as três incidências %d | anotados %d, dos quais conferidos pelo médico %d'
           % (n, conta['ap'], conta['perfil'], conta['axilar'], completos,
              sum(1 for _, c in casos if all(i in c['arquivos'] for i in INCIDENCIAS)), anotados, conferidos))
+    print('com caixa da fratura: %d | conferidos e com caixa (servem para treinar a localização): %d'
+          % (sum(1 for _, c in casos if c['resumo'].get('caixas')), sum(1 for _, c in casos if c['resumo'].get('caixas') and c['resumo'].get('conferido'))))
     print('meta do modelo de pontos: 150 a 250 casos anotados por incidência')
     for nome, c in casos:
         for e in c['erros']:

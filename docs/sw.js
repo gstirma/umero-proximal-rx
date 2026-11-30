@@ -1,6 +1,6 @@
 // Deixa o app abrir sem internet depois da primeira visita.
 // Sempre tenta a rede primeiro, para que uma versão nova apareça assim que for publicada.
-const CACHE = 'uprx-v1';
+const CACHE = 'uprx-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

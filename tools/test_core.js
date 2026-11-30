@@ -200,6 +200,24 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('foto sem medida de moiré -> checagem antiga intacta', q3.nivel === 'ok' && q3.moire === undefined, q3.avisos.join(' | ') || 'nenhum aviso');
 }
 
-chk('todo ponto tem exemplo', C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
+// --- caixas em volta da fratura
+{
+  const n = C.normRegiao({ x: 300, y: 50 }, { x: 100, y: 400 }, 1000, 300);
+  chk('caixa: cantos em qualquer ordem, presa à imagem', !!n && n.x1 === 100 && n.x2 === 300 && n.y1 === 50 && n.y2 === 300, JSON.stringify(n));
+  chk('caixa: menor que 8 px não vale', C.normRegiao({ x: 10, y: 10 }, { x: 15, y: 200 }, 1000, 1000) === null, 'null');
+  const reg = [{ v: 'ap', t: 'cc', x1: 10.04, y1: 20, x2: 110, y2: 220.26 }, { v: 'pf', t: 'tm', x1: 5, y1: 6, x2: 50, y2: 60 }, { v: 'ap', t: 'zz', x1: 0, y1: 0, x2: 50, y2: 50 }];
+  const s = C.regioesSaida(reg);
+  chk('caixa: saída com o nome da incidência e do traço', s.length === 2 && s[0].incidencia === 'ap' && s[0].traco === 'colo_cirurgico' && s[0].x1 === 10 && s[0].y2 === 220.3 && s[1].incidencia === 'perfil' && s[1].traco === 'tuberosidade_maior', JSON.stringify(s));
+  const e = C.regioesEntrada(s.concat([{ incidencia: 'ap', traco: 'colo_cirurgico', x1: 1, y1: 1, x2: 99, y2: 99 }, { incidencia: 'lua', traco: 'colo_cirurgico', x1: 1, y1: 1, x2: 99, y2: 99 }, { incidencia: 'ap', traco: 'head_split', x1: 'a', y1: 1, x2: 99, y2: 99 }, null, 'x']));
+  chk('caixa: leitura ignora repetida, incidência desconhecida e número inválido', e.length === 2 && e[0].v === 'ap' && e[0].t === 'cc' && e[0].x2 === 110 && e[1].v === 'pf' && e[1].t === 'tm', JSON.stringify(e));
+  chk('caixa: leitura de lixo -> lista vazia', C.regioesEntrada('abc').length === 0 && C.regioesEntrada(null).length === 0, '0');
+  const falta = C.regioesFaltando({ fx_cc: true, fx_tm: true, fx_tme: false, headsplit: 'suspeita' }, [{ v: 'pf', t: 'cc' }]);
+  chk('caixa: traço assinalado sem caixa é apontado', falta.length === 2 && falta[0] === 'Tuberosidade maior' && falta[1] === 'Head-split', falta.join(', '));
+  chk('caixa: nada assinalado -> nada falta', C.regioesFaltando({}, []).length === 0 && C.regioesFaltando(null, null).length === 0, '0');
+  chk('caixa: cinco traços, cada um com campo dos achados ou head-split', C.REGIOES.length === 5 && C.REGIOES.every(r => r.campo || r.id === 'hs'), C.REGIOES.map(r => r.id).join(','));
+}
+chk('versão do app', C.VERSAO === '0.5', C.VERSAO);
+
+chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
 if (fail) process.exitCode = 1;
