@@ -1,6 +1,6 @@
 // Deixa o app abrir sem internet depois da primeira visita.
 // Sempre tenta a rede primeiro, para que uma versão nova apareça assim que for publicada.
-const CACHE = 'uprx-v2';
+const CACHE = 'uprx-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -18,6 +18,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  if (new URL(req.url).pathname.indexOf('/api/') >= 0) return;   // o servidor do projeto: nunca do cache
   e.respondWith(
     fetch(req)
       .then((res) => {

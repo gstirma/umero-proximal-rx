@@ -1,19 +1,32 @@
-// Servidor da sugestão da IA para o site do Úmero Proximal RX (Cloudflare Worker).
+// Úmero Proximal RX na Cloudflare: o site, a sugestão da IA e o banco de casos do projeto num endereço só.
 //
-// O site manda a foto da radiografia e a etapa; o servidor monta a pergunta, chama o Claude com a chave
-// que só ele conhece e devolve a resposta em JSON. Nada é guardado: a imagem só passa por aqui.
+// O site (pasta docs/) é servido como arquivos estáticos. Este código atende só os endereços /api/:
+//   GET  /api/estado          o que este servidor oferece (sem código)
+//   POST /api/entrar          confere o código de acesso
+//   POST /api/sugestao        foto + etapa -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app)
+//   POST /api/casos/salvar    grava um caso: dados no D1, imagens no KV
+//   POST /api/casos/listar    casos de quem pediu (o administrador vê todos)
+//   POST /api/casos/abrir     um caso com as imagens
+//   POST /api/casos/apagar
+//   POST /api/casos/marcar    marca casos como exportados para o banco do HD
+// O código de acesso vai sempre no corpo do pedido, nunca no endereço.
 //
-// Segredos (wrangler secret put):  ANTHROPIC_API_KEY  chave da API da Anthropic
-//                                  CODIGOS            códigos de acesso aceitos, separados por vírgula
-// Variáveis (wrangler.toml):       ORIGENS            endereços do site que podem chamar, separados por vírgula
-//                                  ESFORCO            low | medium | high (opcional; padrão medium)
+// Segredos (npx wrangler secret put):  ANTHROPIC_API_KEY  chave da API da Anthropic
+//                                      CODIGOS            "nome:codigo, nome:codigo" de quem usa o site
+//                                      CODIGO_ADMIN       "nome:codigo" de quem vê e exporta todos os casos
+// Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
+// Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2 } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, VERSAO } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
 const ESFORCOS = ["low", "medium", "high"];
-const MAX_IMAGEM = 3_000_000; // caracteres de base64, cerca de 2,2 MB de JPEG
+const MAX_IMAGEM = 4_000_000; // caracteres de base64, cerca de 3 MB de JPEG
+const MAX_PEDIDO = 25_000_000;
+const RE_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const RE_NOME = /^[A-Za-z0-9._-]{1,32}$/;
+const RE_JPEG64 = /^\/9j\/[A-Za-z0-9+/]+=*$/;
 
 function lista(v) {
   return String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -24,7 +37,7 @@ function cabecalhos(req, env) {
   const h = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Origin" };
   if (origem && lista(env.ORIGENS).includes(origem)) {
     h["Access-Control-Allow-Origin"] = origem;
-    h["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    h["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
     h["Access-Control-Allow-Headers"] = "Content-Type";
     h["Access-Control-Max-Age"] = "86400";
   }
@@ -35,32 +48,227 @@ function responde(req, env, status, corpo) {
   return new Response(JSON.stringify(corpo), { status, headers: cabecalhos(req, env) });
 }
 
-function codigoValido(env, codigo) {
-  return typeof codigo === "string" && codigo.trim().length >= 6 && lista(env.CODIGOS).includes(codigo.trim());
+/* ---------- quem está pedindo ---------- */
+async function hash8(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].slice(0, 4).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// A IA responde com um objeto JSON; se vier texto em volta, fica só o objeto.
-function extraiJson(texto) {
-  const a = texto.indexOf("{");
-  const b = texto.lastIndexOf("}");
-  if (a < 0 || b <= a) return null;
+function entradas(v) {
+  return lista(v).map((e) => {
+    const i = e.indexOf(":");
+    return i > 0 ? { nome: e.slice(0, i).trim(), codigo: e.slice(i + 1).trim() } : { nome: "", codigo: e };
+  }).filter((e) => e.codigo.length >= 6);
+}
+
+async function quem(env, codigo) {
+  if (typeof codigo !== "string") return null;
+  const c = codigo.trim();
+  if (c.length < 6 || c.length > 64) return null;
+  for (const e of entradas(env.CODIGO_ADMIN)) if (e.codigo === c) return { nome: RE_NOME.test(e.nome) ? e.nome : "admin", admin: true };
+  for (const e of entradas(env.CODIGOS)) if (e.codigo === c) return { nome: RE_NOME.test(e.nome) ? e.nome : "u-" + (await hash8(c)), admin: false };
+  return null;
+}
+
+/* ---------- utilidades ---------- */
+function deBase64(b64) {
+  const s = atob(b64);
+  const a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+
+function paraBase64(buf) {
+  const a = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function lerJson(t, padrao) {
   try {
-    const o = JSON.parse(texto.slice(a, b + 1));
-    return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+    const o = JSON.parse(t);
+    return o == null ? padrao : o;
   } catch {
-    return null;
+    return padrao;
   }
 }
 
+function imagemValida(b) {
+  return typeof b === "string" && b.length > 1000 && b.length <= MAX_IMAGEM && RE_JPEG64.test(b);
+}
+
+function texto(x, n) {
+  return typeof x === "string" ? x.slice(0, n) : null;
+}
+
+function inteiro(x) {
+  return Number.isFinite(x) ? Math.max(0, Math.min(1000, Math.round(x))) : 0;
+}
+
+// A IA responde com um objeto JSON; se vier texto em volta, fica só o objeto.
+function extraiJson(t) {
+  const a = t.indexOf("{");
+  const b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  const o = lerJson(t.slice(a, b + 1), null);
+  return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+}
+
+/* ---------- banco de casos ---------- */
+const prontos = new WeakMap();
+function preparaBanco(env) {
+  let p = prontos.get(env.DB);
+  if (!p) {
+    p = (async () => {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS casos (id TEXT PRIMARY KEY, dono TEXT NOT NULL, codigo TEXT, criado TEXT, alterado TEXT, exportado TEXT, conferido INTEGER NOT NULL DEFAULT 0, vistas TEXT NOT NULL DEFAULT '[]', n_pontos INTEGER NOT NULL DEFAULT 0, n_caixas INTEGER NOT NULL DEFAULT 0, mini TEXT, dados TEXT NOT NULL, imagens TEXT NOT NULL DEFAULT '{}')").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS casos_dono ON casos (dono, alterado)").run();
+    })();
+    p.catch(() => prontos.delete(env.DB));
+    prontos.set(env.DB, p);
+  }
+  return p;
+}
+
+function resumo(x) {
+  return {
+    id: x.id, dono: x.dono, codigo: x.codigo || "", criado: x.criado, alterado: x.alterado, exportado: x.exportado || null,
+    conferido: x.conferido === 1, vistas: lerJson(x.vistas, []), nPontos: x.n_pontos, nCaixas: x.n_caixas, mini: x.mini || null,
+  };
+}
+
+async function salvar(env, q, p) {
+  const c = p.caso;
+  if (!c || typeof c !== "object" || !RE_ID.test(c.id) || !c.dados || typeof c.dados !== "object" || Array.isArray(c.dados)) return [400, { ok: false, erro: "pedido_invalido" }];
+  const dados = JSON.stringify(c.dados);
+  if (dados.length > 1_000_000) return [413, { ok: false, erro: "grande_demais" }];
+  const novas = p.imagens && typeof p.imagens === "object" ? p.imagens : {};
+  for (const v of VISTAS) if (novas[v] != null && !imagemValida(novas[v])) return [400, { ok: false, erro: "pedido_invalido" }];
+  const mini = typeof c.mini === "string" && c.mini.startsWith("data:image/jpeg;base64,") && c.mini.length <= 80_000 ? c.mini : null;
+
+  await preparaBanco(env);
+  const atual = await env.DB.prepare("SELECT dono, imagens FROM casos WHERE id = ?").bind(c.id).first();
+  if (atual && atual.dono !== q.nome && !q.admin) return [403, { ok: false, erro: "proibido" }];
+  if (!atual && !VISTAS.some((v) => novas[v])) return [400, { ok: false, erro: "sem_imagem" }];
+
+  const imagens = atual ? lerJson(atual.imagens, {}) : {};
+  const velhas = [];
+  for (const v of VISTAS) {
+    if (!novas[v]) continue;
+    const chave = `img/${c.id}/${v}/${crypto.randomUUID()}`;
+    await env.FOTOS.put(chave, deBase64(novas[v]));
+    if (imagens[v]) velhas.push(imagens[v]);
+    imagens[v] = chave;
+  }
+  const vistas = VISTAS.filter((v) => imagens[v]);
+  const agora = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO casos (id, dono, codigo, criado, alterado, exportado, conferido, vistas, n_pontos, n_caixas, mini, dados, imagens) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT (id) DO UPDATE SET codigo = excluded.codigo, alterado = excluded.alterado, conferido = excluded.conferido, vistas = excluded.vistas, n_pontos = excluded.n_pontos, " +
+    "n_caixas = excluded.n_caixas, mini = COALESCE(excluded.mini, casos.mini), dados = excluded.dados, imagens = excluded.imagens",
+  ).bind(c.id, atual ? atual.dono : q.nome, texto(c.codigo, 24) || "", texto(c.criado, 40) || agora, texto(c.alterado, 40) || agora, c.conferido === true ? 1 : 0,
+    JSON.stringify(vistas), inteiro(c.nPontos), inteiro(c.nCaixas), mini, dados, JSON.stringify(imagens)).run();
+  for (const k of velhas) await env.FOTOS.delete(k); // a imagem trocada (por exemplo, depois da tarja) sai do banco
+  return [200, { ok: true, vistas }];
+}
+
+async function listar(env, q) {
+  await preparaBanco(env);
+  const sql = "SELECT id, dono, codigo, criado, alterado, exportado, conferido, vistas, n_pontos, n_caixas, mini FROM casos" + (q.admin ? "" : " WHERE dono = ?") + " ORDER BY alterado DESC LIMIT 1000";
+  const st = env.DB.prepare(sql);
+  const r = await (q.admin ? st : st.bind(q.nome)).all();
+  return [200, { ok: true, casos: (r.results || []).map(resumo) }];
+}
+
+async function umCaso(env, q, id) {
+  if (!RE_ID.test(id)) return null;
+  await preparaBanco(env);
+  const x = await env.DB.prepare("SELECT * FROM casos WHERE id = ?").bind(id).first();
+  return x && (x.dono === q.nome || q.admin) ? x : null;
+}
+
+async function abrir(env, q, p) {
+  const x = await umCaso(env, q, p.id);
+  if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  const chaves = lerJson(x.imagens, {});
+  const imagens = {};
+  for (const v of VISTAS) {
+    if (!chaves[v]) continue;
+    const b = await env.FOTOS.get(chaves[v], { type: "arrayBuffer" });
+    if (b) imagens[v] = paraBase64(b);
+  }
+  return [200, { ok: true, caso: { ...resumo(x), dados: lerJson(x.dados, {}) }, imagens }];
+}
+
+async function apagar(env, q, p) {
+  const x = await umCaso(env, q, p.id);
+  if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  await env.DB.prepare("DELETE FROM casos WHERE id = ?").bind(x.id).run();
+  for (const k of Object.values(lerJson(x.imagens, {}))) if (typeof k === "string") await env.FOTOS.delete(k);
+  return [200, { ok: true }];
+}
+
+async function marcar(env, q, p) {
+  const ids = Array.isArray(p.ids) ? p.ids.filter((i) => typeof i === "string" && RE_ID.test(i)).slice(0, 1000) : [];
+  const quando = texto(p.quando, 40) || new Date().toISOString();
+  await preparaBanco(env);
+  if (ids.length) {
+    await env.DB.batch(ids.map((i) => env.DB.prepare("UPDATE casos SET exportado = ? WHERE id = ? AND (? = 1 OR dono = ?)").bind(quando, i, q.admin ? 1 : 0, q.nome)));
+  }
+  return [200, { ok: true, marcados: ids.length }];
+}
+
+/* ---------- sugestão da IA ---------- */
+async function sugestao(env, p) {
+  if (!env.ANTHROPIC_API_KEY) return [503, { ok: false, erro: "indisponivel" }];
+  if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
+  const pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
+  try {
+    // Se o modelo principal recusar o pedido, a própria API tenta de novo num modelo substituto (fallbacks).
+    const r = await client.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      output_config: { effort: ESFORCOS.includes(env.ESFORCO) ? env.ESFORCO : "medium" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: p.imagem } },
+            { type: "text", text: pergunta },
+          ],
+        },
+      ],
+    });
+    if (r.stop_reason === "refusal") return [200, { ok: false, erro: "recusado" }];
+    const resposta = extraiJson(r.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    if (!resposta) return [200, { ok: false, erro: "formato" }];
+    return [200, { ok: true, resposta, modelo: r.model, uso: { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } }];
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return [429, { ok: false, erro: "limite" }];
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return [503, { ok: false, erro: "chave" }];
+    if (e instanceof Anthropic.BadRequestError) return [400, { ok: false, erro: "pedido_recusado" }];
+    return [502, { ok: false, erro: "indisponivel" }];
+  }
+}
+
+/* ---------- entrada ---------- */
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
+    const rota = new URL(req.url).pathname.replace(/\/+$/, "");
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cabecalhos(req, env) });
-    if (url.pathname === "/" && req.method === "GET") {
-      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", ia: Boolean(env.ANTHROPIC_API_KEY) });
+    const temBanco = Boolean(env.DB && env.FOTOS);
+    if (rota === "/api/estado" && req.method === "GET") {
+      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco });
     }
-    if (url.pathname !== "/sugestao" || req.method !== "POST") return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
-    if (!env.ANTHROPIC_API_KEY || !lista(env.CODIGOS).length) return responde(req, env, 503, { ok: false, erro: "indisponivel" });
+    if (!rota.startsWith("/api/") && rota !== "/sugestao") {
+      return env.ASSETS ? env.ASSETS.fetch(req) : responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+    }
+    if (req.method !== "POST") return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+    if (Number(req.headers.get("Content-Length") || 0) > MAX_PEDIDO) return responde(req, env, 413, { ok: false, erro: "grande_demais" });
+    if (!entradas(env.CODIGOS).length && !entradas(env.CODIGO_ADMIN).length) return responde(req, env, 503, { ok: false, erro: "indisponivel" });
 
     let p;
     try {
@@ -69,43 +277,23 @@ export default {
       return responde(req, env, 400, { ok: false, erro: "pedido_invalido" });
     }
     if (!p || typeof p !== "object") return responde(req, env, 400, { ok: false, erro: "pedido_invalido" });
-    if (!codigoValido(env, p.codigo)) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
-    const imagemOk = typeof p.imagem === "string" && p.imagem.length > 1000 && p.imagem.length <= MAX_IMAGEM && p.imagem.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(p.imagem);
-    if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemOk) {
-      return responde(req, env, 400, { ok: false, erro: "pedido_invalido" });
-    }
+    const q = await quem(env, p.codigo);
+    if (!q) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
 
-    const pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
+    let r;
     try {
-      // Se o modelo principal recusar o pedido, a própria API tenta de novo num modelo substituto (fallbacks).
-      const r = await client.beta.messages.create({
-        model: MODELO,
-        max_tokens: 16000,
-        output_config: { effort: ESFORCOS.includes(env.ESFORCO) ? env.ESFORCO : "medium" },
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "image", source: { type: "base64", media_type: "image/jpeg", data: p.imagem } },
-              { type: "text", text: pergunta },
-            ],
-          },
-        ],
-      });
-      if (r.stop_reason === "refusal") return responde(req, env, 200, { ok: false, erro: "recusado" });
-      const texto = r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-      const resposta = extraiJson(texto);
-      if (!resposta) return responde(req, env, 200, { ok: false, erro: "formato" });
-      return responde(req, env, 200, { ok: true, resposta, modelo: r.model, uso: { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } });
-    } catch (e) {
-      if (e instanceof Anthropic.RateLimitError) return responde(req, env, 429, { ok: false, erro: "limite" });
-      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return responde(req, env, 503, { ok: false, erro: "chave" });
-      if (e instanceof Anthropic.BadRequestError) return responde(req, env, 400, { ok: false, erro: "pedido_recusado" });
-      if (e instanceof Anthropic.APIError) return responde(req, env, 502, { ok: false, erro: "indisponivel" });
-      return responde(req, env, 502, { ok: false, erro: "indisponivel" });
+      if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
+      else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p);
+      else if (rota.startsWith("/api/casos/") && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
+      else if (rota === "/api/casos/salvar") r = await salvar(env, q, p);
+      else if (rota === "/api/casos/listar") r = await listar(env, q);
+      else if (rota === "/api/casos/abrir") r = await abrir(env, q, p);
+      else if (rota === "/api/casos/apagar") r = await apagar(env, q, p);
+      else if (rota === "/api/casos/marcar") r = await marcar(env, q, p);
+      else r = [404, { ok: false, erro: "nao_encontrado" }];
+    } catch {
+      r = [500, { ok: false, erro: "indisponivel" }];
     }
+    return responde(req, env, r[0], r[1]);
   },
 };

@@ -1,33 +1,38 @@
-// Testa o servidor neste computador, sem chave e sem gastar nada: uma IA de mentira responde no lugar da Anthropic.
+// Testa o servidor neste computador, sem conta, sem chave e sem gastar nada.
+// No lugar da Anthropic responde uma IA de mentira; no lugar do D1 e do KV da Cloudflare, um SQLite em memória e um mapa.
 // Uso: node teste_local.mjs            roda os testes e sai
-//      node teste_local.mjs --serve    fica no ar em http://localhost:8770 para o teste do site no navegador
+//      node teste_local.mjs --serve    fica no ar em http://localhost:8770 com o site (pasta docs) e a API, para testar no navegador
 //      (com --serve, RESPOSTAS=<pasta com r1_ap.json, r2_ap.json, ...> faz a IA de mentira devolver esses arquivos)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 import worker from "./src/worker.js";
 
-const pedidos = [];
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const pedidosIa = [];
 let modo = "ok";
 const pasta = process.env.RESPOSTAS || "";
-const FIXA = { 1: { radiografia_de_ombro: true, fratura_umero_proximal: "sim", lado: "direito", umero_proximal: [100, 200, 600, 800], tracos: [{ traco: "colo_cirurgico", caixa: [200, 400, 500, 600], confianca: 0.8 }], partes_neer: "2", impaccao: "varo", luxacao: "nao", cominuicao_medial: null, comentario: "teste" },
-  2: { pontos: { H1: [400, 200], H2: [420, 600] }, nao_visiveis: ["T1", "T2"] } };
+const FIXA = {
+  1: { radiografia_de_ombro: true, fratura_umero_proximal: "sim", lado: "direito", umero_proximal: [100, 200, 600, 800], tracos: [{ traco: "colo_cirurgico", caixa: [200, 400, 500, 600], confianca: 0.8 }], partes_neer: "2", impaccao: "varo", luxacao: "nao", cominuicao_medial: null, comentario: "teste" },
+  2: { pontos: { H1: [400, 200], H2: [420, 600] }, nao_visiveis: ["T1", "T2"] },
+};
 
+/* ---------- Anthropic de mentira ---------- */
 function respostaDaIa(corpo) {
-  const texto = corpo.messages[0].content.find((b) => b.type === "text").text;
-  const etapa = texto.includes("recorte ampliado") ? 2 : 1;
-  const vista = texto.includes("perfil escapular") ? "pf" : texto.includes("incidência axilar") ? "ax" : "ap";
+  const t = corpo.messages[0].content.find((b) => b.type === "text").text;
+  const etapa = t.includes("recorte ampliado") ? 2 : 1;
+  const vista = t.includes("perfil escapular") ? "pf" : t.includes("incidência axilar") ? "ax" : "ap";
   const arq = pasta ? path.join(pasta, `r${etapa}_${vista}.json`) : "";
-  const json = arq && fs.existsSync(arq) ? fs.readFileSync(arq, "utf8") : JSON.stringify(FIXA[etapa]);
-  return "Segue a resposta.\n" + json;
+  return "Segue a resposta.\n" + (arq && fs.existsSync(arq) ? fs.readFileSync(arq, "utf8") : JSON.stringify(FIXA[etapa]));
 }
-
 const anthropicDeMentira = http.createServer((req, res) => {
   let dados = "";
   req.on("data", (c) => (dados += c));
   req.on("end", () => {
     const corpo = dados ? JSON.parse(dados) : {};
-    pedidos.push({ url: req.url, beta: req.headers["anthropic-beta"], chave: req.headers["x-api-key"] || String(req.headers["authorization"] || "").replace(/^Bearer /, ""), corpo });
+    pedidosIa.push({ url: req.url, beta: req.headers["anthropic-beta"], chave: req.headers["x-api-key"] || String(req.headers.authorization || "").replace(/^Bearer /, ""), corpo });
     res.setHeader("Content-Type", "application/json");
     if (modo === "limite") { res.statusCode = 429; res.end(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: "teste" } })); return; }
     if (modo === "chave") { res.statusCode = 401; res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "teste" } })); return; }
@@ -37,56 +42,153 @@ const anthropicDeMentira = http.createServer((req, res) => {
   });
 });
 await new Promise((ok) => anthropicDeMentira.listen(0, "127.0.0.1", ok));
+
+/* ---------- D1 e KV de mentira ---------- */
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  const limpa = (a) => a.map((v) => (v === undefined ? (() => { throw new Error("D1 não aceita undefined"); })() : typeof v === "boolean" ? (() => { throw new Error("D1 de teste: use 0 ou 1"); })() : v));
+  class Stmt {
+    constructor(sql, args = []) { this.sql = sql; this.args = args; }
+    bind(...a) { return new Stmt(this.sql, limpa(a)); }
+    async first(col) { const r = db.prepare(this.sql).get(...this.args); return r ? (col ? r[col] : { ...r }) : null; }
+    async all() { return { success: true, results: db.prepare(this.sql).all(...this.args).map((r) => ({ ...r })) }; }
+    async run() { const i = db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: Number(i.changes) } }; }
+  }
+  return { db, prepare: (sql) => new Stmt(sql), batch: async (sts) => { const out = []; for (const s of sts) out.push(await s.run()); return out; } };
+}
+function kv() {
+  const m = new Map();
+  return {
+    m,
+    async get(k, o) { const v = m.get(k); if (!v) return null; const t = typeof o === "string" ? o : o && o.type; return t === "arrayBuffer" ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : new TextDecoder().decode(v); },
+    async put(k, v) { m.set(k, new Uint8Array(v instanceof ArrayBuffer ? v : v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))); },
+    async delete(k) { m.delete(k); },
+  };
+}
+
 const base = `http://127.0.0.1:${anthropicDeMentira.address().port}`;
-const env = { ANTHROPIC_API_KEY: "chave-de-teste", ANTHROPIC_BASE_URL: base, CODIGOS: "codigo-teste-1, outro-codigo", ORIGENS: "https://gstirma.github.io,http://localhost:8769", ESFORCO: "medium" };
+const env = { ANTHROPIC_API_KEY: "chave-de-teste", ANTHROPIC_BASE_URL: base, CODIGOS: "ana:codigo-teste-1, bruno:codigo-teste-2, codigo-sem-nome", CODIGO_ADMIN: "chefe:admin-teste-9",
+  ORIGENS: "https://gstirma.github.io", ESFORCO: "medium", DB: d1(), FOTOS: kv() };
 const imagem = "/9j/" + "A".repeat(2000);
+const imagem2 = "/9j/" + "B".repeat(2400);
 
 if (process.argv.includes("--serve")) {
+  const docs = path.join(aqui, "..", "docs");
+  const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
-    const partes = [];
-    for await (const c of req) partes.push(c);
-    const r = await worker.fetch(new Request("http://localhost:8770" + req.url, { method: req.method, headers: req.headers, body: ["GET", "HEAD", "OPTIONS"].includes(req.method) ? undefined : Buffer.concat(partes) }), env);
-    res.writeHead(r.status, Object.fromEntries(r.headers));
-    res.end(Buffer.from(await r.arrayBuffer()));
-  }).listen(8770, "127.0.0.1", () => console.log("servidor de teste em http://localhost:8770 (código: codigo-teste-1)"));
+    const u = new URL(req.url, "http://localhost:8770");
+    if (u.pathname.startsWith("/api/")) {
+      const partes = [];
+      for await (const c of req) partes.push(c);
+      const r = await worker.fetch(new Request(u.href, { method: req.method, headers: req.headers, body: ["GET", "HEAD", "OPTIONS"].includes(req.method) ? undefined : Buffer.concat(partes) }), env);
+      res.writeHead(r.status, Object.fromEntries(r.headers));
+      res.end(Buffer.from(await r.arrayBuffer()));
+      return;
+    }
+    const arq = path.join(docs, path.normalize(decodeURIComponent(u.pathname === "/" ? "/index.html" : u.pathname)).replace(/^([/\\])+/, ""));
+    if (!arq.startsWith(docs) || !fs.existsSync(arq) || fs.statSync(arq).isDirectory()) { res.writeHead(404); res.end("não encontrado"); return; }
+    res.writeHead(200, { "Content-Type": tipos[path.extname(arq)] || "application/octet-stream" });
+    fs.createReadStream(arq).pipe(res);
+  }).listen(8770, "127.0.0.1", () => console.log("site e servidor de teste em http://localhost:8770 (códigos: codigo-teste-1, admin-teste-9)"));
 } else {
   let falhas = 0;
   const confere = (nome, ok, obtido) => { if (!ok) falhas++; console.log((ok ? "ok  " : "FAIL") + " " + nome + " -> " + obtido); };
-  const pede = async (corpo, extra = {}) => {
-    const r = await worker.fetch(new Request("https://servidor/sugestao", { method: extra.metodo || "POST", headers: { "Content-Type": "application/json", Origin: extra.origem || "https://gstirma.github.io" }, body: extra.metodo === "OPTIONS" ? undefined : JSON.stringify(corpo) }), extra.env || env);
+  const pede = async (rota, corpo, extra = {}) => {
+    const metodo = extra.metodo || (corpo === undefined ? "GET" : "POST");
+    const r = await worker.fetch(new Request("https://servidor" + rota, { method: metodo, headers: { "Content-Type": "application/json", Origin: extra.origem || "https://umero-proximal-rx.exemplo.workers.dev" },
+      body: metodo === "POST" ? JSON.stringify(corpo) : undefined }), extra.env || env);
     return { status: r.status, cors: r.headers.get("Access-Control-Allow-Origin"), json: r.status === 204 ? null : await r.json() };
   };
   const bom = { codigo: "codigo-teste-1", vista: "ap", etapa: 1, imagem };
 
-  let r = await pede(bom);
-  const p0 = pedidos[0];
-  confere("pedido certo devolve a resposta da IA em JSON", r.status === 200 && r.json.ok === true && r.json.resposta.fratura_umero_proximal === "sim" && r.json.uso.entrada === 2500, JSON.stringify(r.json).slice(0, 90));
-  confere("chamada à IA: modelo, esforço e modelo substituto em caso de recusa", p0.corpo.model === "claude-opus-5-5" && p0.corpo.output_config.effort === "medium" && p0.corpo.fallbacks === "default" && String(p0.beta).includes("server-side-fallback-2026-07-01") && p0.corpo.max_tokens === 16000, `${p0.corpo.model} | ${p0.beta} | ${JSON.stringify(p0.corpo.fallbacks)}`);
+  /* estado e entrada */
+  let r = await pede("/api/estado");
+  confere("estado: diz que tem IA e banco, sem pedir código", r.status === 200 && r.json.servico === "umero-proximal-rx" && r.json.ia === true && r.json.banco === true && typeof r.json.versao === "string", JSON.stringify(r.json));
+  r = await pede("/api/entrar", { codigo: "codigo-teste-1" });
+  confere("entrar: código de médico", r.status === 200 && r.json.nome === "ana" && r.json.admin === false, JSON.stringify(r.json));
+  r = await pede("/api/entrar", { codigo: "admin-teste-9" });
+  confere("entrar: código de administrador", r.json.nome === "chefe" && r.json.admin === true, JSON.stringify(r.json));
+  r = await pede("/api/entrar", { codigo: "codigo-sem-nome" });
+  confere("entrar: código sem nome ganha um nome que não revela o código", /^u-[0-9a-f]{8}$/.test(r.json.nome) && !r.json.nome.includes("codigo"), r.json.nome);
+  r = await pede("/api/entrar", { codigo: "errado-123" });
+  confere("entrar: código errado", r.status === 401 && r.json.erro === "codigo_invalido", r.json.erro);
+
+  /* sugestão da IA */
+  r = await pede("/api/sugestao", bom);
+  const p0 = pedidosIa[0];
+  confere("IA: pedido certo devolve a resposta em JSON", r.status === 200 && r.json.ok === true && r.json.resposta.fratura_umero_proximal === "sim" && r.json.uso.entrada === 2500, JSON.stringify(r.json).slice(0, 80));
+  confere("IA: modelo, esforço e modelo substituto em caso de recusa", p0.corpo.model === "claude-opus-5-5" && p0.corpo.output_config.effort === "medium" && p0.corpo.fallbacks === "default" && String(p0.beta).includes("server-side-fallback-2026-07-01"), `${p0.corpo.model} | ${p0.beta}`);
   const blocos = p0.corpo.messages[0].content;
-  confere("chamada à IA: a imagem vai antes da pergunta, que é montada no servidor", p0.url.startsWith("/v1/messages") && blocos[0].type === "image" && blocos[0].source.media_type === "image/jpeg" && blocos[0].source.data === imagem && blocos[1].text.includes("umero_proximal") && p0.chave === "chave-de-teste", blocos.map((b) => b.type).join(" + "));
-  confere("endereço do site autorizado recebe permissão do navegador", r.cors === "https://gstirma.github.io", String(r.cors));
-  r = await pede({ ...bom, etapa: 2, vista: "pf" });
-  confere("etapa 2 usa a pergunta dos pontos do perfil", pedidos[1].corpo.messages[0].content[1].text.includes("- L1:") && r.json.ok, "pergunta com L1");
-  r = await pede(bom, { origem: "https://outro.site" });
+  confere("IA: a imagem vai antes da pergunta, que é montada no servidor", p0.url.startsWith("/v1/messages") && blocos[0].type === "image" && blocos[0].source.data === imagem && blocos[1].text.includes("umero_proximal") && p0.chave === "chave-de-teste", blocos.map((b) => b.type).join(" + "));
+  r = await pede("/sugestao", { ...bom, etapa: 2, vista: "pf" });
+  confere("IA: endereço antigo /sugestao e etapa 2 do perfil", r.json.ok && pedidosIa[1].corpo.messages[0].content[1].text.includes("- L1:"), "pergunta com L1");
+  r = await pede("/api/sugestao", bom, { origem: "https://gstirma.github.io" });
+  confere("o site do GitHub, listado em ORIGENS, recebe permissão do navegador", r.cors === "https://gstirma.github.io", String(r.cors));
+  r = await pede("/api/sugestao", bom, { origem: "https://outro.site" });
   confere("outro site não recebe permissão do navegador", r.cors === null, String(r.cors));
-  r = await pede(bom, { metodo: "OPTIONS" });
+  r = await pede("/api/sugestao", undefined, { metodo: "OPTIONS", origem: "https://gstirma.github.io" });
   confere("consulta prévia do navegador", r.status === 204 && r.cors === "https://gstirma.github.io", String(r.status));
-  const antes = pedidos.length;
-  r = await pede({ ...bom, codigo: "errado-123" });
-  confere("código errado é barrado antes de chamar a IA", r.status === 401 && r.json.erro === "codigo_invalido" && pedidos.length === antes, r.json.erro);
-  for (const [nome, corpo] of [["vista inválida", { ...bom, vista: "xx" }], ["etapa inválida", { ...bom, etapa: 3 }], ["imagem que não é JPEG", { ...bom, imagem: "AAAA" + "A".repeat(2000) }], ["imagem grande demais", { ...bom, imagem: "/9j/" + "A".repeat(3_000_001) }]]) {
-    r = await pede(corpo);
-    confere(nome + " é recusada sem chamar a IA", r.status === 400 && r.json.erro === "pedido_invalido" && pedidos.length === antes, r.json.erro);
+  const antes = pedidosIa.length;
+  r = await pede("/api/sugestao", { ...bom, codigo: "errado-123" });
+  confere("IA: código errado é barrado antes de chamar a IA", r.status === 401 && pedidosIa.length === antes, r.json.erro);
+  for (const [nome, corpo] of [["vista inválida", { ...bom, vista: "xx" }], ["etapa inválida", { ...bom, etapa: 3 }], ["imagem que não é JPEG", { ...bom, imagem: "AAAA" + "A".repeat(2000) }], ["imagem grande demais", { ...bom, imagem: "/9j/" + "A".repeat(4_000_001) }]]) {
+    r = await pede("/api/sugestao", corpo);
+    confere("IA: " + nome + " é recusada sem chamar a IA", r.status === 400 && r.json.erro === "pedido_invalido" && pedidosIa.length === antes, r.json.erro);
   }
-  r = await pede(bom, { env: { ...env, ANTHROPIC_API_KEY: "" } });
-  confere("sem chave configurada, o servidor avisa que está indisponível", r.status === 503 && r.json.erro === "indisponivel", r.json.erro);
+  r = await pede("/api/sugestao", bom, { env: { ...env, ANTHROPIC_API_KEY: "" } });
+  confere("IA: sem chave configurada, avisa que está indisponível", r.status === 503 && r.json.erro === "indisponivel", r.json.erro);
   for (const [m, status, erro] of [["limite", 429, "limite"], ["chave", 503, "chave"], ["recusa", 200, "recusado"], ["formato", 200, "formato"]]) {
-    modo = m; r = await pede(bom);
+    modo = m; r = await pede("/api/sugestao", bom);
     confere(`IA responde "${m}" -> o site recebe "${erro}"`, r.status === status && r.json.ok === false && r.json.erro === erro, `${r.status} ${r.json.erro}`);
   }
   modo = "ok";
-  const g = await worker.fetch(new Request("https://servidor/"), env);
-  confere("página inicial do servidor responde sem mostrar a chave", g.status === 200 && !(await g.text()).includes("chave-de-teste"), String(g.status));
+
+  /* banco de casos */
+  const caso = { id: "caso-ana-1", codigo: "AP-01", criado: "2026-11-30T10:00:00.000Z", alterado: "2026-11-30T10:00:00.000Z", conferido: false, nPontos: 11, nCaixas: 2, mini: "data:image/jpeg;base64,/9j/AAAA",
+    dados: { app: "umero-proximal-rx", pontos: { H1: { x: 1, y: 2 } }, semIdentificacao: true } };
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso, imagens: { ap: imagem, pf: imagem2 } });
+  confere("salvar: caso novo com AP e perfil", r.status === 200 && r.json.ok && r.json.vistas.join(",") === "ap,pf" && env.FOTOS.m.size === 2, JSON.stringify(r.json) + " | imagens no KV: " + env.FOTOS.m.size);
+  r = await pede("/api/casos/listar", { codigo: "codigo-teste-1" });
+  const c0 = r.json.casos[0];
+  confere("listar: a dona vê o caso, sem imagens no resumo", r.json.casos.length === 1 && c0.id === "caso-ana-1" && c0.dono === "ana" && c0.nPontos === 11 && c0.conferido === false && c0.vistas.join(",") === "ap,pf" && c0.exportado === null && !("dados" in c0), JSON.stringify(c0).slice(0, 120));
+  r = await pede("/api/casos/listar", { codigo: "codigo-teste-2" });
+  confere("listar: outro médico não vê o caso da colega", r.json.casos.length === 0, String(r.json.casos.length));
+  r = await pede("/api/casos/listar", { codigo: "admin-teste-9" });
+  confere("listar: o administrador vê todos, com o nome de quem salvou", r.json.casos.length === 1 && r.json.casos[0].dono === "ana", r.json.casos.map((x) => x.dono).join(","));
+  r = await pede("/api/casos/abrir", { codigo: "codigo-teste-1", id: "caso-ana-1" });
+  confere("abrir: devolve os dados e as imagens iguais às enviadas", r.status === 200 && r.json.caso.dados.pontos.H1.x === 1 && r.json.imagens.ap === imagem && r.json.imagens.pf === imagem2 && !r.json.imagens.ax, Object.keys(r.json.imagens).join(","));
+  r = await pede("/api/casos/abrir", { codigo: "codigo-teste-2", id: "caso-ana-1" });
+  confere("abrir: outro médico não abre o caso da colega", r.status === 404 && r.json.erro === "nao_encontrado", r.json.erro);
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-2", caso: { ...caso, codigo: "invasao" }, imagens: {} });
+  confere("salvar: outro médico não sobrescreve o caso da colega", r.status === 403 && r.json.erro === "proibido", r.json.erro);
+  const chaveAntiga = [...env.FOTOS.m.keys()].find((k) => k.includes("/ap/"));
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, conferido: true, alterado: "2026-11-30T11:00:00.000Z", mini: null }, imagens: { ap: imagem2 } });
+  const chaveNova = [...env.FOTOS.m.keys()].find((k) => k.includes("/ap/"));
+  r = await pede("/api/casos/abrir", { codigo: "codigo-teste-1", id: "caso-ana-1" });
+  confere("salvar de novo: troca só o AP, apaga a imagem antiga e guarda o conferido", env.FOTOS.m.size === 2 && chaveNova !== chaveAntiga && !env.FOTOS.m.has(chaveAntiga) && r.json.imagens.ap === imagem2 && r.json.caso.conferido === true && r.json.caso.mini === caso.mini, `KV ${env.FOTOS.m.size} | conferido ${r.json.caso.conferido}`);
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, id: "caso-sem-imagem" }, imagens: {} });
+  confere("salvar: caso novo sem imagem é recusado", r.status === 400 && r.json.erro === "sem_imagem", r.json.erro);
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, id: "../x" }, imagens: { ap: imagem } });
+  confere("salvar: identificador estranho é recusado", r.status === 400, r.json.erro);
+  r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, dados: { lixo: "x".repeat(1_000_001) } }, imagens: {} });
+  confere("salvar: dados grandes demais são recusados", r.status === 413, r.json.erro);
+  r = await pede("/api/casos/marcar", { codigo: "codigo-teste-2", ids: ["caso-ana-1"], quando: "2026-11-30T12:00:00.000Z" });
+  let l = await pede("/api/casos/listar", { codigo: "admin-teste-9" });
+  confere("marcar: outro médico não marca o caso da colega", l.json.casos[0].exportado === null, String(l.json.casos[0].exportado));
+  r = await pede("/api/casos/marcar", { codigo: "admin-teste-9", ids: ["caso-ana-1", "../y"], quando: "2026-11-30T12:00:00.000Z" });
+  l = await pede("/api/casos/listar", { codigo: "codigo-teste-1" });
+  confere("marcar: o administrador marca o caso como exportado", r.json.marcados === 1 && l.json.casos[0].exportado === "2026-11-30T12:00:00.000Z", String(l.json.casos[0].exportado));
+  r = await pede("/api/casos/apagar", { codigo: "codigo-teste-2", id: "caso-ana-1" });
+  confere("apagar: outro médico não apaga o caso da colega", r.status === 404 && env.FOTOS.m.size === 2, r.json.erro);
+  r = await pede("/api/casos/apagar", { codigo: "codigo-teste-1", id: "caso-ana-1" });
+  l = await pede("/api/casos/listar", { codigo: "admin-teste-9" });
+  confere("apagar: a dona apaga o caso e as imagens", r.json.ok && l.json.casos.length === 0 && env.FOTOS.m.size === 0, `casos ${l.json.casos.length} | KV ${env.FOTOS.m.size}`);
+  r = await pede("/api/casos/listar", { codigo: "errado-123" });
+  confere("banco: sem código válido não lista nada", r.status === 401, r.json.erro);
+  r = await pede("/api/casos/listar", { codigo: "codigo-teste-1" }, { env: { ...env, DB: undefined } });
+  confere("banco: sem D1 ligado, avisa que está indisponível", r.status === 503 && r.json.erro === "indisponivel", r.json.erro);
+  r = await pede("/api/casos/listar", { codigo: "codigo-teste-1" }, { env: { ...env, CODIGOS: "", CODIGO_ADMIN: "" } });
+  confere("sem nenhum código configurado, nada funciona", r.status === 503, r.json.erro);
   console.log(falhas ? falhas + " FALHAS" : "TUDO OK");
   anthropicDeMentira.close();
   process.exitCode = falhas ? 1 : 0;

@@ -215,7 +215,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div class="row" id="iaRow" hidden>
         <button class="btn primary" id="btnIA" type="button">Sugestão da IA</button>
         <button class="btn" id="btnIAStop" type="button" hidden>Parar</button>
-        <span id="iaCodBox" hidden><input type="text" id="iaCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso à IA" aria-label="Código de acesso à IA"> <button class="btn" id="btnIaCod" type="button">Guardar código</button></span>
+        <span id="iaCodBox" hidden><input type="text" id="iaCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso" aria-label="Código de acesso"> <button class="btn" id="btnIaCod" type="button">Guardar código</button></span>
         <button class="btn small" id="btnIaTroca" type="button" hidden>Trocar código</button>
       </div>
       <p class="hint" id="iaMsg" aria-live="polite" hidden></p>
@@ -248,6 +248,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       </div>
       <p class="msg" id="msg" role="alert" hidden></p>
       <div class="checks"><label for="semId"><input type="checkbox" id="semId"> As imagens deste caso não mostram nome, registro nem data de nascimento do paciente</label></div>
+      <p class="hint" id="avisoCentral" hidden>Ao marcar esta caixa, o caso passa a ser salvo sozinho no banco de casos do projeto, com as imagens.</p>
       <p class="hint" data-save></p>
       <p class="hint">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
     </section>
@@ -394,7 +395,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.7 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.8 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -512,7 +513,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.7';
+  var VERSAO = '0.8';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1240,7 +1241,7 @@ var Core = (function () {
   return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, QT: QT, fmt: fmt, has: has, circle3: circle3 };
+    computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -1897,39 +1898,69 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('semId').addEventListener('change', function () { refresh(); });
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
-  var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '' };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
+  var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
   function iaBotoes() {
-    var im = I(), semCodigo = IA.modo === 'servidor' && !IA.codigo, msg = $('iaMsg');
+    var im = I(), serv = IA.modo === 'servidor', semCodigo = serv && !IA.codigo, msg = $('iaMsg');
     $('iaRow').hidden = !IA.modo; msg.hidden = !IA.modo;
-    $('iaCodBox').hidden = !semCodigo; $('btnIA').hidden = semCodigo;
-    $('btnIaTroca').hidden = !(IA.modo === 'servidor' && IA.codigo) || !!IA.rodando;
+    $('iaCodBox').hidden = !semCodigo; $('btnIA').hidden = semCodigo || (serv && !IA.iaOk);
+    $('btnIaTroca').hidden = !(serv && IA.codigo) || !!IA.rodando;
+    $('btnIaTroca').textContent = IA.nome ? 'Sair (' + IA.nome + ')' : 'Trocar código';
     $('btnIA').disabled = !im || S.sample || !!IA.rodando;
     $('btnIA').textContent = IA.rodando ? 'A IA está olhando\u2026' : 'Sugestão da IA para o ' + { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     $('btnIAStop').hidden = !IA.rodando;
-    if (IA.modo === 'servidor' && !msg.textContent) msg.textContent = semCodigo ? 'Para usar a sugestão da IA neste site, digite o código de acesso que você recebeu do responsável pelo projeto.' : 'A foto é enviada ao servidor do projeto e à IA só para gerar a sugestão. O servidor não guarda a imagem.';
+    if (serv && !msg.textContent) msg.textContent = semCodigo ? 'Digite o código de acesso que você recebeu do responsável pelo projeto. Com ele, a IA sugere a marcação e os casos vão para o banco do projeto.' : (!IA.iaOk ? 'A sugestão da IA está desligada neste servidor.' : 'A foto é enviada ao servidor do projeto e à IA para gerar a sugestão.');
   }
   /* um pedido à IA: pela página do Claude, ou pelo servidor do site, que monta a pergunta e guarda a chave */
   function iaPede(v, etapa, blob, opt) {
     if (IA.modo === 'pagina') return IA.fn.json(etapa === 1 ? C.iaPergunta1(v) : C.iaPergunta2(v), Object.assign({ images: [blob] }, opt));
     return blobUrl(blob).then(function (u) {
-      return fetch(IA.url + '/sugestao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: opt.signal,
-        body: JSON.stringify({ codigo: IA.codigo, vista: v, etapa: etapa, imagem: u.slice(u.indexOf(',') + 1) }) });
-    }).then(function (r) { return r.json().then(null, function () { return { ok: false, erro: 'indisponivel' }; }); }, function (e) { throw { code: (e && e.name === 'AbortError') ? 'cancelled' : 'rede' }; })
-      .then(function (j) { if (!j || j.ok !== true || !j.resposta || typeof j.resposta !== 'object') throw { code: (j && typeof j.erro === 'string') ? j.erro : 'indisponivel' }; return j.resposta; });
+      return pedeJson(IA.url + '/api/sugestao', { codigo: IA.codigo, vista: v, etapa: etapa, imagem: u.slice(u.indexOf(',') + 1) }, 300000, opt.signal);
+    }).then(function (j) { if (!j || j.ok !== true || !j.resposta || typeof j.resposta !== 'object') throw { code: (j && typeof j.erro === 'string') ? j.erro : 'indisponivel' }; return j.resposta; });
   }
+  /* pedido ao servidor do projeto: devolve o JSON da resposta, ou {ok: false, erro} sem lançar erro */
+  function pedeJson(url, corpo, ms, sinal) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 60000);
+    if (sinal) { if (sinal.aborted) ctl.abort(); else sinal.addEventListener('abort', function () { ctl.abort(); }); }
+    var op = corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl.signal } : { cache: 'no-store', signal: ctl.signal };
+    return fetch(url, op).then(function (r) { return r.json().then(null, function () { return { ok: false, erro: 'indisponivel' }; }); },
+      function () { return { ok: false, erro: (sinal && sinal.aborted) ? 'cancelled' : 'rede' }; })
+      .then(function (j) { clearTimeout(t); if (j && j.erro === 'cancelled') throw { code: 'cancelled' }; return j; });
+  }
+  /* No site: acha o servidor do projeto (no mesmo endereço, na Cloudflare, ou em UPRX_IA_URL) e entra com o código guardado. */
   function ligaServidorIA() {
-    var u = window.UPRX_IA_URL;
-    if (IA.modo || typeof u !== 'string' || !/^(https:\/\/[A-Za-z0-9.-]+|http:\/\/localhost)(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u)) return;
-    IA.modo = 'servidor'; IA.url = u.replace(/\/+$/, '');
-    try { IA.codigo = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
+    if (IA.modo || !window.UPRX_SITE) return Promise.resolve();
+    var u = window.UPRX_IA_URL, base;
+    if (typeof u === 'string' && u) {
+      if (!/^(https:\/\/[A-Za-z0-9.-]+|http:\/\/localhost)(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u)) return Promise.resolve();
+      base = u.replace(/\/+$/, '');
+    } else base = new URL('.', location.href).href.replace(/\/+$/, '');
+    return pedeJson(base + '/api/estado', null, 6000).then(function (j) {
+      if (!j || j.servico !== 'umero-proximal-rx') return;
+      IA.modo = 'servidor'; IA.url = base; IA.iaOk = j.ia === true; IA.banco = j.banco === true;
+      var c = ''; try { c = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
+      if (!c) return;
+      return pedeJson(base + '/api/entrar', { codigo: c }, 10000).then(function (r) {
+        if (r && r.ok === true) { IA.codigo = c; IA.entrou = true; IA.nome = typeof r.nome === 'string' ? r.nome.slice(0, 32) : ''; IA.admin = r.admin === true; }
+        else if (r && r.erro === 'codigo_invalido') { try { localStorage.removeItem('uprx-ia-codigo'); } catch (e) {} }
+        else IA.codigo = c;   /* servidor fora do ar agora: fica o código, e os casos ficam no aparelho */
+      });
+    }).then(null, function () {});
   }
   $('btnIaCod').addEventListener('click', function () {
-    var c = ($('iaCod').value || '').trim().slice(0, 64);
-    if (c.length < 6) { $('iaMsg').textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
-    IA.codigo = c; try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
-    $('iaCod').value = ''; $('iaMsg').textContent = ''; iaBotoes();
+    var c = ($('iaCod').value || '').trim().slice(0, 64), msg = $('iaMsg'), b = $('btnIaCod');
+    if (c.length < 6) { msg.textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
+    b.disabled = true; msg.textContent = 'Conferindo o código\u2026';
+    pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
+      b.disabled = false;
+      if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
+      try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
+      $('iaCod').value = ''; msg.textContent = 'Código aceito. Abrindo o banco de casos do projeto\u2026';
+      saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
+    }, function () { b.disabled = false; });
   });
-  $('btnIaTroca').addEventListener('click', function () { IA.codigo = ''; try { localStorage.removeItem('uprx-ia-codigo'); } catch (e) {} $('iaMsg').textContent = ''; iaBotoes(); });
+  $('btnIaTroca').addEventListener('click', function () {
+    saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-ia-codigo'); localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
+  });
   function iaBlob(c, x, y, w, h, lado) {
     var k = lado / Math.max(w, h); if (k > 2) k = 2;
     var t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * k)); t.height = Math.max(1, Math.round(h * k));
@@ -2016,6 +2047,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
   }
   function ajustaModo() {
+    if (MODO === 'central') {
+      $('dbNote').textContent = 'Os casos ficam no banco de casos do projeto, no servidor, com as imagens. ' + (IA.admin ? 'Com o código de administrador, você vê os casos de todos e exporta para o banco do HD.' : 'Você vê só os casos que salvou com o seu código.') + ' Nunca salve imagem que identifique o paciente.';
+      $('avisoCentral').hidden = false;
+      return;
+    }
     if (MODO !== 'nuvem') return;
     ['btnExpNew', 'btnExpAll', 'btnExpOne'].forEach(function (id) { $(id).hidden = true; });
     $('dbNote').textContent = 'Os casos ficam no banco de casos desta página, na sua conta do Claude, com as imagens. O assistente copia os casos novos para o HD do projeto quando você pedir. Não compartilhe esta página fora da equipe.';
@@ -2119,15 +2155,15 @@ if (typeof module !== 'undefined') module.exports = Core;
   function diaHora(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora(iso); }
   function saveText(t) { Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function (n2) { n2.textContent = t; }); }
   function saveState(fase, erro) {
-    var onde = MODO === 'nuvem' ? 'no banco de casos' : 'neste aparelho';
+    var onde = MODO === 'nuvem' ? 'no banco de casos' : (MODO === 'central' ? 'no banco de casos do projeto' : 'neste aparelho'), remoto = MODO === 'nuvem' || MODO === 'central';
     if (S.sample) saveText('Este é o exemplo e nada dele é guardado. Ao carregar a sua radiografia, o caso passa a ser salvo sozinho ' + onde + '.');
     else if (!MODO) saveText('');
     else if (dbErr) saveText('Este endereço não deixa o app guardar casos no aparelho. Abra o app pelo site para salvar.');
     else if (!temImagem()) saveText('Caso novo. Carregue a radiografia para começar; ele é salvo sozinho ' + onde + '.');
-    else if (MODO === 'nuvem' && !$('semId').checked) saveText('Ainda não salvo. Cubra o nome, se ele aparecer, e marque abaixo que a imagem não identifica o paciente: a partir daí o caso é salvo sozinho no banco de casos.');
-    else if (fase === 'erro') saveText('Não consegui salvar este caso ' + onde + ' (' + erro + '). ' + (MODO === 'nuvem' ? 'Confira a conexão; ele será salvo na próxima alteração.' : 'Exporte o caso para não perder a marcação.'));
+    else if (remoto && !$('semId').checked) saveText('Ainda não salvo. Cubra o nome, se ele aparecer, e marque abaixo que a imagem não identifica o paciente: a partir daí o caso é salvo sozinho ' + onde + '.');
+    else if (fase === 'erro') saveText('Não consegui salvar este caso ' + onde + ' (' + erro + '). ' + (remoto ? 'Confira a conexão; ele será salvo na próxima alteração.' : 'Exporte o caso para não perder a marcação.'));
     else if (fase === 'pendente') saveText('Salvando\u2026');
-    else if (S.salvoEm) saveText('Caso salvo ' + onde + ' às ' + hora(S.salvoEm) + '.' + (MODO === 'nuvem' ? '' : ' As imagens ficam só aqui até você exportar.'));
+    else if (S.salvoEm) saveText('Caso salvo ' + onde + ' às ' + hora(S.salvoEm) + '.' + (remoto ? '' : ' As imagens ficam só aqui até você exportar.'));
     else saveText('');
   }
   /* ---------- banco de casos da página (só existe quando o app roda como página do Claude) ---------- */
@@ -2170,12 +2206,32 @@ if (typeof module !== 'undefined') module.exports = Core;
       return ref.delete().then(function () { VS.forEach(function (v) { if (ids[v]) { try { NV.assets.delete(ids[v]).then(null, function () {}); } catch (e) {} } }); });
     });
   }
-  function dbPut(rec, imgs) { return MODO === 'nuvem' ? nvPut(rec, imgs) : idbPut(rec, imgs); }
-  function dbList() { return MODO === 'nuvem' ? nvList() : idbList(); }
-  function dbGet(id) { return MODO === 'nuvem' ? nvGet(id) : idbGet(id); }
-  function dbDel(id) { return MODO === 'nuvem' ? nvDel(id) : idbDel(id); }
-  function dbMark(ids, quando) { return MODO === 'nuvem' ? Promise.resolve() : idbMark(ids, quando); }
-  function podeSalvar() { return !!MODO && !S.sample && temImagem() && !dbErr && !!S.res && (MODO !== 'nuvem' || $('semId').checked); }
+  /* banco de casos do projeto, no servidor do site */
+  function ceReq(rota, corpo, ms) {
+    return pedeJson(IA.url + '/api/casos/' + rota, Object.assign({ codigo: IA.codigo }, corpo), ms || 120000).then(function (j) {
+      if (!j || j.ok !== true) throw { name: (j && typeof j.erro === 'string') ? j.erro.slice(0, 30) : 'indisponivel' };
+      return j;
+    });
+  }
+  function cePut(rec, imgs) {
+    var envia = {}, caso = Object.assign({}, rec); delete caso.imagensNuvem;
+    VS.forEach(function (v) { if (imgs && imgs[v]) envia[v] = imgs[v].slice(imgs[v].indexOf(',') + 1); });
+    return ceReq('salvar', { caso: caso, imagens: envia }, 300000).then(function () { return null; });
+  }
+  function ceList() { return ceReq('listar', {}).then(function (j) { return (Array.isArray(j.casos) ? j.casos : []).filter(function (r) { return r && typeof r.id === 'string'; }); }); }
+  function ceGet(id) {
+    return ceReq('abrir', { id: id }, 300000).then(function (j) {
+      var imgs = {}, src = (j.imagens && typeof j.imagens === 'object') ? j.imagens : {};
+      VS.forEach(function (v) { if (typeof src[v] === 'string' && /^[A-Za-z0-9+\/]+=*$/.test(src[v])) imgs[v] = 'data:image/jpeg;base64,' + src[v]; });
+      return { rec: (j.caso && typeof j.caso === 'object') ? j.caso : null, imgs: imgs };
+    });
+  }
+  function dbPut(rec, imgs) { return MODO === 'nuvem' ? nvPut(rec, imgs) : (MODO === 'central' ? cePut(rec, imgs) : idbPut(rec, imgs)); }
+  function dbList() { return MODO === 'nuvem' ? nvList() : (MODO === 'central' ? ceList() : idbList()); }
+  function dbGet(id) { return MODO === 'nuvem' ? nvGet(id) : (MODO === 'central' ? ceGet(id) : idbGet(id)); }
+  function dbDel(id) { return MODO === 'nuvem' ? nvDel(id) : (MODO === 'central' ? ceReq('apagar', { id: id }) : idbDel(id)); }
+  function dbMark(ids, quando) { return MODO === 'nuvem' ? Promise.resolve() : (MODO === 'central' ? ceReq('marcar', { ids: ids, quando: quando }) : idbMark(ids, quando)); }
+  function podeSalvar() { return !!MODO && !S.sample && temImagem() && !dbErr && !!S.res && ((MODO !== 'nuvem' && MODO !== 'central') || $('semId').checked); }
   /* o que conta como mudança: tudo, menos a data do dia e a versão do app */
   function assinatura(d) { return JSON.stringify(Object.assign({}, d, { data: null, versao: null, regras: null })); }
   function miniDe(c) {
@@ -2189,7 +2245,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function scheduleSave() {
     if (!podeSalvar()) { clearTimeout(saveTimer); saveState(); return; }
     if (!mudou()) { saveState(); return; }
-    saveState('pendente'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, MODO === 'nuvem' ? 2500 : 600);
+    saveState('pendente'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, MODO === 'local' ? 600 : 2500);
   }
   function saveNow() {
     clearTimeout(saveTimer);
@@ -2292,7 +2348,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function openCase(id, semSalvar) {
     return (semSalvar ? Promise.resolve() : saveNow()).then(function () { return dbGet(id); }).then(function (r) {
       if (!r || !r.rec) throw new Error('caso não encontrado');
-      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem, daNuvem: MODO === 'nuvem' });
+      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem, daNuvem: MODO === 'nuvem' || MODO === 'central' });
     });
   }
   function newCase() {
@@ -2347,20 +2403,21 @@ if (typeof module !== 'undefined') module.exports = Core;
     return saveNow().then(function () { return lerTexto(arq); }).then(function (t) {
       var o = JSON.parse(t);
       if (!o || o.app !== 'umero-proximal-rx' || !Array.isArray(o.casos)) throw new Error('formato');
-      var seq = Promise.resolve(), feitos = [], agora = new Date().toISOString();
+      var seq = Promise.resolve(), feitos = [], agora = new Date().toISOString(), pulados = 0;
       o.casos.slice(0, 500).forEach(function (c) {
         if (!c || typeof c !== 'object') return;
         var id = (typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id)) ? c.id : novoId(), src = (c.imagens && typeof c.imagens === 'object') ? c.imagens : {}, imgs = {};
         VS.forEach(function (v) { var u = src[VN[v]]; if (typeof u === 'string' && u.length < 12e6 && RE_IMG.test(u)) imgs[v] = u; });
         var vs = VS.filter(function (v) { return !!imgs[v]; }); if (!vs.length) return;
         var d = (c.dados && typeof c.dados === 'object') ? c.dados : {};
+        if (MODO === 'central' && d.semIdentificacao !== true) { pulados++; return; }
         seq = seq.then(function () { return decode(imgs[vs[0]]); }).then(function (c0) {
           var alt = typeof c.alterado === 'string' ? c.alterado : agora;
           return dbPut({ id: id, codigo: limpaCod(c.codigo || d.caso), criado: typeof c.criado === 'string' ? c.criado : agora, alterado: alt, exportado: alt, conferido: c.conferido === true,
             vistas: vs, nPontos: (d.pontos && typeof d.pontos === 'object') ? Object.keys(d.pontos).length : 0, nCaixas: Array.isArray(d.regioes) ? d.regioes.length : 0, mini: miniDe(c0), dados: d }, imgs);
         }).then(function () { feitos.push(id); }, function () {});
       });
-      return seq.then(function () { return feitos; });
+      return seq.then(function () { feitos.pulados = pulados; return feitos; });
     });
   }
 
@@ -2384,7 +2441,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         var inf = el('div', { 'class': 'inf' },
           el('b', { text: (r.codigo || 'Caso sem código') + (r.id === S.caseId ? ' (aberto)' : '') }),
           el('small', { text: vis + ' \u00b7 ' + qt(r.nPontos || 0, 'ponto', 'pontos') + ' \u00b7 ' + qt(r.nCaixas || 0, 'caixa', 'caixas') }),
-          el('small', { text: (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) }));
+          el('small', { text: (MODO === 'central' && IA.admin && typeof r.dono === 'string' ? 'De ' + r.dono.slice(0, 32) + ' \u00b7 ' : '') + (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) }));
         var acts = el('div', { 'class': 'acts' },
           el('button', { 'class': 'btn small', type: 'button', 'data-act': 'abrir', text: 'Abrir' }),
           MODO === 'nuvem' ? null : el('button', { 'class': 'btn small', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
@@ -2406,7 +2463,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
       (id === S.caseId ? Promise.resolve(clearTimeout(saveTimer)) : Promise.resolve()).then(function () { return dbDel(id); }).then(function () {
         if (id === S.caseId) { try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
-        msg.textContent = MODO === 'nuvem' ? 'Caso apagado do banco desta página.' : 'Caso apagado deste aparelho.'; return renderCasos();
+        msg.textContent = MODO === 'nuvem' ? 'Caso apagado do banco desta página.' : (MODO === 'central' ? 'Caso apagado do banco do projeto.' : 'Caso apagado deste aparelho.'); return renderCasos();
       }, function () { msg.textContent = 'Não consegui apagar este caso.'; });
     }
   });
@@ -2421,8 +2478,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('fileImp').addEventListener('change', function (e) {
     var arq = e.target.files && e.target.files[0], msg = $('casosMsg'); e.target.value = ''; if (!arq) return;
     importFile(arq).then(function (feitos) {
-      if (!feitos.length) { msg.textContent = 'O arquivo não tem caso com imagem que o app reconheça.'; return renderCasos(); }
-      msg.textContent = feitos.length === 1 ? 'Caso aberto do arquivo.' : feitos.length + ' casos trazidos do arquivo.';
+      var fora = feitos.pulados ? ' ' + qt(feitos.pulados, 'caso ficou', 'casos ficaram') + ' de fora por não ter a confirmação de que as imagens não identificam o paciente.' : '';
+      if (!feitos.length) { msg.textContent = (feitos.pulados ? 'Nenhum caso trazido.' : 'O arquivo não tem caso com imagem que o app reconheça.') + fora; return renderCasos(); }
+      msg.textContent = (feitos.length === 1 ? 'Caso aberto do arquivo.' : feitos.length + ' casos trazidos do arquivo.') + fora;
       var alvo = feitos.length === 1 ? feitos[0] : (feitos.indexOf(S.caseId) >= 0 ? S.caseId : null);
       if (!alvo) return renderCasos();
       return openCase(alvo, true).then(function () { if (feitos.length === 1) { go('pontos'); window.scrollTo({ top: 0 }); } else return renderCasos(); });
@@ -2431,7 +2489,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('btnSave').addEventListener('click', function () {
     var msg = $('saveMsg');
     if (S.sample) { msg.textContent = 'Este é o exemplo. Carregue a sua radiografia para salvar um caso.'; return; }
-    saveNow().then(function (ok) { msg.textContent = ok ? 'Caso salvo neste aparelho.' : 'Não foi possível salvar.'; });
+    if ((MODO === 'nuvem' || MODO === 'central') && !$('semId').checked) { msg.textContent = 'Marque antes, na aba Imagem, que as imagens não identificam o paciente.'; return; }
+    saveNow().then(function (ok) { msg.textContent = ok ? (MODO === 'local' ? 'Caso salvo neste aparelho.' : 'Caso salvo no banco de casos.') : 'Não foi possível salvar.'; });
   });
   $('btnExpOne').addEventListener('click', function () {
     var msg = $('saveMsg');
@@ -2446,9 +2505,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
   loadSample();
   resize();
-  ligaCapacidades().then(function () {
-    ligaServidorIA();
+  ligaCapacidades().then(ligaServidorIA).then(function () {
     if (NV.db && NV.assets) { MODO = 'nuvem'; return; }
+    if (IA.modo === 'servidor' && IA.entrou && IA.banco) { MODO = 'central'; return; }
     return dbOpen().then(function () { MODO = 'local'; }, function () { MODO = 'local'; });
   }).then(function () {
     ajustaModo(); iaBotoes();

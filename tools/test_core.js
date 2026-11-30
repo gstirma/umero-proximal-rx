@@ -237,7 +237,7 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   const rg = C.regioesSaida([{ v: 'ap', t: 'cc', x1: 1, y1: 2, x2: 30, y2: 40, sug: true }, { v: 'ap', t: 'tm', x1: 1, y1: 2, x2: 30, y2: 40 }]), volta = C.regioesEntrada(rg);
   chk('caixa: a sugerida pela IA leva a marca de origem, ida e volta', rg[0].origem === 'ia' && rg[1].origem === undefined && volta[0].sug === true && volta[1].sug === false, JSON.stringify(rg.map(r => r.origem || '-')));
 }
-chk('versão do app', C.VERSAO === '0.7', C.VERSAO);
+chk('versão do app', C.VERSAO === '0.8', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

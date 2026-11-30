@@ -79,6 +79,7 @@ def main():
             continue
         dados = para_o_app(anot)
         dados['caso'] = cod
+        dados['semIdentificacao'] = True   # o banco do HD só guarda imagens sem identificação (ver casos/LEIA-ME.md)
         quando = anot.get('alteradoNoApp') or agora
         casos.append({'id': anot['idApp'], 'codigo': cod, 'criado': quando, 'alterado': quando, 'conferido': anot.get('conferido') is True,
                       'dados': dados, 'imagens': {n: imagens.get(n) for n, _ in VISTAS}})

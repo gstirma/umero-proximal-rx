@@ -51,7 +51,7 @@ const html = [
 
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(root, 'docs', 'index.html'), html);
-console.log('docs/index.html gerado (' + html.length + ' caracteres)' + (iaUrl ? ', IA do site em ' + iaUrl : ', site sem IA'));
+console.log('docs/index.html gerado (' + html.length + ' caracteres)' + (iaUrl ? ', servidor do projeto em ' + iaUrl : ', o site procura o servidor do projeto no próprio endereço'));
 
 const core = src.match(/<script id="core">([\s\S]*?)<\/script>/);
 if (!core) throw new Error('A fonte não tem o núcleo.');
