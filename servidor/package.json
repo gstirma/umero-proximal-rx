@@ -1,0 +1,14 @@
+{
+  "name": "umero-proximal-rx-ia",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor da sugestão da IA para o site do Úmero Proximal RX",
+  "scripts": {
+    "teste": "node teste_local.mjs",
+    "publicar": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}

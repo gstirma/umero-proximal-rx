@@ -169,7 +169,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 </style>
 </head>
 <body>
-<script>window.UPRX_SITE = true;</script>
+<script>window.UPRX_SITE = true; window.UPRX_IA_URL = "";</script>
 <div class="shell">
   <header class="top">
     <div>
@@ -215,6 +215,8 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div class="row" id="iaRow" hidden>
         <button class="btn primary" id="btnIA" type="button">Sugestão da IA</button>
         <button class="btn" id="btnIAStop" type="button" hidden>Parar</button>
+        <span id="iaCodBox" hidden><input type="text" id="iaCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso à IA" aria-label="Código de acesso à IA"> <button class="btn" id="btnIaCod" type="button">Guardar código</button></span>
+        <button class="btn small" id="btnIaTroca" type="button" hidden>Trocar código</button>
       </div>
       <p class="hint" id="iaMsg" aria-live="polite" hidden></p>
       <div class="regbar" role="group" aria-label="O que mostrar sobre a radiografia"><span class="lbl">Mostrar</span><span class="regbtns" id="showBtns">
@@ -392,7 +394,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.6 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.7 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -510,7 +512,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.6';
+  var VERSAO = '0.7';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1895,14 +1897,39 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('semId').addEventListener('change', function () { refresh(); });
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
-  var IA = { fn: null, lim: null, rodando: null };
+  var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '' };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
   function iaBotoes() {
-    var im = I();
-    $('iaRow').hidden = !IA.fn; $('iaMsg').hidden = !IA.fn;
+    var im = I(), semCodigo = IA.modo === 'servidor' && !IA.codigo, msg = $('iaMsg');
+    $('iaRow').hidden = !IA.modo; msg.hidden = !IA.modo;
+    $('iaCodBox').hidden = !semCodigo; $('btnIA').hidden = semCodigo;
+    $('btnIaTroca').hidden = !(IA.modo === 'servidor' && IA.codigo) || !!IA.rodando;
     $('btnIA').disabled = !im || S.sample || !!IA.rodando;
     $('btnIA').textContent = IA.rodando ? 'A IA está olhando\u2026' : 'Sugestão da IA para o ' + { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     $('btnIAStop').hidden = !IA.rodando;
+    if (IA.modo === 'servidor' && !msg.textContent) msg.textContent = semCodigo ? 'Para usar a sugestão da IA neste site, digite o código de acesso que você recebeu do responsável pelo projeto.' : 'A foto é enviada ao servidor do projeto e à IA só para gerar a sugestão. O servidor não guarda a imagem.';
   }
+  /* um pedido à IA: pela página do Claude, ou pelo servidor do site, que monta a pergunta e guarda a chave */
+  function iaPede(v, etapa, blob, opt) {
+    if (IA.modo === 'pagina') return IA.fn.json(etapa === 1 ? C.iaPergunta1(v) : C.iaPergunta2(v), Object.assign({ images: [blob] }, opt));
+    return blobUrl(blob).then(function (u) {
+      return fetch(IA.url + '/sugestao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: opt.signal,
+        body: JSON.stringify({ codigo: IA.codigo, vista: v, etapa: etapa, imagem: u.slice(u.indexOf(',') + 1) }) });
+    }).then(function (r) { return r.json().then(null, function () { return { ok: false, erro: 'indisponivel' }; }); }, function (e) { throw { code: (e && e.name === 'AbortError') ? 'cancelled' : 'rede' }; })
+      .then(function (j) { if (!j || j.ok !== true || !j.resposta || typeof j.resposta !== 'object') throw { code: (j && typeof j.erro === 'string') ? j.erro : 'indisponivel' }; return j.resposta; });
+  }
+  function ligaServidorIA() {
+    var u = window.UPRX_IA_URL;
+    if (IA.modo || typeof u !== 'string' || !/^(https:\/\/[A-Za-z0-9.-]+|http:\/\/localhost)(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u)) return;
+    IA.modo = 'servidor'; IA.url = u.replace(/\/+$/, '');
+    try { IA.codigo = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
+  }
+  $('btnIaCod').addEventListener('click', function () {
+    var c = ($('iaCod').value || '').trim().slice(0, 64);
+    if (c.length < 6) { $('iaMsg').textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
+    IA.codigo = c; try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
+    $('iaCod').value = ''; $('iaMsg').textContent = ''; iaBotoes();
+  });
+  $('btnIaTroca').addEventListener('click', function () { IA.codigo = ''; try { localStorage.removeItem('uprx-ia-codigo'); } catch (e) {} $('iaMsg').textContent = ''; iaBotoes(); });
   function iaBlob(c, x, y, w, h, lado) {
     var k = lado / Math.max(w, h); if (k > 2) k = 2;
     var t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * k)); t.height = Math.max(1, Math.round(h * k));
@@ -1913,7 +1940,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     var c = e && e.code;
     if (c === 'cancelled') return 'Sugestão interrompida.';
     if (c === 'nao_ombro') return 'A IA não reconheceu esta imagem como radiografia de ombro. Confira a foto e a incidência escolhida.';
-    if (c === 'not_granted' || c === 'sampling_disabled' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed' || c === 'images_unavailable') { IA.fn = null; return 'A IA não está liberada para esta página neste aparelho.'; }
+    if (c === 'not_granted' || c === 'sampling_disabled' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed' || c === 'images_unavailable') { IA.fn = null; IA.modo = null; return 'A IA não está liberada para esta página neste aparelho.'; }
+    if (c === 'codigo_invalido') { IA.codigo = ''; try { localStorage.removeItem('uprx-ia-codigo'); } catch (e2) {} return 'O código de acesso não foi aceito. Digite de novo ou peça outro ao responsável pelo projeto.'; }
+    if (c === 'limite') return 'O servidor da IA atingiu o limite de pedidos. Tente de novo em alguns minutos.';
+    if (c === 'recusado') return 'A IA não respondeu a este pedido.';
+    if (c === 'formato') return 'A IA respondeu fora do formato. Toque de novo para tentar outra vez.';
+    if (c === 'rede') return 'Sem conexão com o servidor da IA. Confira a internet e tente de novo.';
+    if (c === 'pedido_invalido' || c === 'pedido_recusado') return 'O servidor não aceitou esta imagem. Tente outra foto.';
+    if (c === 'chave' || c === 'indisponivel') return 'O servidor da IA está fora do ar. Avise o responsável pelo projeto.';
     if (c === 'rate_limited') return e.reason === 'usage_limit' ? 'Você atingiu o limite de uso do Claude. Tente mais tarde.' : 'Muitos pedidos seguidos. Espere um pouco e toque de novo.';
     if (c === 'session_expired') return 'A sessão do Claude expirou. Entre de novo e tente outra vez.';
     if (c === 'image_rejected') return 'A IA não aceitou esta imagem. Tente outra foto.';
@@ -1953,18 +1987,18 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function sugere() {
     var v = S.cur, im = I();
-    if (!IA.fn || !im || S.sample || IA.rodando) return;
+    if (!IA.modo || (IA.modo === 'servidor' && !IA.codigo) || !im || S.sample || IA.rodando) return;
     var ctl = new AbortController(), opt = { signal: ctl.signal, cache: false }, l1, rec, msg = $('iaMsg');
     if (!IA.lim || !IA.lim.modelTiers || IA.lim.modelTiers.indexOf('complex') >= 0) opt.modelTier = 'complex';
     IA.rodando = ctl; iaBotoes();
     msg.textContent = 'A IA está olhando a radiografia inteira (etapa 1 de 2). Pode levar um minuto.';
-    iaBlob(im.img, 0, 0, im.w, im.h, 1280).then(function (b) { return IA.fn.json(C.iaPergunta1(v), Object.assign({ images: [b] }, opt)); }).then(function (o) {
+    iaBlob(im.img, 0, 0, im.w, im.h, 1280).then(function (b) { return iaPede(v, 1, b, opt); }).then(function (o) {
       l1 = C.iaLe1(o, im.w, im.h);
       if (!l1.ombro) throw { code: 'nao_ombro' };
       rec = C.iaRecorte(l1.recorte, im.w, im.h);
       msg.textContent = 'A IA está marcando os pontos no recorte ampliado (etapa 2 de 2).';
       return iaBlob(im.img, rec.x, rec.y, rec.w, rec.h, 1200);
-    }).then(function (b) { return IA.fn.json(C.iaPergunta2(v), Object.assign({ images: [b] }, opt)); }).then(function (o) {
+    }).then(function (b) { return iaPede(v, 2, b, opt); }).then(function (o) {
       if (S.im[v] !== im) throw { code: 'cancelled' };   /* a imagem foi trocada enquanto a IA pensava */
       IA.rodando = null; aplicaIA(v, l1, C.iaLe2(o, v, rec));
     }).then(null, function (e) { IA.rodando = null; msg.textContent = iaErro(e); iaBotoes(); });
@@ -1978,7 +2012,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return Promise.all([u('sample'), u('db'), u('assets')]).then(function (r) {
       if (r[1] && r[2]) { NV.db = r[1]; NV.assets = r[2]; }
       if (!r[0] || typeof r[0].json !== 'function' || typeof r[0].limits !== 'function') return;
-      return Promise.resolve(r[0].limits()).then(function (l) { if (l && l.images) { IA.fn = r[0]; IA.lim = l; } }, function () {});
+      return Promise.resolve(r[0].limits()).then(function (l) { if (l && l.images) { IA.fn = r[0]; IA.lim = l; IA.modo = 'pagina'; } }, function () {});
     });
   }
   function ajustaModo() {
@@ -2413,6 +2447,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   loadSample();
   resize();
   ligaCapacidades().then(function () {
+    ligaServidorIA();
     if (NV.db && NV.assets) { MODO = 'nuvem'; return; }
     return dbOpen().then(function () { MODO = 'local'; }, function () { MODO = 'local'; });
   }).then(function () {

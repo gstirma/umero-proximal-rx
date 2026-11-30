@@ -1,4 +1,5 @@
-// Gera docs/index.html (o site servido pelo GitHub Pages) a partir da fonte em app/umero-proximal-rx.html.
+// Gera docs/index.html (o site servido pelo GitHub Pages) a partir da fonte em app/umero-proximal-rx.html,
+// e servidor/src/nucleo.js (as mesmas perguntas que o app faz à IA, para o servidor do site).
 // Uso: node tools/build.js
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +13,17 @@ if (end < 0) throw new Error('A fonte não tem <style>.');
 const cut = end + '</style>'.length;
 const head = src.slice(0, cut).trim();
 const body = src.slice(cut).trim();
+
+// site.config.json: { "iaUrl": "https://...workers.dev" } liga a sugestão da IA do site ao servidor. Vazio = site sem IA.
+let iaUrl = '';
+const cfgPath = path.join(root, 'site.config.json');
+if (fs.existsSync(cfgPath)) {
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  if (typeof cfg.iaUrl === 'string' && cfg.iaUrl) {
+    if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(cfg.iaUrl)) throw new Error('site.config.json: iaUrl precisa ser um endereço https.');
+    iaUrl = cfg.iaUrl.replace(/\/+$/, '');
+  }
+}
 
 const html = [
   '<!doctype html>',
@@ -29,7 +41,7 @@ const html = [
   head,
   '</head>',
   '<body>',
-  '<script>window.UPRX_SITE = true;</script>',
+  '<script>window.UPRX_SITE = true; window.UPRX_IA_URL = ' + JSON.stringify(iaUrl) + ';</script>',
   body,
   "<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }</script>",
   '</body>',
@@ -39,4 +51,13 @@ const html = [
 
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(root, 'docs', 'index.html'), html);
-console.log('docs/index.html gerado (' + html.length + ' caracteres)');
+console.log('docs/index.html gerado (' + html.length + ' caracteres)' + (iaUrl ? ', IA do site em ' + iaUrl : ', site sem IA'));
+
+const core = src.match(/<script id="core">([\s\S]*?)<\/script>/);
+if (!core) throw new Error('A fonte não tem o núcleo.');
+fs.mkdirSync(path.join(root, 'servidor', 'src'), { recursive: true });
+fs.writeFileSync(path.join(root, 'servidor', 'src', 'nucleo.js'),
+  '// Gerado por tools/build.js a partir de app/umero-proximal-rx.html. Não edite à mão.\n' +
+  'const m = { exports: {} };\n(function (module) {\n' + core[1] + '\n})(m);\n' +
+  'export const iaPergunta1 = m.exports.iaPergunta1;\nexport const iaPergunta2 = m.exports.iaPergunta2;\nexport const VERSAO = m.exports.VERSAO;\n');
+console.log('servidor/src/nucleo.js gerado');

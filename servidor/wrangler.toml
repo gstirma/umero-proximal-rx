@@ -1,0 +1,13 @@
+# Servidor da sugestão da IA do Úmero Proximal RX (Cloudflare Workers).
+# Publicar: npx wrangler deploy            (dentro desta pasta, depois de npx wrangler login)
+# Segredos: npx wrangler secret put ANTHROPIC_API_KEY
+#           npx wrangler secret put CODIGOS
+name = "umero-proximal-rx-ia"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Endereços do site que podem chamar o servidor, separados por vírgula, sem barra no fim.
+ORIGENS = "https://gstirma.github.io"
+# Quanto a IA se esforça em cada pedido: low, medium ou high. Mais esforço custa mais e demora mais.
+ESFORCO = "medium"

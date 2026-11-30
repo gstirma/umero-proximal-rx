@@ -11,3 +11,6 @@ casos/
 ml/dados/
 ml/pesos/
 __pycache__/
+
+# Dependências do servidor
+node_modules/

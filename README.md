@@ -6,7 +6,7 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.6)
+## O que o app faz hoje (versão 0.7)
 
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
 - Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
@@ -36,6 +36,7 @@ A sugestão da IA vem do Claude, um modelo de uso geral, e é só um ponto de pa
 | `docs/` | Site gerado, servido pelo GitHub Pages |
 | `tools/` | Geração do site, testes, ícones e os programas do banco de casos: `importa_casos.py`, `pagina_para_banco.py`, `caso_para_app.py` e `confere_casos.py` |
 | `ml/` | Plano e programas de treino dos modelos |
+| `servidor/` | Servidor da sugestão da IA para o site (Cloudflare Worker); ver `servidor/LEIA-ME.md` |
 
 ## Do app ao banco de casos
 
@@ -52,11 +53,15 @@ Na página do Claude não há o passo de exportar: o caso é salvo no banco de c
 
 Só os casos marcados como conferidos pelo médico entram em treino.
 
+## A sugestão da IA no site
+
+No site público, o botão "Sugestão da IA" só aparece quando `site.config.json` aponta para o servidor da pasta `servidor/`. O servidor guarda a chave da IA, exige um código de acesso e não guarda as imagens. Ele ainda não foi publicado: depende da chave e da conta de hospedagem do responsável pelo projeto. O passo a passo está em [servidor/LEIA-ME.md](servidor/LEIA-ME.md).
+
 ## Como alterar o app
 
 1. Edite `app/umero-proximal-rx.html`.
 2. Rode os testes: `node tools/test_core.js`
-3. Gere o site: `node tools/build.js`
+3. Gere o site e o núcleo do servidor: `node tools/build.js`
 4. Faça o commit de `app/` e `docs/` juntos.
 
 Os ícones só precisam ser gerados de novo se o desenho mudar: `python tools/make_icons.py`
