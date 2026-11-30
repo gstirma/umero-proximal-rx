@@ -145,6 +145,41 @@ chk('SGA: 72 anos, DTI baixo, fratura-luxação -> via 15, reversa', g.via === '
 g = sg({}, {}, { idade: 72 });
 chk('SGA: sem demanda nem independência -> pede o dado', !!g.falta, (g.falta || []).join(','));
 
+// --- incidência axilar
+chk('axilar: cabeça centrada ~50%', near(ms.axCentro, 50, 0.1), ms.axCentro.toFixed(2));
+chk('axilar: tuberosidade menor ~4,0 mm', near(ms.ltMm, 4.02, 0.05), ms.ltMm.toFixed(2));
+chk('axilar: quadro reto', near(ms.tiltAX.max, 1, 1e-9), ms.tiltAX.max.toFixed(3));
+const linhaAx = (m) => C.interpret(m, C.T).find(x => x.key === 'axcentro');
+chk('axilar: exemplo sai como centrada', linhaAx(ms).status === 'ok', linhaAx(ms).note);
+const axil = (dy) => C.computeMeasures({ A1: { x: 500, y: 450 + dy }, A2: { x: 670, y: 620 + dy }, A3: { x: 500, y: 790 + dy }, G1: { x: 735, y: 480 }, G2: { x: 735, y: 760 } }, {});
+let ax = axil(220);
+chk('axilar: cabeça além do rebordo posterior -> luxação posterior', ax.axCentro > 100 && linhaAx(ax).status === 'crit' && linhaAx(ax).note.includes('posterior'), ax.axCentro.toFixed(1) + '% ' + linhaAx(ax).note);
+ax = axil(-200);
+chk('axilar: cabeça antes do rebordo anterior -> luxação anterior', ax.axCentro < 0 && linhaAx(ax).status === 'crit' && linhaAx(ax).note.includes('anterior'), ax.axCentro.toFixed(1) + '% ' + linhaAx(ax).note);
+ax = axil(84);
+chk('axilar: 80% -> descentrada para posterior, aviso', near(ax.axCentro, 80, 0.1) && linhaAx(ax).status === 'warn', ax.axCentro.toFixed(1) + '% ' + linhaAx(ax).note);
+// glenoide marcada em qualquer direção dá o mesmo resultado
+const gira = (p, a) => { const o = {}; for (const k in p) o[k] = { x: 500 + (p[k].x - 500) * Math.cos(a) - (p[k].y - 600) * Math.sin(a), y: 600 + (p[k].x - 500) * Math.sin(a) + (p[k].y - 600) * Math.cos(a) }; return o; };
+ax = C.computeMeasures(gira({ A1: { x: 500, y: 534 }, A2: { x: 670, y: 704 }, A3: { x: 500, y: 874 }, G1: { x: 735, y: 480 }, G2: { x: 735, y: 760 } }, 1.1), {});
+chk('axilar: foto girada mantém 80%', near(ax.axCentro, 80, 0.1), ax.axCentro.toFixed(2));
+r = ev(axil(220), { v_ax: true, lux: 'nao' }, { idade: 60 });
+chk('axilar fora da glenoide com luxação negada -> pede conferência', r.fired.includes('R40'), r.fired.filter(x => /R4[012]/.test(x)).join(','));
+r = ev(ms, { v_ax: true, lux: 'nao' }, { idade: 60 });
+chk('axilar centrado -> reforça exclusão de luxação', r.fired.includes('R41') && !r.fired.includes('R40'), r.fired.filter(x => /R4[012]/.test(x)).join(','));
+r = ev(axil(84), { v_ax: true, lux: 'nao' }, { idade: 60 });
+chk('axilar descentrado -> avalie subluxação', r.fired.includes('R42'), r.fired.filter(x => /R4[012]/.test(x)).join(','));
+r = ev(axil(220), { v_ax: true, lux: 'posterior' }, { idade: 60 });
+chk('axilar fora com luxação informada -> sem pedido de conferência', !r.fired.includes('R40') && r.fired.includes('R02'), r.fired.filter(x => /R4[012]|R02/.test(x)).join(','));
+
+// --- quatro partes
+r = ev({}, { partes: '4' }, { idade: 70 });
+chk('quatro partes -> lembra head-split e TC', r.fired.includes('R26'), 'ok');
+g = sg({ dti: 1.2 }, { partes: '4', impac: 'nao' }, Object.assign({ idade: 75 }, AT));
+chk('SGA: quatro partes segue o ramo de 3-4 partes, via 14', g.via === '14' && g.conduta === 'Artroplastia reversa', g.via + ' ' + g.conduta);
+const g3 = sg({ dti: 1.2, gtMm: 6 }, { partes: '3', impac: 'valgo' }, Object.assign({ idade: 68 }, AT)), g4 = sg({ dti: 1.2, gtMm: 6 }, { partes: '4', impac: 'valgo' }, Object.assign({ idade: 68 }, AT));
+chk('SGA: três e quatro partes dão a mesma via', g3.via === g4.via, g3.via + ' / ' + g4.via);
+chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,pf,ax', Object.keys(C.VIEWS).join(','));
+
 chk('todo ponto tem exemplo', C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
 if (fail) process.exitCode = 1;

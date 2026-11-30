@@ -8,8 +8,8 @@ Combinado em 29/11/2026. Este arquivo descreve o que o sistema deve entregar par
 |---|---|---|---|
 | 1. Qualidade da foto | Nitidez, estouro, resolução e inclinação | App, automático | Mantém |
 | 2. Tem fratura? | Sim ou não, com o foco apontado na imagem | Leitura do assistente; detector em treino | Detector treinado |
-| 3. Onde está quebrado | Colo cirúrgico, tuberosidades, diáfise, luxação; classificação provável | Leitura do assistente, conferida pelo médico | Características binárias por IA; classificação fica como apoio |
-| 4. Medidas | Ângulo, DTI, desvio da tuberosidade, calcar, dobradiça, translação, angulação no perfil | App, com pontos marcados à mão | Pontos marcados por IA e conferidos |
+| 3. Onde está quebrado | Colo cirúrgico, tuberosidades, diáfise, luxação; partes de Neer (1 a 4) | Leitura do assistente, conferida pelo médico | Localidade e partes por IA treinada nos casos do serviço; a classificação fica como apoio |
+| 4. Medidas | Ângulo, DTI, desvio das tuberosidades, calcar, dobradiça, translação, angulação no perfil, centralização da cabeça no axilar | App, com pontos marcados à mão | Pontos marcados por IA e conferidos |
 | 5. Dados do paciente | Idade, comorbidades, tabagismo, demanda, independência, cognição e outros | Médico informa | Mantém |
 | 6. Orientação de tratamento | Opções com percentuais da literatura e a evidência de cada uma | App, por regras | Regras fechadas em consenso |
 | 7. Registro do caso | Imagem, pontos, achados, conduta escolhida e, depois, o desfecho | Arquivo do caso | Base de treino |
@@ -26,6 +26,15 @@ Não existe na literatura um número que diga "este tratamento tem X% de chance 
 
 O que o sistema não faz: inventar uma nota única por tratamento somando fatores. Isso daria aparência de precisão sem validação.
 
+## O banco de casos do serviço
+
+O treino das localidades da fratura e da classificação em partes será feito nos casos do serviço. As bases públicas não têm esses rótulos para o úmero proximal; elas servem para pré-treino do detector.
+
+- **Caso completo:** AP verdadeiro e perfil escapular. O axilar (ou Velpeau) entra sempre que houver, porque confirma a luxação e mostra a tuberosidade menor.
+- **Onde fica:** só no HD externo, em `D:\UmeroProximalRX\casos`, uma pasta por caso (`FUP-0001`), com `ap.jpg`, `perfil.jpg`, `axilar.jpg` e a marcação exportada pelo app. A planilha `casos.csv` guarda a leitura do ombrista, a conduta e o desfecho. As instruções estão no `LEIA-ME.md` da pasta.
+- **Conferência:** `tools/confere_casos.py` roda antes de qualquer treino. Ele acusa caso incompleto, arquivo DICOM, foto com dados do celular e marcação que não pertence à imagem, e gera folhas de miniaturas para uma pessoa conferir se sobrou nome visível.
+- **O que cada caso treina:** os pontos marcados treinam o modelo de pontos; os traços assinalados (colo cirúrgico, tuberosidades, colo anatômico) treinam a localidade; as partes de Neer, lidas pelo ombrista, treinam a classificação.
+
 ## Como os casos deixam o sistema mais acurado
 
 - O assistente não aprende sozinho de uma conversa para outra. Quem aprende são os modelos do projeto, treinados neste computador.
@@ -38,7 +47,7 @@ Os prazos dependem do ritmo de chegada dos casos e são estimativas.
 
 | Fase | Quando | O que acontece | Depende de |
 |---|---|---|---|
-| 0. Base | Feito | App 0.3 publicado, ambiente de treino, 26 bases públicas, revisão da literatura | — |
+| 0. Base | Feito | App 0.4 com AP, perfil e axilar; ambiente de treino; 26 bases públicas; revisão da literatura; banco de casos montado | — |
 | 1. Piloto | Semanas 1 e 2 | 20 a 30 casos enviados aqui. O assistente lê, mede e monta o relatório; o médico corrige. Ajuste do formulário e do relatório | Casos sem identificação |
 | 2. Dados | Semanas 1 a 4 | Pedido do MURA e do AIDA SR2023. Projeto para o comitê de ética. Detector treinado com as bases públicas | Cadastros e assinatura institucional |
 | 3. Coleta | Meses 1 a 3 | 150 a 250 casos por incidência anotados. Primeira rodada do consenso de conduta | Casos do serviço e ombristas convidados |

@@ -76,7 +76,7 @@ a{color:var(--accent)}
 @media (min-width:900px){.viewer{height:min(70vh,760px)}}
 .viewer canvas#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .views{position:absolute;left:10px;top:10px;display:flex;border:1px solid var(--viewer-line);border-radius:8px;overflow:hidden}
-.views button{appearance:none;border:0;background:var(--viewer-btn);color:var(--viewer-fg);font:600 13px/1 var(--font-ui);padding:10px 14px;cursor:pointer}
+.views button{appearance:none;border:0;background:var(--viewer-btn);color:var(--viewer-fg);font:600 13px/1 var(--font-ui);padding:10px 11px;cursor:pointer}
 .views button[aria-pressed="true"]{background:var(--viewer-fg);color:var(--viewer)}
 .viewer-tag{position:absolute;left:10px;bottom:10px;background:var(--viewer-btn);color:var(--viewer-fg);border:1px solid var(--viewer-line);border-radius:6px;padding:3px 8px;font-size:12px;pointer-events:none}
 .guide{position:absolute;right:10px;top:10px;width:96px;height:134px;border:1px solid var(--viewer-line);border-radius:6px;pointer-events:none;background:var(--viewer)}
@@ -186,6 +186,7 @@ details[open]>summary{margin-bottom:8px}
         <div class="views" role="group" aria-label="Incidência">
           <button type="button" id="vw-ap" data-view="ap" aria-pressed="true">AP</button>
           <button type="button" id="vw-pf" data-view="pf" aria-pressed="false">Perfil</button>
+          <button type="button" id="vw-ax" data-view="ax" aria-pressed="false">Axilar</button>
         </div>
         <span class="viewer-tag" id="sampleTag">Exemplo</span>
         <canvas class="guide" id="guide" width="192" height="268" hidden></canvas>
@@ -214,7 +215,7 @@ details[open]>summary{margin-bottom:8px}
         <input type="file" id="filePick" accept="image/*" hidden>
       </div>
       <p class="msg" id="msg" role="alert" hidden></p>
-      <p class="hint">A foto vai para a incidência selecionada no visor (AP ou Perfil). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
+      <p class="hint">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
     </section>
 
     <section class="panel">
@@ -271,7 +272,8 @@ details[open]>summary{margin-bottom:8px}
             <div class="seg">
               <input type="radio" name="partes" id="pt_1" value="1"><label for="pt_1">Uma</label>
               <input type="radio" name="partes" id="pt_2" value="2"><label for="pt_2">Duas</label>
-              <input type="radio" name="partes" id="pt_3" value="3"><label for="pt_3">Três ou quatro</label>
+              <input type="radio" name="partes" id="pt_3" value="3"><label for="pt_3">Três</label>
+              <input type="radio" name="partes" id="pt_4" value="4"><label for="pt_4">Quatro</label>
             </div>
             <small>Uma parte: nenhum segmento desviado mais de 1 cm ou 45°. Entra só no algoritmo de St. Gallen.</small>
           </fieldset>
@@ -357,7 +359,7 @@ details[open]>summary{margin-bottom:8px}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.3 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.4 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -418,10 +420,11 @@ details[open]>summary{margin-bottom:8px}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.3';
+  var VERSAO = '0.4';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
-    pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' }
+    pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
+    ax: { nome: 'Axilar', titulo: 'Pontos na incidência axilar' }
   };
   var GROUPS = {
     quadro: { v: 'ap', cor: 'quadro', nome: 'Enquadramento (opcional)', rende: 'checagem da inclinação da foto' },
@@ -431,7 +434,11 @@ var Core = (function () {
     tm: { v: 'ap', cor: 'tm', nome: 'Tuberosidade maior', rende: 'desvio da tuberosidade maior' },
     pquadro: { v: 'pf', cor: 'quadro', nome: 'Enquadramento (opcional)', rende: 'checagem da inclinação da foto' },
     pcabeca: { v: 'pf', cor: 'cabeca', nome: 'Fragmento da cabeça', rende: 'angulação e translação no perfil' },
-    pdiafise: { v: 'pf', cor: 'diafise', nome: 'Diáfise', rende: 'eixo da diáfise no perfil' }
+    pdiafise: { v: 'pf', cor: 'diafise', nome: 'Diáfise', rende: 'eixo da diáfise no perfil' },
+    aquadro: { v: 'ax', cor: 'quadro', nome: 'Enquadramento (opcional)', rende: 'checagem da inclinação da foto' },
+    acabeca: { v: 'ax', cor: 'cabeca', nome: 'Cabeça', rende: 'centralização da cabeça e escala em milímetros' },
+    aglenoide: { v: 'ax', cor: 'diafise', nome: 'Glenoide', rende: 'linha da glenoide' },
+    atm: { v: 'ax', cor: 'tm', nome: 'Tuberosidade menor', rende: 'desvio da tuberosidade menor' }
   };
   var CANTO = 'Canto da radiografia na tela ou no filme. Se os cantos não aparecem na foto, toque em Pular: os quatro são pulados.';
   var LANDMARKS = [
@@ -461,7 +468,18 @@ var Core = (function () {
     { id: 'Q1', v: 'pf', g: 'pdiafise', nome: 'Diáfise anterior, proximal', como: 'Borda externa anterior da diáfise, 2 a 3 cm abaixo da fratura.' },
     { id: 'Q2', v: 'pf', g: 'pdiafise', nome: 'Diáfise posterior, proximal', como: 'Borda externa posterior, na altura de Q1.' },
     { id: 'Q3', v: 'pf', g: 'pdiafise', nome: 'Diáfise anterior, distal', como: 'Borda externa anterior, o mais distal que a imagem permitir.' },
-    { id: 'Q4', v: 'pf', g: 'pdiafise', nome: 'Diáfise posterior, distal', como: 'Borda externa posterior, na altura de Q3.' }
+    { id: 'Q4', v: 'pf', g: 'pdiafise', nome: 'Diáfise posterior, distal', como: 'Borda externa posterior, na altura de Q3.' },
+    { id: 'K1', v: 'ax', g: 'aquadro', nome: 'Canto superior esquerdo', como: CANTO },
+    { id: 'K2', v: 'ax', g: 'aquadro', nome: 'Canto superior direito', como: CANTO },
+    { id: 'K3', v: 'ax', g: 'aquadro', nome: 'Canto inferior direito', como: CANTO },
+    { id: 'K4', v: 'ax', g: 'aquadro', nome: 'Canto inferior esquerdo', como: CANTO },
+    { id: 'A1', v: 'ax', g: 'acabeca', nome: 'Contorno da cabeça, ponto 1', como: 'Três pontos bem separados sobre o contorno da cabeça. Este é o primeiro.' },
+    { id: 'A2', v: 'ax', g: 'acabeca', nome: 'Contorno da cabeça, ponto 2', como: 'Segundo ponto do contorno, longe do primeiro.' },
+    { id: 'A3', v: 'ax', g: 'acabeca', nome: 'Contorno da cabeça, ponto 3', como: 'Terceiro ponto do contorno, do lado oposto.' },
+    { id: 'G1', v: 'ax', g: 'aglenoide', nome: 'Rebordo anterior da glenoide', como: 'Ponta anterior da superfície da glenoide, do lado do coracoide.' },
+    { id: 'G2', v: 'ax', g: 'aglenoide', nome: 'Rebordo posterior da glenoide', como: 'Ponta posterior da superfície da glenoide, do lado do acrômio.' },
+    { id: 'M1', v: 'ax', g: 'atm', nome: 'Tub. menor: fragmento', como: 'Um ponto reconhecível do fragmento desviado.' },
+    { id: 'M2', v: 'ax', g: 'atm', nome: 'Tub. menor: leito', como: 'Onde esse mesmo ponto deveria estar.' }
   ];
   /* Pontos dos dois desenhos esquemáticos de exemplo (imagens de 1000 x 1400). */
   var SAMPLE_PTS = {
@@ -473,13 +491,16 @@ var Core = (function () {
     X1: { x: 452, y: 1150 }, X2: { x: 469, y: 1150 }, X3: { x: 575, y: 1150 }, X4: { x: 592, y: 1150 },
     T1: { x: 368, y: 485 }, T2: { x: 385, y: 520 },
     L1: { x: 387.7, y: 542.5 }, L2: { x: 552.3, y: 637.5 },
-    Q1: { x: 425.9, y: 800 }, Q2: { x: 574.1, y: 800 }, Q3: { x: 428.3, y: 1150 }, Q4: { x: 571.7, y: 1150 }
+    Q1: { x: 425.9, y: 800 }, Q2: { x: 574.1, y: 800 }, Q3: { x: 428.3, y: 1150 }, Q4: { x: 571.7, y: 1150 },
+    K1: { x: 40, y: 40 }, K2: { x: 960, y: 40 }, K3: { x: 960, y: 1360 }, K4: { x: 40, y: 1360 },
+    A1: { x: 620.2, y: 499.8 }, A2: { x: 670, y: 620 }, A3: { x: 500, y: 790 },
+    G1: { x: 735, y: 480 }, G2: { x: 735, y: 760 }, M1: { x: 462, y: 438 }, M2: { x: 442, y: 460 }
   };
   var T = {
     idadeECR: 60, varo: 120, varoAcentuado: 100, valgo: 150,
     translDesvio: 50, translSemContato: 100, tmDesvio: 5, tmCirurgia: 10,
     dti: 1.4, calcar: 8, dobradica: 2, angPerfil: 45,
-    inclinacao: 1.10, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180
+    inclinacao: 1.10, centroMin: 30, centroMax: 70, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180
   };
   var SRC = {
     cochrane: { n: 'Cochrane 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/35727196/' },
@@ -595,6 +616,17 @@ var Core = (function () {
       var vv = sub(Mb, m.pfAxis.a), pp = sub(vv, mul(s, dot(vv, s)));
       m.pfTranslPct = len(pp) / ((m.pfAxis.widthPx + wb) / 2) * 100;
     }
+    /* Axilar: posição do centro da cabeça ao longo da linha da glenoide (0 = rebordo anterior, 100 = posterior) */
+    if (ok('K1', 'K2', 'K3', 'K4')) m.tiltAX = inclin(p.K1, p.K2, p.K3, p.K4);
+    if (ok('A1', 'A2', 'A3')) {
+      var ca = circle3(p.A1, p.A2, p.A3);
+      if (ca && ca.r > 1) { m.axHead = { c: ca.c, r: ca.r }; m.axMmPerPx = D / (2 * ca.r); }
+    }
+    if (m.axHead && ok('G1', 'G2') && dist(p.G1, p.G2) > 1) {
+      var gv = sub(p.G2, p.G1);
+      m.axCentro = dot(sub(m.axHead.c, p.G1), gv) / dot(gv, gv) * 100;
+    }
+    if (ok('M1', 'M2') && m.axMmPerPx) m.ltMm = dist(p.M1, p.M2) * m.axMmPerPx;
     return m;
   }
 
@@ -657,6 +689,19 @@ var Core = (function () {
     else push('pf', 'pfang', 'Angulação no perfil', 'Angulação', '—', 'na', 'marque os 6 pontos do perfil');
     transl('pf', 'pftransl', 'Translação no perfil', m.pfTranslPct, null, 'marque os 6 pontos do perfil');
     linhaInclin('pf', 'tiltpf', m.tiltPF);
+
+    if (has(m.axCentro)) {
+      var ce = m.axCentro, sx = 'ok', nx = 'cabeça centrada na glenoide';
+      if (ce < 0 || ce > 100) { sx = 'crit'; nx = 'cabeça fora da glenoide, para ' + (ce < 0 ? 'anterior' : 'posterior') + ': luxação'; }
+      else if (ce < th.centroMin || ce > th.centroMax) { sx = 'warn'; nx = 'cabeça descentrada para ' + (ce < 50 ? 'anterior' : 'posterior'); }
+      push('ax', 'axcentro', 'Centralização no axilar', 'Centralização', fmt(ce, 0) + '%', sx, nx + ' (50% é o centro da glenoide)');
+    } else push('ax', 'axcentro', 'Centralização no axilar', 'Centralização', '—', 'na', 'marque a cabeça (A1 a A3) e a glenoide (G1, G2)');
+    if (has(m.ltMm)) {
+      var sl = m.ltMm >= th.tmDesvio ? 'warn' : 'ok', nl = m.ltMm >= th.tmDesvio ? '5 mm ou mais' : 'abaixo de 5 mm';
+      if (cruza(m.ltMm, th.tmDesvio)) { nl += '; limítrofe pela escala'; sl = 'warn'; }
+      push('ax', 'lt', 'Desvio da tuberosidade menor', 'Tub. menor', fmt(m.ltMm) + ' mm', sl, nl, faixa(m.ltMm));
+    } else push('ax', 'lt', 'Desvio da tuberosidade menor', 'Tub. menor', '—', 'na', m.axMmPerPx ? 'marque M1 e M2, se houver fratura' : 'marque M1, M2 e a cabeça (escala)');
+    linhaInclin('ax', 'tiltax', m.tiltAX);
     return rows;
   }
 
@@ -673,9 +718,15 @@ var Core = (function () {
     else if (!f.v_y && !f.v_ax) add('R04', 'img', 'Só com o AP, a luxação posterior não pode ser excluída. Peça o perfil escapular ou a axilar.', 'Prática padrão');
     else if (!f.v_ax) add('R04c', 'img', 'Sem axilar, a luxação é avaliada no perfil escapular: confira se a cabeça está centrada na glenoide. A luxação posterior passa despercebida em 50 a 79% das primeiras avaliações. Se o perfil não permitir, peça axilar, Velpeau ou TC.', 'Prática padrão', [SRC.luxpost]);
     if (f.lux === 'nao_avaliavel') add('R04b', 'img', 'Luxação não avaliável nestas incidências: peça axilar, Velpeau ou TC.', 'Prática padrão');
+    if (has(m.axCentro)) {
+      var foraGl = m.axCentro < 0 || m.axCentro > 100;
+      if (foraGl && f.lux === 'nao') add('R40', 'img', 'No axilar marcado, o centro da cabeça ficou fora da glenoide (' + fmt(m.axCentro, 0) + '%), mas a luxação está informada como ausente. Confira os pontos e a resposta.', 'Medida do app');
+      else if (!foraGl && m.axCentro >= th.centroMin && m.axCentro <= th.centroMax) add('R41', 'img', 'No axilar marcado, a cabeça está centrada na glenoide (' + fmt(m.axCentro, 0) + '%), o que reforça a exclusão de luxação.', 'Medida do app');
+      else if (!foraGl) add('R42', 'img', 'No axilar marcado, a cabeça está descentrada (' + fmt(m.axCentro, 0) + '%; o centro é 50%). Avalie subluxação.', 'Limiar de trabalho');
+    }
     if (f.mec && !f.v_ax) add('R25', 'img', 'Convulsão, choque elétrico ou alta energia aumentam a chance de luxação posterior: peça axilar, Velpeau ou TC antes de decidir.', 'Regra de segurança');
-    if ((f.partes === '3' || f.fx_ca) && f.headsplit !== 'suspeita') add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
-    [['AP', m.tiltAP], ['perfil', m.tiltPF]].forEach(function (t) {
+    if ((f.partes === '3' || f.partes === '4' || f.fx_ca) && f.headsplit !== 'suspeita') add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
+    [['AP', m.tiltAP], ['perfil', m.tiltPF], ['axilar', m.tiltAX]].forEach(function (t) {
       if (t[1] && t[1].max > th.inclinacao) add('R28' + t[0], 'img', 'A foto do ' + t[0] + ' está inclinada: os lados opostos do quadro diferem ' + fmt((t[1].max - 1) * 100, 0) + '%. Refaça de frente para a tela. Em simulação, 10° de inclinação somam cerca de 2° de erro no ângulo.', 'Limiar de trabalho', [SRC.fotoinc]);
     });
     if (has(m.nsa) && f.rot === 'interna') add('R24', 'mod', 'AP com o braço em rotação interna (tipoia): o ângulo parece mais valgo do que é. Em ombros sem fratura, a média foi de 145° na tipoia contra 132° em neutro. Um ângulo normal ou em valgo neste filme não exclui varo.', 'Estudo de medida', [SRC.rot1, SRC.rot2]);
@@ -766,6 +817,7 @@ var Core = (function () {
   /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
   function sga2019(m, f, c, th) {
     th = th || T;
+    f = Object.assign({}, f, { partes: f.partes === '4' ? '3' : f.partes });   // a árvore trata três e quatro partes juntas
     var age = c.idade;
     if (!has(age)) return { falta: ['idade'] };
     var lux = f.lux === 'anterior' || f.lux === 'posterior', hs = f.headsplit === 'suspeita';
@@ -821,6 +873,8 @@ var Core = (function () {
     ['DTI', 'abaixo de 1,4', 'Spross 2015; contestado em Da Silva 2025'],
     ['Calcar', 'menor que 8 mm', 'Hertel 2004; Solberg 2009 usa 2 mm'],
     ['Dobradiça medial', 'desvio maior que 2 mm', 'Hertel 2004'],
+    ['Centralização no axilar', 'centro da cabeça entre 30% e 70% da linha da glenoide', 'Limiar de trabalho, a definir no consenso'],
+    ['Tuberosidade menor desviada', '5 mm', 'Limiar de trabalho, por analogia com a tuberosidade maior'],
     ['Inclinação da foto', 'lados opostos com até 10% de diferença', 'Limite provisório, de simulação']
   ];
 
@@ -887,9 +941,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   var LM = {}; C.LANDMARKS.forEach(function (l) { LM[l.id] = l; });
   function corKey(id) { return C.GROUPS[LM[id].g].cor; }
   function colOf(id) { return GCOL[corKey(id)]; }
-  var PAIRS = { P1: 'P2', P2: 'P1', X1: 'X4', X4: 'X1', X2: 'X3', X3: 'X2', S1: 'S2', S2: 'S1', T1: 'T2', T2: 'T1', L1: 'L2', L2: 'L1', Q1: 'Q2', Q2: 'Q1', Q3: 'Q4', Q4: 'Q3', E1: 'E2', E2: 'E1', E3: 'E4', E4: 'E3', F1: 'F2', F2: 'F1', F3: 'F4', F4: 'F3' };
+  var PAIRS = { P1: 'P2', P2: 'P1', X1: 'X4', X4: 'X1', X2: 'X3', X3: 'X2', S1: 'S2', S2: 'S1', T1: 'T2', T2: 'T1', L1: 'L2', L2: 'L1', Q1: 'Q2', Q2: 'Q1', Q3: 'Q4', Q4: 'Q3', E1: 'E2', E2: 'E1', E3: 'E4', E4: 'E3', F1: 'F2', F2: 'F1', F3: 'F4', F4: 'F3', K1: 'K2', K2: 'K1', K3: 'K4', K4: 'K3', M1: 'M2', M2: 'M1' };
   var cv = $('cv'), wrap = $('viewer'), guide = $('guide');
-  var S = { sample: true, cur: 'ap', im: { ap: null, pf: null }, pts: {}, skipped: {}, active: null,
+  var S = { sample: true, cur: 'ap', im: { ap: null, pf: null, ax: null }, pts: {}, skipped: {}, active: null,
     cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null };
   function I() { return S.im[S.cur]; }
 
@@ -949,7 +1003,19 @@ if (typeof module !== 'undefined') module.exports = Core;
     endSample(g, 'desenho esquemático do perfil');
     return o.c;
   }
-  var SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF() };
+  function makeSampleAX() {
+    var o = startSample(), g = o.g;
+    poly(g, [[735, 470], [790, 455], [900, 520], [900, 720], [790, 785], [735, 770]], 'rgba(170,180,190,.42)');      /* glenoide e colo da escápula */
+    poly(g, [[760, 455], [700, 330], [560, 300], [540, 345], [650, 380], [720, 470]], 'rgba(150,160,170,.30)');      /* coracoide, anterior */
+    poly(g, [[800, 800], [640, 900], [380, 900], [300, 840], [330, 800], [600, 840], [760, 770]], 'rgba(150,160,170,.28)'); /* acrômio, posterior */
+    poly(g, [[380, 545], [120, 500], [100, 640], [370, 700]], 'rgba(204,212,220,.50)');                              /* diáfise */
+    g.beginPath(); g.arc(500, 620, 170, 0, Math.PI * 2); g.fillStyle = 'rgba(208,215,222,.60)'; g.fill();
+    g.beginPath(); g.arc(500, 620, 167, -1.2, 1.2, false); g.strokeStyle = 'rgba(236,241,246,.45)'; g.lineWidth = 6; g.stroke();
+    poly(g, [[462, 438], [505, 420], [520, 452], [480, 472]], 'rgba(214,220,226,.55)');                              /* tuberosidade menor desviada */
+    endSample(g, 'desenho esquemático do axilar');
+    return o.c;
+  }
+  var SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
   function mk(c, info) { info = info || {}; return { img: c, view: null, adj: { b: 0, c: 0 }, q: null, w: c.width, h: c.height, factor: info.factor || 1, ow: info.ow || c.width, oh: info.oh || c.height, vt: { k: 1, x: 0, y: 0 }, auto: true }; }
   /* qualidade da foto: lê uma cópia reduzida em tons de cinza */
   function quality(c, ladoMenor) {
@@ -988,6 +1054,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function syncView() {
     $('vw-ap').setAttribute('aria-pressed', S.cur === 'ap' ? 'true' : 'false');
     $('vw-pf').setAttribute('aria-pressed', S.cur === 'pf' ? 'true' : 'false');
+    $('vw-ax').setAttribute('aria-pressed', S.cur === 'ax' ? 'true' : 'false');
     $('lmTitle').textContent = C.VIEWS[S.cur].titulo;
     $('sampleTag').hidden = !S.sample;
     Array.prototype.forEach.call(document.querySelectorAll('[data-sample-note]'), function (n) { n.hidden = !S.sample; });
@@ -1001,16 +1068,16 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro ou resolução.') + ' Checagem simples, com limiares provisórios.';
   }
   function loadSample() {
-    S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
+    S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf), ax: mk(SAMPLE.ax) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
     fillForms(true); syncView(); refresh();
   }
   function setReal(c, info) {
-    if (S.sample) { S.sample = false; S.im = { ap: null, pf: null }; S.pts = {}; S.skipped = {}; fillForms(false); }
+    if (S.sample) { S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; fillForms(false); }
     S.hist = [];
     idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
     S.im[S.cur] = mk(c, info);
     S.im[S.cur].q = quality(c, Math.min(info.ow || c.width, info.oh || c.height));
-    $(S.cur === 'ap' ? 'v_ap' : 'v_y').checked = true;
+    $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[S.cur]).checked = true;
     S.active = nextPending(null, S.cur);
     syncView(); refresh();
   }
@@ -1025,7 +1092,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function fillForms(sample) {
     $('fAchados').reset(); $('fPaciente').reset(); $('caso').value = '';
     if (sample) {
-      setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
+      setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('v_ax').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
       setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
       setRadio('hs', 'nao'); $('idade').value = 72; setRadio('dom', 'sim'); setRadio('demanda', 'moderada'); setRadio('indep', 'independente'); setRadio('cog', 'preservada');
     }
@@ -1053,7 +1120,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var r = wrap.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     S.dpr = window.devicePixelRatio || 1; S.cw = r.width; S.ch = r.height;
     cv.width = Math.round(r.width * S.dpr); cv.height = Math.round(r.height * S.dpr);
-    ['ap', 'pf'].forEach(function (v) { var im = S.im[v]; if (im && im.auto) { var k = Math.min(S.cw / im.w, S.ch / im.h) * 0.97; im.vt = { k: k, x: (S.cw - im.w * k) / 2, y: (S.ch - im.h * k) / 2 }; } });
+    ['ap', 'pf', 'ax'].forEach(function (v) { var im = S.im[v]; if (im && im.auto) { var k = Math.min(S.cw / im.w, S.ch / im.h) * 0.97; im.vt = { k: k, x: (S.cw - im.w * k) / 2, y: (S.ch - im.h * k) / 2 }; } });
     draw();
   }
   function toImg(p) { var v = I().vt; return { x: (p.x - v.x) / v.k, y: (p.y - v.y) / v.k }; }
@@ -1132,12 +1199,31 @@ if (typeof module !== 'undefined') module.exports = Core;
       else { var ms = toScr(m.pfHead.Mb); label(g, C.fmt(m.pfAng, 0) + '°', { x: ms.x + 14, y: ms.y - 26 }, '#ffffff'); }
     }
   }
+  function overlayAX(g, v, m, p) {
+    if (m.axHead) {
+      var c = toScr(m.axHead.c);
+      g.beginPath(); g.setLineDash([5, 5]); g.arc(c.x, c.y, m.axHead.r * v.k, 0, Math.PI * 2); g.strokeStyle = 'rgba(255,200,87,.7)'; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(c.x, c.y, 3, 0, Math.PI * 2); g.fillStyle = '#ffc857'; g.fill();
+    }
+    if (p.G1 && p.G2) {
+      seg(g, toScr(p.G1), toScr(p.G2), 'rgba(90,209,230,.95)', 2.5);
+      if (m.axHead && C.has(m.axCentro)) {
+        var t = m.axCentro / 100, q = { x: p.G1.x + (p.G2.x - p.G1.x) * t, y: p.G1.y + (p.G2.y - p.G1.y) * t }, qs = toScr(q);
+        seg(g, toScr(m.axHead.c), qs, 'rgba(255,255,255,.8)', 1.5, [4, 4]);
+        label(g, C.fmt(m.axCentro, 0) + '%', { x: qs.x + 10, y: qs.y }, '#ffffff');
+      }
+    }
+    if (p.M1 && p.M2) {
+      seg(g, toScr(p.M1), toScr(p.M2), 'rgba(182,227,107,1)', 2.5);
+      if (C.has(m.ltMm)) { var ms = toScr(p.M1); label(g, C.fmt(m.ltMm) + ' mm', { x: ms.x - 20, y: ms.y - 24 }, GCOL.tm); }
+    }
+  }
   function overlayQuad(g, ids, t) {
     var p = S.pts, i, a, b;
     for (i = 0; i < 4; i++) { a = p[ids[i]]; b = p[ids[(i + 1) % 4]]; if (a && b) seg(g, toScr(a), toScr(b), 'rgba(230,237,243,.75)', 1.2, [6, 5]); }
     if (t && p[ids[0]] && p[ids[1]]) {
-      var s = toScr({ x: (p[ids[0]].x + p[ids[1]].x) / 2, y: (p[ids[0]].y + p[ids[1]].y) / 2 });
-      label(g, 'inclinação ' + C.fmt((t.max - 1) * 100, 0) + '%', { x: s.x - 44, y: s.y + 16 }, t.max <= C.T.inclinacao ? '#e6edf3' : '#f0b755');
+      var s = toScr(p[ids[1]]);
+      label(g, 'inclinação ' + C.fmt((t.max - 1) * 100, 0) + '%', { x: Math.max(8, s.x - 112), y: s.y + 26 }, t.max <= C.T.inclinacao ? '#e6edf3' : '#f0b755');
     }
   }
   function paint() {
@@ -1146,7 +1232,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     g.fillStyle = '#0a0d11'; g.fillRect(0, 0, S.cw, S.ch);
     if (!im) {
       g.fillStyle = '#dbe4ec'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '600 16px "IBM Plex Sans",system-ui,sans-serif'; g.fillText(S.cur === 'ap' ? 'Sem imagem do AP' : 'Sem imagem do perfil', S.cw / 2, S.ch / 2 - 12);
+      g.font = '600 16px "IBM Plex Sans",system-ui,sans-serif'; g.fillText('Sem imagem do ' + { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur], S.cw / 2, S.ch / 2 - 12);
       g.font = '400 13px "IBM Plex Sans",system-ui,sans-serif'; g.fillStyle = '#9aa9b7'; g.fillText('Use Fotografar RX ou Escolher imagem', S.cw / 2, S.ch / 2 + 14);
       return;
     }
@@ -1155,7 +1241,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(pic, v.x, v.y, im.w * v.k, im.h * v.k);
     g.lineCap = 'round';
     if (S.cur === 'ap') { overlayQuad(g, ['E1', 'E2', 'E3', 'E4'], m.tiltAP); overlayAP(g, v, m, p); }
-    else { overlayQuad(g, ['F1', 'F2', 'F3', 'F4'], m.tiltPF); overlayPF(g, v, m, p); }
+    else if (S.cur === 'pf') { overlayQuad(g, ['F1', 'F2', 'F3', 'F4'], m.tiltPF); overlayPF(g, v, m, p); }
+    else { overlayQuad(g, ['K1', 'K2', 'K3', 'K4'], m.tiltAX); overlayAX(g, v, m, p); }
     ids = idsOf(S.cur);
     for (i = 0; i < ids.length; i++) {
       id = ids[i]; if (!p[id]) continue;
@@ -1264,12 +1351,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('zFit').addEventListener('click', function () { fit(); draw(); });
   $('vw-ap').addEventListener('click', function () { setView('ap'); });
   $('vw-pf').addEventListener('click', function () { setView('pf'); });
+  $('vw-ax').addEventListener('click', function () { setView('ax'); });
 
   /* ---------- painéis ---------- */
   function promptLines(a, b) { var box = $('promptText'); box.appendChild(el('strong', { text: a })); box.appendChild(el('span', { text: b })); }
   function renderPrompt() {
     var box = $('promptText'); box.textContent = '';
-    var nome = S.cur === 'ap' ? 'AP' : 'perfil';
+    var nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     if (!I()) promptLines('Sem imagem do ' + nome, 'Fotografe ou escolha a imagem desta incidência. A outra incidência fica guardada.');
     else if (S.active) {
       var l = LM[S.active], strong = el('strong', {}, el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }));
@@ -1348,10 +1436,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   function exportData(res) {
     var pts = {}, id, m = S.m, med = {};
     for (id in S.pts) pts[id] = { x: round(S.pts[id].x, 1), y: round(S.pts[id].y, 1) };
-    ['nsa', 'dti', 'gtMm', 'calcarMm', 'hingeMm', 'translPct', 'pfAng', 'pfTranslPct'].forEach(function (k) { if (C.has(m[k])) med[k] = round(m[k], 2); });
+    ['nsa', 'dti', 'gtMm', 'calcarMm', 'hingeMm', 'translPct', 'pfAng', 'pfTranslPct', 'axCentro', 'ltMm'].forEach(function (k) { if (C.has(m[k])) med[k] = round(m[k], 2); });
     if (m.translDir) med.translDir = m.translDir; if (m.pfApex) med.pfApex = m.pfApex; if (m.mmPerPx) med.mmPorPixel = round(m.mmPerPx, 5);
     return { app: 'umero-proximal-rx', versao: C.VERSAO, regras: 'rascunho-' + C.VERSAO, data: new Date().toISOString().slice(0, 10), caso: caseCode() || null, exemplo: S.sample,
-      imagens: { ap: imgInfo(S.im.ap), perfil: imgInfo(S.im.pf) },
+      imagens: { ap: imgInfo(S.im.ap), perfil: imgInfo(S.im.pf), axilar: imgInfo(S.im.ax) },
       diametroCabecaMm: headD(), pontos: pts, pulados: Object.keys(S.skipped), medidas: med, achados: readF(), paciente: readC(),
       sugestao: res.title, regrasDisparadas: res.fired,
       stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta } : null };
@@ -1439,8 +1527,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   loadSample();
   resize();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
-    SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF() };
-    if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; }
+    SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
+    if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; S.im.ax.img = SAMPLE.ax; }
     draw(); paintGuide();
   });
 })();
