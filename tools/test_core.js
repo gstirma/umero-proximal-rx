@@ -247,7 +247,29 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('Tem fratura?: leitura da resposta em pixels, com limpeza', l.fratura === 'sim' && l.qualidade === null && l.achados.length === 2 && l.achados[0].descricao === 'traço no escafoide' && l.achados[0].caixa.y2 === 600 && l.achados[0].conf === 1 && l.achados[1].tipo === 'outro' && l.achados[1].caixa === null && l.conferir.length === 4 && l.incidencias.length === 0, JSON.stringify(l.achados[0]));
   chk('Tem fratura?: resposta que não é radiografia', C.iaLeTriagem({ radiografia: false }, 10, 10).radiografia === false && C.iaLeTriagem(null, 10, 10).radiografia === true, 'ok');
 }
-chk('versão do app',C.VERSAO === '0.9', C.VERSAO);
+// --- tela Treino: base externa separada do banco do serviço
+{
+  const img = 'data:image/jpeg;base64,/9j/AAAA';
+  const arq = { app: 'umero-proximal-rx', casos: [
+    { id: 'rbf-0001', codigo: 'RBF-0001', dados: { versao: 'base-externa', caso: 'RBF-0001', treino: { base: 'Roboflow', classeBase: '3', obs: 'orientação incerta' } }, imagens: { ap: img } },
+    { id: 'rbf-0002', codigo: 'RBF-0002', dados: { treino: { classeBase: 'conflito:1/2' } }, imagens: { ap: img } },
+    { id: 'rbf-0002', codigo: 'RBF-0002', dados: { treino: {} }, imagens: { ap: img } },
+    { id: 'rbf-0003', codigo: 'RBF-0003', dados: { treino: {} }, imagens: { ap: 'data:text/html;base64,AAAA' } },
+    { id: 'fup-0001', codigo: 'FUP-0001', dados: { caso: 'FUP-0001' }, imagens: { ap: img } }] };
+  const it = C.treinoEntrada(arq);
+  chk('Treino: entra só caso de base externa com imagem válida, sem repetir', it.length === 2 && it[0].codigo === 'RBF-0001' && it[0].classeBase === '3' && it[0].base === 'Roboflow' && it[1].classeBase === null, it.map(i => i.codigo + ':' + i.classeBase).join(','));
+  chk('Treino: arquivo que não é do app', C.treinoEntrada({ casos: [] }) === null && C.treinoEntrada(null) === null, 'null');
+  chk('Treino: caso do serviço não é de treino; RBF e base-externa são', !C.ehTreino(arq.casos[4]) && C.ehTreino({ codigo: 'rbf-0009' }) && C.ehTreino({ dados: { versao: 'base-externa' } }) && !C.ehTreino({ codigo: 'RBF-12' }), 'ok');
+  const p3 = C.treinoPreenche('3'), pn = C.treinoPreenche('NORMAL'), px = C.treinoPreenche('conflito:1/2');
+  chk('Treino: ponto de partida vem da classe da base, sem luxação', p3.fratura === 'sim' && p3.partes === '3' && p3.lux === null && pn.fratura === 'nao' && px.fratura === null, JSON.stringify(p3));
+  chk('Treino: falta traço e luxação na classe pré-marcada', C.treinoFalta(p3).join('|') === 'quais partes estão fraturadas|a luxação', C.treinoFalta(p3).join(' | '));
+  chk('Treino: completa com traço, partes e luxação; sem fratura só pede luxação; descartar basta', C.treinoFalta({ fratura: 'sim', partes: '2', tracos: ['cc', 'zz'], lux: 'nao' }).length === 0 && C.treinoFalta({ fratura: 'nao', lux: 'anterior' }).length === 0 && C.treinoFalta({ descartar: true }).length === 0 && C.treinoFalta({}).length === 2, 'ok');
+  const l = C.treinoLeitura({ fratura: 'nao', partes: '3', tracos: ['cc'], lux: 'x' });
+  chk('Treino: sem fratura não guarda partes nem traços; valor estranho vira nulo', l.partes === null && l.tracos.length === 0 && l.lux === null, JSON.stringify(l));
+  const s = C.treinoSaida([{ codigo: 'RBF-0001', classeBase: '3', conferido: true, leitura: { fratura: 'sim', partes: '4', tracos: ['tm', 'cc'], lux: 'anterior' }, img: 'x' }], '2026-11-30T00:00:00Z');
+  chk('Treino: exportação leva a classificação e não leva imagem', s.tipo === 'treino' && s.itens[0].leitura.partes === '4' && s.itens[0].leitura.tracos.join(',') === 'cc,tm' && !('img' in s.itens[0]) && !JSON.stringify(s).includes('base64'), JSON.stringify(s.itens[0].leitura));
+}
+chk('versão do app',C.VERSAO === '0.10', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

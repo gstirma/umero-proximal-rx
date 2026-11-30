@@ -145,6 +145,17 @@ def preenche_linha(linha, cod, caso, vistas):
     poe('observacoes', texto_limpo(b.get('obs')))
 
 
+BASES_EXTERNAS = ('RBF',)   # prefixos de tools/base_externa.py: não são casos do serviço
+
+
+def de_base_externa(caso):
+    d = caso.get('dados') if isinstance(caso.get('dados'), dict) else {}
+    for v in (caso.get('codigo'), d.get('caso'), caso.get('id')):
+        if isinstance(v, str) and re.match(r'^(%s)-\d{4}$' % '|'.join(BASES_EXTERNAS), v, re.I):
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description='Traz os casos exportados pelo app para o banco de casos.')
     ap.add_argument('banco')
@@ -165,7 +176,7 @@ def main():
     banco_casos = casos_do_banco(a.banco)
     hoje = datetime.date.today().isoformat()
     marca = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    novos = atualizados = iguais = recusados = 0
+    novos = atualizados = iguais = recusados = externos = 0
     reservados = []
 
     for arq in arquivos:
@@ -185,6 +196,9 @@ def main():
             if not isinstance(caso, dict) or not isinstance(caso.get('id'), str) or not RE_ID.match(caso['id']):
                 recusados += 1
                 print('  caso sem identificador válido: ignorado')
+                continue
+            if de_base_externa(caso):
+                externos += 1
                 continue
             fonte = caso.get('imagens') if isinstance(caso.get('imagens'), dict) else {}
             imgs = {nome: imagem_jpeg(fonte.get(nome)) for nome, _ in VISTAS}
@@ -252,6 +266,9 @@ def main():
         linhas.sort(key=lambda x: x.get('caso') or '')
         grava_planilha(planilha, colunas, linhas)
     print('%scasos novos: %d | atualizados: %d | sem mudança: %d | ignorados: %d' % ('SIMULAÇÃO, nada foi gravado. ' if a.simula else '', novos, atualizados, iguais, recusados))
+    if externos:
+        print('%d caso(s) de base externa (código %s-...) ficaram fora do banco do serviço. Para eles: python tools/base_externa.py volta <pasta da base> <arquivo>'
+              % (externos, '/'.join(BASES_EXTERNAS)))
     if not a.simula and (novos or atualizados):
         print('Agora rode: python tools/confere_casos.py "%s" --folhas' % a.banco)
 

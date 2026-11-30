@@ -6,7 +6,9 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.9)
+## O que o app faz hoje (versão 0.10)
+
+- Tem uma tela "Treino" para classificar casos de bases externas (código `RBF-`) que vão ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Esses casos ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O botão "Treino" só aparece depois de abrir um arquivo de treino, ou pelo endereço terminado em `#treino`. A ida e a volta são com `tools/base_externa.py`.
 
 - Tem uma segunda tela, "Tem fratura?", para o residente em qualquer região: ele marca a própria leitura, depois vê a da IA com as áreas marcadas, e sempre a lista do que mais passa despercebido naquela região e idade. O endereço terminado em `#fratura` abre direto nela.
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
@@ -35,7 +37,7 @@ A sugestão da IA vem do Claude, um modelo de uso geral, e é só um ponto de pa
 |---|---|
 | `app/` | Fonte do app, num único arquivo HTML |
 | `docs/` | Site gerado, servido pelo GitHub Pages |
-| `tools/` | Geração do site, testes, ícones e os programas do banco de casos: `importa_casos.py`, `pagina_para_banco.py`, `caso_para_app.py` e `confere_casos.py` |
+| `tools/` | Geração do site, testes, ícones e os programas do banco de casos: `importa_casos.py`, `pagina_para_banco.py`, `caso_para_app.py` e `confere_casos.py`; e `base_externa.py`, para as bases externas de treino |
 | `ml/` | Plano e programas de treino dos modelos |
 | `servidor/` | O app na Cloudflare: site, sugestão da IA e banco de casos do projeto num endereço só; ver `servidor/LEIA-ME.md` |
 

@@ -159,6 +159,17 @@ details[open]>summary{margin-bottom:8px}
 .modo button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
 .work[data-tab="triagem"] .viewer-col{display:none}
 @media (min-width:900px){.work[data-tab="triagem"]{grid-template-columns:minmax(0,1fr);max-width:900px}}
+.work[data-tab="treino"] .viewer-col{display:none}
+@media (min-width:900px){.work[data-tab="treino"]{grid-template-columns:minmax(0,1fr);max-width:900px}}
+.tnvisor{background:var(--viewer);border-radius:var(--r);overflow:auto;max-height:74vh;text-align:center}
+.tnvisor img{display:inline-block;max-width:100%;max-height:74vh;height:auto;vertical-align:top}
+.tnvisor.amplo img{max-width:none;max-height:none}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 12px/1 var(--font-num);padding:8px 6px;border-radius:6px;min-width:46px;cursor:pointer}
+.chip[data-s="ok"]{background:var(--ok-soft);border-color:var(--ok);color:var(--fg)}
+.chip[data-s="fora"]{background:var(--surface-2);text-decoration:line-through}
+.chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:520px){.modo button{padding:10px 10px;font-size:13px}}
 .trvisor{background:var(--viewer);border-radius:var(--r);overflow:hidden}
 .trvisor canvas{display:block;margin:0 auto;max-width:100%;touch-action:pan-y pinch-zoom}
 .trvisor canvas.tarja{touch-action:none;cursor:crosshair}
@@ -192,6 +203,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
   <div class="modo" role="group" aria-label="O que você quer fazer">
     <button type="button" id="mdUmero" aria-pressed="true">Úmero proximal</button>
     <button type="button" id="mdTriagem" aria-pressed="false">Tem fratura?</button>
+    <button type="button" id="mdTreino" aria-pressed="false" hidden>Treino</button>
   </div>
 
   <nav class="tabs" id="tabsNav" role="tablist" aria-label="Etapas">
@@ -522,6 +534,65 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         </div>
       </div>
 
+      <div id="p-treino" hidden>
+        <div class="card">
+          <h2>Treino: classificar casos para ensinar a máquina</h2>
+          <p class="hint">Casos de bases externas, com código RBF. Ficam só neste aparelho, separados dos casos do serviço, e nunca entram no banco de casos. Para cada um, diga se há fratura, quais partes estão fraturadas, as partes de Neer e a luxação. Exporte a classificação de tempos em tempos.</p>
+          <div class="row">
+            <button class="btn primary" type="button" id="tnAbrir">Abrir arquivo de treino</button>
+            <button class="btn" type="button" id="tnExportar" disabled>Exportar a classificação</button>
+            <input type="file" id="tnFile" accept=".json,application/json" hidden>
+          </div>
+          <p class="hint" id="tnMsg" aria-live="polite"></p>
+        </div>
+        <div class="card" id="tnCaso" hidden>
+          <h2 id="tnTitulo"></h2>
+          <p class="hint" id="tnBase"></p>
+          <div class="row"><button class="btn small" type="button" id="tnAmplia" aria-pressed="false">Ampliar</button></div>
+          <div class="tnvisor" id="tnVisor"><img id="tnImg" alt="Radiografia do caso de treino"></div>
+          <form id="tnForm">
+            <fieldset class="field"><legend>Fratura do úmero proximal?</legend>
+              <div class="seg">
+                <input type="radio" name="tnFx" id="tnfx_s" value="sim"><label for="tnfx_s">Sim</label>
+                <input type="radio" name="tnFx" id="tnfx_n" value="nao"><label for="tnfx_n">Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="field" id="tnTracosBox"><legend>Quais partes estão fraturadas</legend>
+              <div class="checks" id="tnTracos"></div>
+            </fieldset>
+            <fieldset class="field" id="tnPartesBox"><legend>Partes de Neer</legend>
+              <div class="seg">
+                <input type="radio" name="tnPartes" id="tnp_1" value="1"><label for="tnp_1">Uma</label>
+                <input type="radio" name="tnPartes" id="tnp_2" value="2"><label for="tnp_2">Duas</label>
+                <input type="radio" name="tnPartes" id="tnp_3" value="3"><label for="tnp_3">Três</label>
+                <input type="radio" name="tnPartes" id="tnp_4" value="4"><label for="tnp_4">Quatro</label>
+              </div>
+              <small>Uma parte: nenhum segmento desviado mais de 1 cm ou 45°.</small>
+            </fieldset>
+            <fieldset class="field"><legend>Luxação</legend>
+              <div class="seg">
+                <input type="radio" name="tnLux" id="tnl_n" value="nao"><label for="tnl_n">Não</label>
+                <input type="radio" name="tnLux" id="tnl_a" value="anterior"><label for="tnl_a">Anterior</label>
+                <input type="radio" name="tnLux" id="tnl_p" value="posterior"><label for="tnl_p">Posterior</label>
+              </div>
+            </fieldset>
+            <div class="checks">
+              <label for="tnDescarta"><input type="checkbox" id="tnDescarta"> Não serve para treino: não é úmero proximal de adulto, é pós-operatório ou está ilegível</label>
+            </div>
+          </form>
+          <div class="row">
+            <button class="btn" type="button" id="tnAnt">Anterior</button>
+            <button class="btn primary" type="button" id="tnProx">Salvar e próximo</button>
+          </div>
+          <p class="hint" id="tnEstado" aria-live="polite"></p>
+        </div>
+        <div class="card" id="tnListaBox" hidden>
+          <h2>Casos de treino neste aparelho</h2>
+          <p class="hint" id="tnConta"></p>
+          <div class="chips" id="tnLista"></div>
+        </div>
+      </div>
+
       <div id="p-triagem" hidden>
         <div class="card">
           <h2>Tem fratura? Segunda opinião para o residente</h2>
@@ -586,7 +657,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.9';
+  var VERSAO = '0.10';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1439,7 +1510,65 @@ var Core = (function () {
     return out;
   }
 
+  /* ---------- tela Treino: casos de bases externas, separados dos casos do serviço ---------- */
+  var TREINO_PREFIXOS = ['RBF'];
+  var RE_TREINO = new RegExp('^(' + TREINO_PREFIXOS.join('|') + ')-\\d{4}$', 'i');
+  var RE_IMG_TREINO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+=*$/;
+  var TREINO_TRACOS = [{ id: 'cc', nome: 'Colo cirúrgico' }, { id: 'tm', nome: 'Tuberosidade maior' }, { id: 'tme', nome: 'Tuberosidade menor' }, { id: 'ca', nome: 'Colo anatômico' }];
+  /* caso de base externa: nunca entra no banco de casos do serviço */
+  function ehTreino(c) {
+    if (!c || typeof c !== 'object') return false;
+    var d = (c.dados && typeof c.dados === 'object') ? c.dados : {};
+    if (d.versao === 'base-externa' || (d.treino && typeof d.treino === 'object')) return true;
+    return [c.codigo, d.caso, c.id].some(function (v) { return typeof v === 'string' && RE_TREINO.test(v); });
+  }
+  function treinoClasse(v) { return ['NORMAL', '1', '2', '3', '4'].indexOf(v) >= 0 ? v : null; }
+  /* arquivo de treino -> itens com imagem; null se não for arquivo do app */
+  function treinoEntrada(o) {
+    if (!o || typeof o !== 'object' || o.app !== 'umero-proximal-rx' || !Array.isArray(o.casos)) return null;
+    var out = [], vistos = {};
+    o.casos.slice(0, 1000).forEach(function (c) {
+      if (!ehTreino(c)) return;
+      var d = (c.dados && typeof c.dados === 'object') ? c.dados : {}, cod = typeof c.codigo === 'string' ? c.codigo : d.caso;
+      if (typeof cod !== 'string' || !RE_TREINO.test(cod) || vistos[cod.toUpperCase()]) return;
+      var img = c.imagens && c.imagens.ap;
+      if (typeof img !== 'string' || img.length > 12e6 || !RE_IMG_TREINO.test(img)) return;
+      var t = (d.treino && typeof d.treino === 'object') ? d.treino : {};
+      cod = cod.toUpperCase(); vistos[cod] = true;
+      out.push({ id: cod, codigo: cod, base: iaTxt(t.base, 80), classeBase: treinoClasse(t.classeBase), nota: iaTxt(t.obs, 160), img: img });
+    });
+    return out;
+  }
+  /* leitura do médico, só com valores válidos */
+  function treinoLeitura(r) {
+    r = (r && typeof r === 'object') ? r : {};
+    var fx = iaUm(r.fratura, ['sim', 'nao']), tr = Array.isArray(r.tracos) ? r.tracos : [];
+    return { fratura: fx, partes: fx === 'sim' ? iaUm(r.partes, ['1', '2', '3', '4']) : null,
+      tracos: fx === 'sim' ? TREINO_TRACOS.map(function (t) { return t.id; }).filter(function (id) { return tr.indexOf(id) >= 0; }) : [],
+      lux: iaUm(r.lux, ['nao', 'anterior', 'posterior']), descartar: r.descartar === true };
+  }
+  /* o que falta para a classificação valer; lista vazia = completa */
+  function treinoFalta(r) {
+    var l = treinoLeitura(r), f = [];
+    if (l.descartar) return f;
+    if (!l.fratura) f.push('se há fratura');
+    if (l.fratura === 'sim' && !l.tracos.length) f.push('quais partes estão fraturadas');
+    if (l.fratura === 'sim' && !l.partes) f.push('as partes de Neer');
+    if (!l.lux) f.push('a luxação');
+    return f;
+  }
+  /* ponto de partida: a classe que veio da base, sem luxação nem traços */
+  function treinoPreenche(classeBase) {
+    var c = treinoClasse(classeBase);
+    return { fratura: c === 'NORMAL' ? 'nao' : (c ? 'sim' : null), partes: (c && c !== 'NORMAL') ? c : null, tracos: [], lux: null, descartar: false };
+  }
+  function treinoSaida(itens, quando) {
+    return { app: 'umero-proximal-rx', tipo: 'treino', versao: VERSAO, exportado: quando,
+      itens: (itens || []).map(function (i) { return { codigo: i.codigo, base: i.base || '', classeBase: treinoClasse(i.classeBase), conferido: i.conferido === true, alterado: i.alterado || null, leitura: treinoLeitura(i.leitura) }; }) };
+  }
+
   return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2,
+    TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TRIAGEM_REGIOES: TRIAGEM_REGIOES, TRIAGEM_IDADE: TRIAGEM_IDADE, TRIAGEM_REGRAS: TRIAGEM_REGRAS, regiaoTriagem: regiaoTriagem, iaPerguntaTriagem: iaPerguntaTriagem, iaLeTriagem: iaLeTriagem, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
@@ -2071,11 +2200,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   function go(tab) {
     $('work').setAttribute('data-tab', tab);
     ['pontos', 'achados', 'paciente', 'resultado', 'casos'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
-    var tri = tab === 'triagem';
-    $('p-triagem').hidden = !tri; $('tabsNav').hidden = tri;
-    $('mdUmero').setAttribute('aria-pressed', tri ? 'false' : 'true'); $('mdTriagem').setAttribute('aria-pressed', tri ? 'true' : 'false');
-    try { history.replaceState(null, '', tri ? '#fratura' : location.pathname + location.search); } catch (e) {}
+    var tri = tab === 'triagem', tn = tab === 'treino';
+    $('p-triagem').hidden = !tri; $('p-treino').hidden = !tn; $('tabsNav').hidden = tri || tn;
+    $('mdUmero').setAttribute('aria-pressed', (tri || tn) ? 'false' : 'true'); $('mdTriagem').setAttribute('aria-pressed', tri ? 'true' : 'false'); $('mdTreino').setAttribute('aria-pressed', tn ? 'true' : 'false');
+    if (tn) $('mdTreino').hidden = false;
+    try { history.replaceState(null, '', tri ? '#fratura' : (tn ? '#treino' : location.pathname + location.search)); } catch (e) {}
     if (tri) { trChecklist(); trEstado(); requestAnimationFrame(trDesenha); }
+    if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
     if (tab === 'pontos') requestAnimationFrame(resize);
   }
@@ -2610,9 +2741,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     return saveNow().then(function () { return lerTexto(arq); }).then(function (t) {
       var o = JSON.parse(t);
       if (!o || o.app !== 'umero-proximal-rx' || !Array.isArray(o.casos)) throw new Error('formato');
-      var seq = Promise.resolve(), feitos = [], agora = new Date().toISOString(), pulados = 0;
+      var seq = Promise.resolve(), feitos = [], agora = new Date().toISOString(), pulados = 0, treino = 0;
       o.casos.slice(0, 500).forEach(function (c) {
         if (!c || typeof c !== 'object') return;
+        if (C.ehTreino(c)) { treino++; return; }   // base externa: só na tela Treino
         var id = (typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id)) ? c.id : novoId(), src = (c.imagens && typeof c.imagens === 'object') ? c.imagens : {}, imgs = {};
         VS.forEach(function (v) { var u = src[VN[v]]; if (typeof u === 'string' && u.length < 12e6 && RE_IMG.test(u)) imgs[v] = u; });
         var vs = VS.filter(function (v) { return !!imgs[v]; }); if (!vs.length) return;
@@ -2624,7 +2756,7 @@ if (typeof module !== 'undefined') module.exports = Core;
             vistas: vs, nPontos: (d.pontos && typeof d.pontos === 'object') ? Object.keys(d.pontos).length : 0, nCaixas: Array.isArray(d.regioes) ? d.regioes.length : 0, mini: miniDe(c0), dados: d }, imgs);
         }).then(function () { feitos.push(id); }, function () {});
       });
-      return seq.then(function () { feitos.pulados = pulados; return feitos; });
+      return seq.then(function () { feitos.pulados = pulados; feitos.treino = treino; return feitos; });
     });
   }
 
@@ -2686,7 +2818,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var arq = e.target.files && e.target.files[0], msg = $('casosMsg'); e.target.value = ''; if (!arq) return;
     importFile(arq).then(function (feitos) {
       var fora = feitos.pulados ? ' ' + qt(feitos.pulados, 'caso ficou', 'casos ficaram') + ' de fora por não ter a confirmação de que as imagens não identificam o paciente.' : '';
-      if (!feitos.length) { msg.textContent = (feitos.pulados ? 'Nenhum caso trazido.' : 'O arquivo não tem caso com imagem que o app reconheça.') + fora; return renderCasos(); }
+      if (feitos.treino) { fora += ' ' + qt(feitos.treino, 'caso de treino ficou', 'casos de treino ficaram') + ' de fora: eles não entram no banco do serviço. Abra este arquivo na tela Treino.'; $('mdTreino').hidden = false; }
+      if (!feitos.length) { msg.textContent = (feitos.pulados || feitos.treino ? 'Nenhum caso trazido.' : 'O arquivo não tem caso com imagem que o app reconheça.') + fora; return renderCasos(); }
       msg.textContent = (feitos.length === 1 ? 'Caso aberto do arquivo.' : feitos.length + ' casos trazidos do arquivo.') + fora;
       var alvo = feitos.length === 1 ? feitos[0] : (feitos.indexOf(S.caseId) >= 0 ? S.caseId : null);
       if (!alvo) return renderCasos();
@@ -2853,8 +2986,151 @@ if (typeof module !== 'undefined') module.exports = Core;
   function trGuarda() { try { localStorage.setItem('uprx-triagem', JSON.stringify({ regiao: $('trRegiao').value, idade: radio('trIdade') })); } catch (e) {} }
   $('trIA').addEventListener('click', trPede);
   $('trIAStop').addEventListener('click', function () { if (TR.rodando) { try { TR.rodando.abort(); } catch (e) {} } });
+  /* ---------- tela Treino: banco próprio no aparelho, separado do banco de casos ---------- */
+  var TN = { db: null, itens: [], i: -1, pedido: null };
+  function tnOpen() {
+    if (TN.db) return Promise.resolve(TN.db);
+    return new Promise(function (ok, no) {
+      var r;
+      try { r = window.indexedDB.open('uprx-treino', 1); } catch (e) { no(e); return; }
+      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('itens')) d.createObjectStore('itens', { keyPath: 'id' }); if (!d.objectStoreNames.contains('imagens')) d.createObjectStore('imagens'); };
+      r.onsuccess = function () { TN.db = r.result; ok(TN.db); };
+      r.onerror = function () { no(r.error || new Error('sem banco')); };
+    });
+  }
+  function tnTx(mode, fn) {
+    return tnOpen().then(function (d) {
+      return new Promise(function (ok, no) {
+        var t = d.transaction(['itens', 'imagens'], mode), out = {};
+        t.oncomplete = function () { ok(out.v); };
+        t.onerror = function () { no(t.error || new Error('erro no banco')); };
+        t.onabort = function () { no(t.error || new Error('gravação interrompida')); };
+        fn(t.objectStore('itens'), t.objectStore('imagens'), out);
+      });
+    });
+  }
+  function tnLista() { return tnTx('readonly', function (s, i, out) { var r = s.getAll(); r.onsuccess = function () { out.v = (r.result || []).sort(function (a, b) { return a.codigo < b.codigo ? -1 : 1; }); }; }); }
+  function tnImagem(id) { return tnTx('readonly', function (s, i, out) { var r = i.get(id); r.onsuccess = function () { out.v = r.result || null; }; }); }
+  function tnGrava(it) { return tnTx('readwrite', function (s) { s.put(it); }); }
+  function tnImporta(novos) {
+    return tnTx('readwrite', function (s, im, out) {
+      out.v = { novos: 0, mantidos: 0 };
+      novos.forEach(function (n) {
+        var q = s.get(n.id);
+        q.onsuccess = function () {
+          var a = q.result;
+          if (a) { out.v.mantidos++; a.base = n.base || a.base; a.classeBase = n.classeBase; a.nota = n.nota; s.put(a); }   // a classificação feita fica
+          else { out.v.novos++; s.put({ id: n.id, codigo: n.codigo, base: n.base, classeBase: n.classeBase, nota: n.nota, leitura: C.treinoPreenche(n.classeBase), conferido: false, alterado: null }); }
+          im.put(n.img, n.id);
+        };
+      });
+    });
+  }
+  function tnNomeClasse(c) { return c === 'NORMAL' ? 'sem fratura' : (c ? qt(+c, 'parte', 'partes') : 'em conflito ou desconhecida'); }
+  function tnProximo(k) { var j; for (j = k + 1; j < TN.itens.length; j++) if (!TN.itens[j].conferido) return j; for (j = 0; j < k; j++) if (!TN.itens[j].conferido) return j; return -1; }
+  function tnConta() {
+    var n = TN.itens.length, ok = TN.itens.filter(function (x) { return x.conferido; }).length;
+    $('tnConta').textContent = n ? ok + ' de ' + n + ' classificados. Verde: classificado. Riscado: não serve para treino.' : '';
+    $('tnExportar').disabled = !ok;
+  }
+  function tnChips() {
+    var box = $('tnLista'); box.textContent = '';
+    TN.itens.forEach(function (it, k) {
+      var fora = it.conferido && C.treinoLeitura(it.leitura).descartar;
+      var b = el('button', { type: 'button', 'class': 'chip', 'data-k': String(k), text: it.codigo.replace(/^[A-Z]+-/, ''), 'aria-label': it.codigo + (it.conferido ? (fora ? ', não serve' : ', classificado') : ', a classificar') });
+      if (it.conferido) b.setAttribute('data-s', fora ? 'fora' : 'ok');
+      if (k === TN.i) b.setAttribute('aria-current', 'true');
+      box.appendChild(b);
+    });
+  }
+  function tnLe() {
+    return C.treinoLeitura({ fratura: radio('tnFx'), partes: radio('tnPartes'), lux: radio('tnLux'), descartar: $('tnDescarta').checked,
+      tracos: C.TREINO_TRACOS.filter(function (t) { return $('tnt_' + t.id).checked; }).map(function (t) { return t.id; }) });
+  }
+  function tnAjusta() {
+    var fx = radio('tnFx'), fora = $('tnDescarta').checked, it = TN.itens[TN.i], falta = C.treinoFalta(tnLe());
+    $('tnTracosBox').disabled = fora || fx !== 'sim'; $('tnPartesBox').disabled = fora || fx !== 'sim';
+    $('tnEstado').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : (it && it.conferido ? 'Classificado.' : 'Pronto para salvar.');
+  }
+  function tnEscreve(l) {
+    l = C.treinoLeitura(l);
+    setRadio('tnFx', l.fratura); setRadio('tnPartes', l.partes); setRadio('tnLux', l.lux);
+    C.TREINO_TRACOS.forEach(function (t) { $('tnt_' + t.id).checked = l.tracos.indexOf(t.id) >= 0; });
+    $('tnDescarta').checked = l.descartar;
+    tnAjusta();
+  }
+  function tnMostraItem(k) {
+    if (k < 0 || k >= TN.itens.length) return;
+    TN.i = k; var it = TN.itens[k], pedido = TN.pedido = it.id;
+    $('tnCaso').hidden = false;
+    $('tnTitulo').textContent = it.codigo + ' (' + (k + 1) + ' de ' + TN.itens.length + ')';
+    $('tnBase').textContent = (it.base ? it.base + '. ' : '') + 'Classe que veio da base: ' + tnNomeClasse(it.classeBase) + (it.conferido ? '.' : ', ainda não conferida.') + (it.nota ? ' ' + it.nota : '');
+    tnEscreve(it.leitura);
+    $('tnAnt').disabled = k === 0;
+    $('tnImg').removeAttribute('src');
+    tnImagem(it.id).then(function (u) { if (TN.pedido === pedido && typeof u === 'string' && RE_IMG.test(u)) $('tnImg').src = u; }, function () {});
+    tnChips();
+  }
+  function tnCarrega(abre) {
+    return tnLista().then(function (l) {
+      TN.itens = l;
+      if (l.length) $('mdTreino').hidden = false;
+      $('tnListaBox').hidden = !l.length; tnConta(); tnChips();
+      if (!l.length) { $('tnCaso').hidden = true; TN.i = -1; return; }
+      if (abre || TN.i < 0 || TN.i >= l.length) { var k = tnProximo(-1); tnMostraItem(k >= 0 ? k : 0); } else tnMostraItem(TN.i);
+    }, function () { $('tnMsg').textContent = 'Este endereço não deixa o app guardar casos de treino no aparelho. Abra o app pelo site.'; $('tnAbrir').disabled = true; });
+  }
+  function tnSalva(avanca) {
+    var it = TN.itens[TN.i]; if (!it) return Promise.resolve(false);
+    var l = tnLe(), falta = C.treinoFalta(l);
+    if (falta.length) { $('tnEstado').textContent = 'Falta: ' + falta.join(', ') + '.'; return Promise.resolve(false); }
+    it.leitura = l; it.conferido = true; it.alterado = new Date().toISOString();
+    return tnGrava(it).then(function () {
+      tnConta();
+      var prox = avanca ? tnProximo(TN.i) : TN.i;
+      if (prox >= 0) tnMostraItem(prox);
+      else { tnChips(); tnAjusta(); $('tnEstado').textContent = 'Todos os casos de treino deste aparelho estão classificados. Exporte a classificação.'; }
+      return true;
+    }, function () { $('tnEstado').textContent = 'Não consegui salvar neste aparelho.'; return false; });
+  }
+  C.TREINO_TRACOS.forEach(function (t) { $('tnTracos').appendChild(el('label', { 'for': 'tnt_' + t.id }, el('input', { type: 'checkbox', id: 'tnt_' + t.id }), document.createTextNode(' ' + t.nome))); });
+  $('tnForm').addEventListener('submit', function (e) { e.preventDefault(); });
+  $('tnForm').addEventListener('change', function () {
+    var it = TN.itens[TN.i]; if (!it) return;
+    it.leitura = tnLe(); if (it.conferido && C.treinoFalta(it.leitura).length) it.conferido = false;   // rascunho fica guardado
+    it.alterado = new Date().toISOString(); tnAjusta();
+    tnGrava(it).then(function () { tnConta(); tnChips(); }, function () { $('tnEstado').textContent = 'Não consegui salvar neste aparelho.'; });
+  });
+  $('tnProx').addEventListener('click', function () { tnSalva(true).then(function (ok) { if (ok) $('tnCaso').scrollIntoView({ block: 'start' }); }); });
+  $('tnAnt').addEventListener('click', function () { if (TN.i > 0) tnMostraItem(TN.i - 1); });
+  $('tnLista').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) { tnMostraItem(+b.getAttribute('data-k')); $('tnCaso').scrollIntoView({ block: 'start' }); } });
+  $('tnAmplia').addEventListener('click', function () { var on = !$('tnVisor').classList.contains('amplo'); $('tnVisor').classList.toggle('amplo', on); $('tnAmplia').setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  $('tnAbrir').addEventListener('click', function () { $('tnFile').click(); });
+  $('tnFile').addEventListener('change', function (e) {
+    var arq = e.target.files && e.target.files[0], msg = $('tnMsg'); e.target.value = ''; if (!arq) return;
+    msg.textContent = 'Lendo o arquivo...';
+    lerTexto(arq).then(function (t) {
+      var itens = C.treinoEntrada(JSON.parse(t));
+      if (itens === null) throw new Error('formato');
+      if (!itens.length) { msg.textContent = 'Esse arquivo não tem caso de treino. Casos do serviço abrem na aba Casos, em Úmero proximal.'; return; }
+      return tnImporta(itens).then(function (r) {
+        msg.textContent = qt(itens.length, 'caso de treino trazido', 'casos de treino trazidos') + (r.mantidos ? '; ' + qt(r.mantidos, 'já estava', 'já estavam') + ' aqui e a classificação feita foi mantida' : '') + '.';
+        return tnCarrega(true);
+      });
+    }).then(null, function () { msg.textContent = 'Não consegui ler esse arquivo. Ele precisa ser um arquivo de treino preparado para este app.'; });
+  });
+  $('tnExportar').addEventListener('click', function () {
+    var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; }, n = TN.itens.filter(function (x) { return x.conferido; }).length;
+    var nome = 'uprx-treino-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+    baixa(new Blob([JSON.stringify(C.treinoSaida(TN.itens, d.toISOString()))], { type: 'application/json' }), nome).then(function (como) {
+      $('tnMsg').textContent = como === 'cancelado' ? 'Exportação cancelada.' : 'Arquivo ' + nome + ' gerado com ' + qt(n, 'caso classificado', 'casos classificados') + '. Mande esse arquivo para o banco de treino no HD.';
+    });
+  });
+  tnLista().then(function (l) { if (l.length) $('mdTreino').hidden = false; }, function () {});
+
   $('mdUmero').addEventListener('click', function () { go('pontos'); });
   $('mdTriagem').addEventListener('click', function () { go('triagem'); });
+  $('mdTreino').addEventListener('click', function () { go('treino'); });
   window.addEventListener('resize', function () { if (!$('p-triagem').hidden) trDesenha(); });
 
   var tt = $('tTable'); C.LIMIARES.forEach(function (r) { tt.appendChild(el('tr', {}, el('td', { text: r[0] }), el('td', { 'class': 'num', text: r[1] }), el('td', { text: r[2] }))); });
@@ -2874,6 +3150,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (id && S.sample) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
   }).then(function () { refresh(); if (!$('p-triagem').hidden) trEstado(); });
   if (location.hash === '#fratura') go('triagem');
+  if (location.hash === '#treino') go('treino');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
     if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; S.im.ax.img = SAMPLE.ax; }

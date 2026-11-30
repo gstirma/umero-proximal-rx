@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.9';
+  var VERSAO = '0.10';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -857,7 +857,65 @@ var Core = (function () {
     return out;
   }
 
+  /* ---------- tela Treino: casos de bases externas, separados dos casos do serviço ---------- */
+  var TREINO_PREFIXOS = ['RBF'];
+  var RE_TREINO = new RegExp('^(' + TREINO_PREFIXOS.join('|') + ')-\\d{4}$', 'i');
+  var RE_IMG_TREINO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+=*$/;
+  var TREINO_TRACOS = [{ id: 'cc', nome: 'Colo cirúrgico' }, { id: 'tm', nome: 'Tuberosidade maior' }, { id: 'tme', nome: 'Tuberosidade menor' }, { id: 'ca', nome: 'Colo anatômico' }];
+  /* caso de base externa: nunca entra no banco de casos do serviço */
+  function ehTreino(c) {
+    if (!c || typeof c !== 'object') return false;
+    var d = (c.dados && typeof c.dados === 'object') ? c.dados : {};
+    if (d.versao === 'base-externa' || (d.treino && typeof d.treino === 'object')) return true;
+    return [c.codigo, d.caso, c.id].some(function (v) { return typeof v === 'string' && RE_TREINO.test(v); });
+  }
+  function treinoClasse(v) { return ['NORMAL', '1', '2', '3', '4'].indexOf(v) >= 0 ? v : null; }
+  /* arquivo de treino -> itens com imagem; null se não for arquivo do app */
+  function treinoEntrada(o) {
+    if (!o || typeof o !== 'object' || o.app !== 'umero-proximal-rx' || !Array.isArray(o.casos)) return null;
+    var out = [], vistos = {};
+    o.casos.slice(0, 1000).forEach(function (c) {
+      if (!ehTreino(c)) return;
+      var d = (c.dados && typeof c.dados === 'object') ? c.dados : {}, cod = typeof c.codigo === 'string' ? c.codigo : d.caso;
+      if (typeof cod !== 'string' || !RE_TREINO.test(cod) || vistos[cod.toUpperCase()]) return;
+      var img = c.imagens && c.imagens.ap;
+      if (typeof img !== 'string' || img.length > 12e6 || !RE_IMG_TREINO.test(img)) return;
+      var t = (d.treino && typeof d.treino === 'object') ? d.treino : {};
+      cod = cod.toUpperCase(); vistos[cod] = true;
+      out.push({ id: cod, codigo: cod, base: iaTxt(t.base, 80), classeBase: treinoClasse(t.classeBase), nota: iaTxt(t.obs, 160), img: img });
+    });
+    return out;
+  }
+  /* leitura do médico, só com valores válidos */
+  function treinoLeitura(r) {
+    r = (r && typeof r === 'object') ? r : {};
+    var fx = iaUm(r.fratura, ['sim', 'nao']), tr = Array.isArray(r.tracos) ? r.tracos : [];
+    return { fratura: fx, partes: fx === 'sim' ? iaUm(r.partes, ['1', '2', '3', '4']) : null,
+      tracos: fx === 'sim' ? TREINO_TRACOS.map(function (t) { return t.id; }).filter(function (id) { return tr.indexOf(id) >= 0; }) : [],
+      lux: iaUm(r.lux, ['nao', 'anterior', 'posterior']), descartar: r.descartar === true };
+  }
+  /* o que falta para a classificação valer; lista vazia = completa */
+  function treinoFalta(r) {
+    var l = treinoLeitura(r), f = [];
+    if (l.descartar) return f;
+    if (!l.fratura) f.push('se há fratura');
+    if (l.fratura === 'sim' && !l.tracos.length) f.push('quais partes estão fraturadas');
+    if (l.fratura === 'sim' && !l.partes) f.push('as partes de Neer');
+    if (!l.lux) f.push('a luxação');
+    return f;
+  }
+  /* ponto de partida: a classe que veio da base, sem luxação nem traços */
+  function treinoPreenche(classeBase) {
+    var c = treinoClasse(classeBase);
+    return { fratura: c === 'NORMAL' ? 'nao' : (c ? 'sim' : null), partes: (c && c !== 'NORMAL') ? c : null, tracos: [], lux: null, descartar: false };
+  }
+  function treinoSaida(itens, quando) {
+    return { app: 'umero-proximal-rx', tipo: 'treino', versao: VERSAO, exportado: quando,
+      itens: (itens || []).map(function (i) { return { codigo: i.codigo, base: i.base || '', classeBase: treinoClasse(i.classeBase), conferido: i.conferido === true, alterado: i.alterado || null, leitura: treinoLeitura(i.leitura) }; }) };
+  }
+
   return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2,
+    TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TRIAGEM_REGIOES: TRIAGEM_REGIOES, TRIAGEM_IDADE: TRIAGEM_IDADE, TRIAGEM_REGRAS: TRIAGEM_REGRAS, regiaoTriagem: regiaoTriagem, iaPerguntaTriagem: iaPerguntaTriagem, iaLeTriagem: iaLeTriagem, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
