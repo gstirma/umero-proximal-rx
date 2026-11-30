@@ -20,6 +20,28 @@ O GitHub continua guardando o código. A conta gratuita da Cloudflare não pede 
 
 Sem código, o site funciona como antes: sem IA, com os casos guardados só no aparelho.
 
+## Tela Treino: especialistas classificam os mesmos casos
+
+Para ensinar a máquina, os especialistas em ombro (e residentes de ombro) leem os mesmos casos de bases externas (código `RBF-`), cada um sozinho:
+
+1. O especialista abre `https://<endereço>/#treino` e digita o código que recebeu. O código diz quem ele é.
+2. Os casos aparecem um a um, sem pré-marcação. Ele responde: fratura sim ou não, quais partes estão fraturadas, partes de Neer e luxação (ou "não serve para treino"), e toca em "Salvar e próximo". A resposta vai na hora para o banco do projeto (D1). Sem internet, fica no aparelho e vai na próxima vez.
+3. Pode parar e continuar depois, em qualquer aparelho, com o mesmo código.
+4. Cada um vê só as próprias respostas. As imagens dos casos de treino ficam no KV e só saem para quem tem código.
+
+Os casos de treino entram pelo wrangler, deste computador (a pasta do HD tem as imagens já limpas):
+
+    python tools/base_externa.py para-cloudflare D:/UmeroProximalRX/datasets/roboflow_umero_partes/limpa --nome "Roboflow humerus-f8eju"
+    npx wrangler kv bulk put "<pasta>/para_cloudflare/imagens_kv.json" --binding FOTOS --remote
+    npx wrangler d1 execute umero-proximal-rx-casos --remote --file "<pasta>/para_cloudflare/casos_d1.sql"
+
+As respostas voltam para o HD, e o consenso sai por maioria:
+
+    python tools/base_externa.py baixar D:/UmeroProximalRX/datasets/roboflow_umero_partes/limpa
+    python tools/base_externa.py consenso D:/UmeroProximalRX/datasets/roboflow_umero_partes/limpa
+
+A tela Treino não precisa da chave da IA: dá para publicar só com os códigos.
+
 ## Segurança
 
 - A chave da IA fica só no servidor. O site nunca a recebe.
@@ -31,17 +53,17 @@ Sem código, o site funciona como antes: sem IA, com os casos guardados só no a
 ## Testar neste computador, sem conta e sem custo
 
     npm install
-    npm run teste                       40 testes do servidor, com IA, D1 e KV simulados
+    npm run teste                       testes do servidor (casos, IA e tela Treino), com IA, D1 e KV simulados
     node teste_local.mjs --serve        o site e o servidor em http://localhost:8770 (códigos de teste no próprio arquivo)
 
-Também foi conferido no simulador oficial da Cloudflare (`npx wrangler dev`) e com `npx wrangler deploy --dry-run`.
+Também foi conferido no simulador oficial da Cloudflare (`npx wrangler dev`) e com `npx wrangler deploy --dry-run`. A tela Treino foi conferida no simulador com os 239 casos carregados pelo `kv bulk put --local` e `d1 execute --local`: entrada com código, resposta, retomada e `base_externa.py baixar --local`.
 
 ## Publicar (uma vez, uns 15 minutos)
 
 O que só o responsável pelo projeto pode fazer:
 
 1. **Conta na Cloudflare** (dash.cloudflare.com), gratuita.
-2. **Chave da IA** no Console da Anthropic (platform.claude.com): pôr crédito, criar a chave e definir um **limite de gasto mensal**. A chave é um segredo: não vai para o repositório, para o site nem para conversas.
+2. **Chave da IA** (opcional; a tela Treino não precisa) no Console da Anthropic (platform.claude.com): pôr crédito, criar a chave e definir um **limite de gasto mensal**. A chave é um segredo: não vai para o repositório, para o site nem para conversas.
 3. **Códigos de acesso**: um para cada colega, no formato `nome:codigo`, e um de administrador.
 
 Depois, nesta pasta:
@@ -53,6 +75,8 @@ Depois, nesta pasta:
     npx wrangler secret put CODIGO_ADMIN        seu-nome:codigo-de-administrador
 
 O endereço sai no formato `https://umero-proximal-rx.<sua-conta>.workers.dev`. Um domínio próprio pode ser ligado depois, no painel da Cloudflare.
+
+**Publicado em 30/11/2026.** O banco (D1) e o espaço das imagens (KV) foram criados no primeiro deploy, e os identificadores estão no `wrangler.toml`. Os códigos foram sorteados por um programa e gravados direto no servidor e em `D:\UmeroProximalRX\acesso\codigos_de_acesso.txt` (10 leitores, `leitor01` a `leitor10`, e o administrador); o assistente não os viu. Para trocar ou acrescentar leitores, regrave a lista inteira com `secret put CODIGOS`. Neste computador o PowerShell bloqueia o `npx`: use `npx.cmd` (por exemplo, `npx.cmd wrangler deploy`).
 
 Se o `deploy` não criar o banco sozinho, crie com `npx wrangler d1 create umero-proximal-rx-casos` e `npx wrangler kv namespace create FOTOS` e copie os identificadores que aparecerem para o `wrangler.toml`.
 

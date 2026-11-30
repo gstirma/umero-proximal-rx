@@ -6,9 +6,9 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.10)
+## O que o app faz hoje (versão 0.11)
 
-- Tem uma tela "Treino" para classificar casos de bases externas (código `RBF-`) que vão ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Esses casos ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O botão "Treino" só aparece depois de abrir um arquivo de treino, ou pelo endereço terminado em `#treino`. A ida e a volta são com `tools/base_externa.py`.
+- Tem uma tela "Treino" em que especialistas em ombro classificam, cada um sozinho, os mesmos casos de bases externas (código `RBF-`) para ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Cada leitor informa o nome, e a classificação exportada leva esse nome. Os casos vêm sem pré-marcação. Ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O endereço terminado em `#treino` abre direto nela. No servidor do projeto (Cloudflare), o especialista entra com o código, os casos vêm do servidor e cada resposta é gravada lá; sem servidor, os casos entram por arquivo e as respostas saem por arquivo. Lotes, envio à Cloudflare, respostas e consenso (maioria dos leitores, kappa de Fleiss e de Cohen) com `tools/base_externa.py`; ver `servidor/LEIA-ME.md`.
 
 - Tem uma segunda tela, "Tem fratura?", para o residente em qualquer região: ele marca a própria leitura, depois vê a da IA com as áreas marcadas, e sempre a lista do que mais passa despercebido naquela região e idade. O endereço terminado em `#fratura` abre direto nela.
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.

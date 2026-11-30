@@ -199,6 +199,39 @@ if (process.argv.includes("--serve")) {
   confere("banco: sem D1 ligado, avisa que está indisponível", r.status === 503 && r.json.erro === "indisponivel", r.json.erro);
   r = await pede("/api/casos/listar", { codigo: "codigo-teste-1" }, { env: { ...env, CODIGOS: "", CODIGO_ADMIN: "" } });
   confere("sem nenhum código configurado, nada funciona", r.status === 503, r.json.erro);
+
+  /* casos de treino: os mesmos casos para todos, uma resposta por leitor */
+  r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" });
+  confere("treino: sem casos carregados, lista vazia", r.status === 200 && r.json.ok && r.json.casos.length === 0 && r.json.leitor === "ana", JSON.stringify(r.json));
+  for (const [cod, img] of [["RBF-0001", imagem], ["RBF-0002", imagem2]]) {
+    env.DB.db.prepare("INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado) VALUES (?, ?, ?, ?, ?, ?, ?)").run(cod, "Base de teste", cod === "RBF-0002" ? "orientação incerta" : "", 640, 800, "treino/" + cod, "2026-11-30");
+    await env.FOTOS.put("treino/" + cod, Buffer.from(img, "base64"));
+  }
+  r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" });
+  confere("treino: lista os casos, sem imagem e sem resposta ainda", r.json.casos.length === 2 && r.json.casos[1].obs === "orientação incerta" && r.json.respostas.length === 0 && !JSON.stringify(r.json).includes("/9j/"), r.json.casos.map((c) => c.codigo).join(","));
+  r = await pede("/api/treino/imagem", { codigo: "codigo-teste-2", caso: "RBF-0002" });
+  confere("treino: imagem do caso volta igual", r.status === 200 && r.json.imagem === imagem2, r.json.imagem && r.json.imagem.slice(0, 8));
+  r = await pede("/api/treino/imagem", { codigo: "codigo-teste-2", caso: "../x" });
+  const r2 = await pede("/api/treino/imagem", { codigo: "codigo-teste-2", caso: "RBF-0099" });
+  confere("treino: caso inválido ou inexistente", r.status === 400 && r2.status === 404, r.json.erro + " | " + r2.json.erro);
+  r = await pede("/api/treino/imagem", { codigo: "errado-123", caso: "RBF-0001" });
+  confere("treino: sem código não vê imagem", r.status === 401, r.json.erro);
+  const leituraA = { fratura: "sim", partes: "3", tracos: ["cc", "tm", "zz"], lux: "nao" };
+  r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "RBF-0001", leitura: leituraA, conferido: true });
+  const rb = await pede("/api/treino/responder", { codigo: "codigo-teste-2", caso: "RBF-0001", leitura: { fratura: "sim", partes: "4", tracos: ["cc", "tm", "tme"], lux: "anterior" }, conferido: true });
+  confere("treino: duas leitoras respondem o mesmo caso", r.json.ok && rb.json.ok, JSON.stringify(r.json));
+  r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "RBF-0002", leitura: { fratura: "sim", partes: "2" }, conferido: true });
+  confere("treino: resposta incompleta não vale como conferida", r.status === 400 && r.json.erro === "incompleto", r.json.erro);
+  r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "RBF-0099", leitura: leituraA, conferido: true });
+  confere("treino: caso que não existe", r.status === 404, r.json.erro);
+  r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "RBF-0001", leitura: { ...leituraA, partes: "2" }, conferido: true });
+  const la = await pede("/api/treino/lista", { codigo: "codigo-teste-1" });
+  confere("treino: responder de novo troca a resposta; cada um vê só a sua", la.json.respostas.length === 1 && la.json.respostas[0].leitura.partes === "2" && la.json.respostas[0].leitura.tracos.join(",") === "cc,tm", JSON.stringify(la.json.respostas));
+  r = await pede("/api/treino/respostas", { codigo: "codigo-teste-2" });
+  const radm = await pede("/api/treino/respostas", { codigo: "admin-teste-9" });
+  confere("treino: leitor baixa só as suas; administrador baixa todas, no formato da tela Treino", r.json.itens.length === 1 && r.json.itens[0].leitor === "bruno" && radm.json.tipo === "treino" && radm.json.app === "umero-proximal-rx" && radm.json.itens.length === 2 && radm.json.itens.map((i) => i.leitor).join(",") === "ana,bruno" && radm.json.itens[0].base === "Base de teste", radm.json.itens.map((i) => i.codigo + ":" + i.leitor + ":" + i.leitura.partes).join(" "));
+  r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" }, { env: { ...env, FOTOS: undefined } });
+  confere("treino: sem KV ligado, avisa que está indisponível", r.status === 503, r.json.erro);
   console.log(falhas ? falhas + " FALHAS" : "TUDO OK");
   anthropicDeMentira.close();
   process.exitCode = falhas ? 1 : 0;

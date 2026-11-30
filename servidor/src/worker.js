@@ -10,7 +10,12 @@
 //   POST /api/casos/abrir     um caso com as imagens
 //   POST /api/casos/apagar
 //   POST /api/casos/marcar    marca casos como exportados para o banco do HD
+//   POST /api/treino/lista    casos de treino (bases externas) e as respostas de quem pediu
+//   POST /api/treino/imagem   a imagem de um caso de treino
+//   POST /api/treino/responder grava a classificação de quem pediu para um caso de treino
+//   POST /api/treino/respostas todas as respostas (administrador) ou as suas, no formato da tela Treino
 // O código de acesso vai sempre no corpo do pedido, nunca no endereço.
+// Os casos de treino entram pelo wrangler (tools/base_externa.py para-cloudflare), não por este código.
 //
 // Segredos (npx wrangler secret put):  ANTHROPIC_API_KEY  chave da API da Anthropic
 //                                      CODIGOS            "nome:codigo, nome:codigo" de quem usa o site
@@ -18,7 +23,7 @@
 // Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2, iaPerguntaTriagem, TRIAGEM_REGIOES, VERSAO } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, iaPerguntaTriagem, TRIAGEM_REGIOES, VERSAO, treinoLeitura, treinoFalta } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
@@ -29,6 +34,12 @@ const MAX_PEDIDO = 25_000_000;
 const RE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const RE_NOME = /^[A-Za-z0-9._-]{1,32}$/;
 const RE_JPEG64 = /^\/9j\/[A-Za-z0-9+/]+=*$/;
+const RE_TREINO = /^[A-Z]{2,5}-\d{4}$/;
+// tabelas dos casos de treino; as mesmas vão no começo do .sql de tools/base_externa.py para-cloudflare
+const SQL_TREINO = [
+  "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT)",
+  "CREATE TABLE IF NOT EXISTS treino_respostas (caso TEXT NOT NULL, leitor TEXT NOT NULL, leitura TEXT NOT NULL, conferido INTEGER NOT NULL DEFAULT 0, alterado TEXT, PRIMARY KEY (caso, leitor))",
+];
 
 function lista(v) {
   return String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -125,6 +136,7 @@ function preparaBanco(env) {
     p = (async () => {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS casos (id TEXT PRIMARY KEY, dono TEXT NOT NULL, codigo TEXT, criado TEXT, alterado TEXT, exportado TEXT, conferido INTEGER NOT NULL DEFAULT 0, vistas TEXT NOT NULL DEFAULT '[]', n_pontos INTEGER NOT NULL DEFAULT 0, n_caixas INTEGER NOT NULL DEFAULT 0, mini TEXT, dados TEXT NOT NULL, imagens TEXT NOT NULL DEFAULT '{}')").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS casos_dono ON casos (dono, alterado)").run();
+      for (const s of SQL_TREINO) await env.DB.prepare(s).run();
     })();
     p.catch(() => prontos.delete(env.DB));
     prontos.set(env.DB, p);
@@ -220,6 +232,56 @@ async function marcar(env, q, p) {
   return [200, { ok: true, marcados: ids.length }];
 }
 
+/* ---------- casos de treino: cada leitor classifica os mesmos casos ---------- */
+async function treinoLista(env, q) {
+  await preparaBanco(env);
+  const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura FROM treino_casos ORDER BY codigo LIMIT 5000").all();
+  const r = await env.DB.prepare("SELECT caso, leitura, conferido, alterado FROM treino_respostas WHERE leitor = ?").bind(q.nome).all();
+  return [200, {
+    ok: true, leitor: q.nome,
+    casos: (c.results || []).map((x) => ({ codigo: x.codigo, base: x.base || "", obs: x.obs || "", largura: x.largura || 0, altura: x.altura || 0 })),
+    respostas: (r.results || []).map((x) => ({ caso: x.caso, leitura: treinoLeitura(lerJson(x.leitura, {})), conferido: x.conferido === 1, alterado: x.alterado || null })),
+  }];
+}
+
+async function treinoImagem(env, p) {
+  if (typeof p.caso !== "string" || !RE_TREINO.test(p.caso)) return [400, { ok: false, erro: "pedido_invalido" }];
+  await preparaBanco(env);
+  const x = await env.DB.prepare("SELECT chave FROM treino_casos WHERE codigo = ?").bind(p.caso).first();
+  if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  const b = await env.FOTOS.get(x.chave, { type: "arrayBuffer" });
+  if (!b) return [404, { ok: false, erro: "nao_encontrado" }];
+  return [200, { ok: true, imagem: paraBase64(b) }];
+}
+
+async function treinoResponder(env, q, p) {
+  if (typeof p.caso !== "string" || !RE_TREINO.test(p.caso) || !p.leitura || typeof p.leitura !== "object") return [400, { ok: false, erro: "pedido_invalido" }];
+  const l = treinoLeitura(p.leitura);
+  const conferido = p.conferido === true;
+  if (conferido && treinoFalta(l).length) return [400, { ok: false, erro: "incompleto" }];
+  await preparaBanco(env);
+  const x = await env.DB.prepare("SELECT codigo FROM treino_casos WHERE codigo = ?").bind(p.caso).first();
+  if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  const agora = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO treino_respostas (caso, leitor, leitura, conferido, alterado) VALUES (?, ?, ?, ?, ?) " +
+    "ON CONFLICT (caso, leitor) DO UPDATE SET leitura = excluded.leitura, conferido = excluded.conferido, alterado = excluded.alterado",
+  ).bind(p.caso, q.nome, JSON.stringify(l), conferido ? 1 : 0, agora).run();
+  return [200, { ok: true, alterado: agora }];
+}
+
+async function treinoRespostas(env, q) {
+  await preparaBanco(env);
+  const sql = "SELECT r.caso, r.leitor, r.leitura, r.conferido, r.alterado, c.base FROM treino_respostas r LEFT JOIN treino_casos c ON c.codigo = r.caso" +
+    (q.admin ? "" : " WHERE r.leitor = ?") + " ORDER BY r.caso, r.leitor";
+  const st = env.DB.prepare(sql);
+  const r = await (q.admin ? st : st.bind(q.nome)).all();
+  return [200, {
+    ok: true, app: "umero-proximal-rx", tipo: "treino", versao: VERSAO, exportado: new Date().toISOString(),
+    itens: (r.results || []).map((x) => ({ codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(lerJson(x.leitura, {})) })),
+  }];
+}
+
 /* ---------- sugestão da IA ---------- */
 async function sugestao(env, p) {
   if (!env.ANTHROPIC_API_KEY) return [503, { ok: false, erro: "indisponivel" }];
@@ -292,7 +354,11 @@ export default {
     try {
       if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
       else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p);
-      else if (rota.startsWith("/api/casos/") && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
+      else if ((rota.startsWith("/api/casos/") || rota.startsWith("/api/treino/")) && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
+      else if (rota === "/api/treino/lista") r = await treinoLista(env, q);
+      else if (rota === "/api/treino/imagem") r = await treinoImagem(env, p);
+      else if (rota === "/api/treino/responder") r = await treinoResponder(env, q, p);
+      else if (rota === "/api/treino/respostas") r = await treinoRespostas(env, q);
       else if (rota === "/api/casos/salvar") r = await salvar(env, q, p);
       else if (rota === "/api/casos/listar") r = await listar(env, q);
       else if (rota === "/api/casos/abrir") r = await abrir(env, q, p);

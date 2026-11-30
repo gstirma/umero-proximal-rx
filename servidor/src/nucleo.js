@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.10';
+  var VERSAO = '0.11';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -909,9 +909,12 @@ var Core = (function () {
     var c = treinoClasse(classeBase);
     return { fratura: c === 'NORMAL' ? 'nao' : (c ? 'sim' : null), partes: (c && c !== 'NORMAL') ? c : null, tracos: [], lux: null, descartar: false };
   }
-  function treinoSaida(itens, quando) {
-    return { app: 'umero-proximal-rx', tipo: 'treino', versao: VERSAO, exportado: quando,
-      itens: (itens || []).map(function (i) { return { codigo: i.codigo, base: i.base || '', classeBase: treinoClasse(i.classeBase), conferido: i.conferido === true, alterado: i.alterado || null, leitura: treinoLeitura(i.leitura) }; }) };
+  /* exportação: só a classificação e quem leu, sem imagem */
+  function treinoSaida(itens, quando, leitor) {
+    leitor = iaTxt(leitor, 40);
+    return { app: 'umero-proximal-rx', tipo: 'treino', versao: VERSAO, exportado: quando, leitor: leitor || null,
+      itens: (itens || []).map(function (i) { return { codigo: i.codigo, base: i.base || '', classeBase: treinoClasse(i.classeBase), leitor: iaTxt(i.leitor, 40) || leitor || null,
+        conferido: i.conferido === true, alterado: i.alterado || null, leitura: treinoLeitura(i.leitura) }; }) };
   }
 
   return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2,
@@ -929,3 +932,5 @@ export const iaPergunta2 = m.exports.iaPergunta2;
 export const iaPerguntaTriagem = m.exports.iaPerguntaTriagem;
 export const TRIAGEM_REGIOES = m.exports.TRIAGEM_REGIOES.map(function (r) { return r.id; });
 export const VERSAO = m.exports.VERSAO;
+export const treinoLeitura = m.exports.treinoLeitura;
+export const treinoFalta = m.exports.treinoFalta;

@@ -266,10 +266,12 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('Treino: completa com traço, partes e luxação; sem fratura só pede luxação; descartar basta', C.treinoFalta({ fratura: 'sim', partes: '2', tracos: ['cc', 'zz'], lux: 'nao' }).length === 0 && C.treinoFalta({ fratura: 'nao', lux: 'anterior' }).length === 0 && C.treinoFalta({ descartar: true }).length === 0 && C.treinoFalta({}).length === 2, 'ok');
   const l = C.treinoLeitura({ fratura: 'nao', partes: '3', tracos: ['cc'], lux: 'x' });
   chk('Treino: sem fratura não guarda partes nem traços; valor estranho vira nulo', l.partes === null && l.tracos.length === 0 && l.lux === null, JSON.stringify(l));
-  const s = C.treinoSaida([{ codigo: 'RBF-0001', classeBase: '3', conferido: true, leitura: { fratura: 'sim', partes: '4', tracos: ['tm', 'cc'], lux: 'anterior' }, img: 'x' }], '2026-11-30T00:00:00Z');
-  chk('Treino: exportação leva a classificação e não leva imagem', s.tipo === 'treino' && s.itens[0].leitura.partes === '4' && s.itens[0].leitura.tracos.join(',') === 'cc,tm' && !('img' in s.itens[0]) && !JSON.stringify(s).includes('base64'), JSON.stringify(s.itens[0].leitura));
+  const s = C.treinoSaida([{ codigo: 'RBF-0001', classeBase: '3', conferido: true, leitura: { fratura: 'sim', partes: '4', tracos: ['tm', 'cc'], lux: 'anterior' }, img: 'x' }], '2026-11-30T00:00:00Z', '  Dra.   A  ');
+  chk('Treino: exportação leva a classificação e quem leu, e não leva imagem', s.tipo === 'treino' && s.leitor === 'Dra. A' && s.itens[0].leitor === 'Dra. A' && s.itens[0].leitura.partes === '4' && s.itens[0].leitura.tracos.join(',') === 'cc,tm' && !('img' in s.itens[0]) && !JSON.stringify(s).includes('base64'), JSON.stringify(s.itens[0]));
+  const semClasse = C.treinoEntrada({ app: 'umero-proximal-rx', casos: [{ codigo: 'RBF-0005', dados: { treino: { classeBase: null } }, imagens: { ap: img } }] });
+  chk('Treino: lote sem classe da base chega sem pré-marcação', semClasse[0].classeBase === null && C.treinoPreenche(semClasse[0].classeBase).fratura === null, JSON.stringify(C.treinoPreenche(null)));
 }
-chk('versão do app',C.VERSAO === '0.10', C.VERSAO);
+chk('versão do app',C.VERSAO === '0.11', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

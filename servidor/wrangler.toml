@@ -17,10 +17,12 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "umero-proximal-rx-casos"
+database_id = "7bec7d0f-b86e-4102-b420-8dda713ac5f9"   # criado no primeiro deploy, 30/11/2026
 
-# Banco de casos: as imagens.
+# Banco de casos e casos de treino: as imagens.
 [[kv_namespaces]]
 binding = "FOTOS"
+id = "21bedf4535614fa2b3ef23e0dd9f7114"   # criado no primeiro deploy, 30/11/2026
 
 [vars]
 # Outros endereços do site que podem usar este servidor (o do GitHub), separados por vírgula, sem barra no fim.
