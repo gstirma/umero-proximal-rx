@@ -128,6 +128,8 @@ def confere_anotacao(pasta, nome_caso, imagens):
         avisos.append('anotacao.json não veio do app')
     if a.get('exemplo'):
         avisos.append('anotação feita sobre o desenho de exemplo, não sobre a radiografia')
+    if a.get('conferido') is False:
+        avisos.append('marcação feita pelo assistente, ainda não conferida pelo médico: não usar em treino')
     if a.get('caso') and a['caso'] != nome_caso:
         avisos.append('anotação com o código ' + str(a['caso']) + ' dentro da pasta ' + nome_caso)
     pts = a.get('pontos') or {}
@@ -145,7 +147,7 @@ def confere_anotacao(pasta, nome_caso, imagens):
         for nome, ids in grupos.items():
             if all(i in pts for i in ids):
                 medidas.append(nome)
-    return {'anotado': True, 'versao': a.get('versao'), 'pontos': len(pts), 'medidas': medidas,
+    return {'anotado': True, 'conferido': a.get('conferido') is not False, 'versao': a.get('versao'), 'pontos': len(pts), 'medidas': medidas,
             'partes': (a.get('achados') or {}).get('partes'), 'idade': (a.get('paciente') or {}).get('idade')}, avisos
 
 
@@ -232,20 +234,21 @@ def main():
     os.makedirs(saida, exist_ok=True)
     with open(os.path.join(saida, 'relatorio.csv'), 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f, delimiter=';')
-        w.writerow(['caso', 'ap', 'perfil', 'axilar', 'completo', 'anotado', 'pontos', 'medidas', 'erros', 'avisos'])
+        w.writerow(['caso', 'ap', 'perfil', 'axilar', 'completo', 'anotado', 'conferido', 'pontos', 'medidas', 'erros', 'avisos'])
         for nome, c in casos:
             a, r = c['arquivos'], c['resumo']
             w.writerow([nome] + ['sim' if i in a else 'nao' for i in INCIDENCIAS] +
                        ['sim' if 'ap' in a and 'perfil' in a and not c['erros'] else 'nao', 'sim' if r.get('anotado') else 'nao',
-                        r.get('pontos', ''), ', '.join(r.get('medidas', [])), ' | '.join(c['erros']), ' | '.join(c['avisos'])])
+                        ('sim' if r.get('conferido') else 'nao') if r.get('anotado') else '', r.get('pontos', ''), ', '.join(r.get('medidas', [])), ' | '.join(c['erros']), ' | '.join(c['avisos'])])
 
     n = len(casos)
     conta = {i: sum(1 for _, c in casos if i in c['arquivos']) for i in INCIDENCIAS}
     completos = sum(1 for _, c in casos if 'ap' in c['arquivos'] and 'perfil' in c['arquivos'] and not c['erros'])
     anotados = sum(1 for _, c in casos if c['resumo'].get('anotado'))
-    print('casos: %d | AP %d | perfil %d | axilar %d | completos (AP e perfil, sem erro) %d | com as três incidências %d | anotados no app %d'
+    conferidos = sum(1 for _, c in casos if c['resumo'].get('anotado') and c['resumo'].get('conferido'))
+    print('casos: %d | AP %d | perfil %d | axilar %d | completos (AP e perfil, sem erro) %d | com as três incidências %d | anotados %d, dos quais conferidos pelo médico %d'
           % (n, conta['ap'], conta['perfil'], conta['axilar'], completos,
-             sum(1 for _, c in casos if all(i in c['arquivos'] for i in INCIDENCIAS)), anotados))
+             sum(1 for _, c in casos if all(i in c['arquivos'] for i in INCIDENCIAS)), anotados, conferidos))
     print('meta do modelo de pontos: 150 a 250 casos anotados por incidência')
     for nome, c in casos:
         for e in c['erros']:

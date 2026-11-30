@@ -131,3 +131,28 @@ Leitura: o modelo pronto fica na mesma faixa dos treinados aqui em bases não vi
 - Onde treinar (computador com GPU do serviço ou nuvem).
 - Quantos casos existem no PACS com AP e perfil.
 - Aprovação do CEP para usar os exames em pesquisa.
+
+## Detector de fratura v0 (29 e 30/11/2026)
+
+Faster R-CNN (ResNet-50 FPN) com uma classe, "fratura". Treino com 12.215 imagens: GRAZPEDWRI-DX (punho de criança), FracAtlas e PediaSHF-DX (cotovelo de criança). Seis épocas, 69 minutos. Corte escolhido na validação: 0,709.
+
+| Conjunto | Imagens | Com fratura | AUC por imagem (IC 95%) | Sensibilidade no corte | Especificidade no corte | Caixa mais forte sobre a fratura |
+|---|---|---|---|---|---|---|
+| Validação (mesma origem do treino) | 1.468 | 756 | 0,974 (0,97–0,98) | 90% | 96% | 94% |
+| Teste FracAtlas | 603 | 106 | 0,918 (0,88–0,95) | 60% | 99% | 76% |
+| Teste FracAtlas, só ombro | 51 | 9 | 0,892 (0,77–0,99) | 44% | 98% | 44% |
+| OrthoFrac-XR (base não vista) | 149 | 105 | 0,870 (0,81–0,92) | 67% | 91% | sem caixas na base |
+| Yachay, úmero (base não vista) | 957 | 343 | 0,738 (0,71–0,77) | 38% | 89% | sem caixas na base |
+| Bone Frac, ombro (base não vista, só fraturas) | 633 | 633 | não se aplica | 16% | não se aplica | 43% |
+| Bone Frac, úmero (base não vista, só fraturas) | 630 | 630 | não se aplica | 34% | não se aplica | 60% |
+
+Leitura:
+
+- O detector aprendeu o que viu: punho e cotovelo de criança. Em ombro e úmero de adulto ele deixa passar a maior parte das fraturas no corte escolhido.
+- A especificidade se mantém alta, então quando ele aponta, costuma haver fratura. O problema é a sensibilidade.
+- O Bone Frac tem imagens giradas e muito pós-operatório com placa, o que explica parte da queda.
+- Serve como ponto de partida para o ajuste com os casos do serviço, não como leitor de úmero proximal.
+
+No primeiro caso do serviço (FUP-0001, foto de tela com moiré), o detector marcou o colo cirúrgico no AP com 83% e pôs uma caixa falsa de 84% sobre o acrômio; no perfil não passou de 14%.
+
+Programas: `ml/treina_detector.py`, `ml/mostra_deteccoes.py` (folhas de exemplos sorteados) e `ml/detecta_imagem.py` (uma imagem por vez).
