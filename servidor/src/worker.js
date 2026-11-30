@@ -3,7 +3,8 @@
 // O site (pasta docs/) é servido como arquivos estáticos. Este código atende só os endereços /api/:
 //   GET  /api/estado          o que este servidor oferece (sem código)
 //   POST /api/entrar          confere o código de acesso
-//   POST /api/sugestao        foto + etapa -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app)
+//   POST /api/sugestao        foto + etapa -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app);
+//                             com tipo "triagem", região e idade: a leitura da tela "Tem fratura?"
 //   POST /api/casos/salvar    grava um caso: dados no D1, imagens no KV
 //   POST /api/casos/listar    casos de quem pediu (o administrador vê todos)
 //   POST /api/casos/abrir     um caso com as imagens
@@ -17,11 +18,12 @@
 // Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2, VERSAO } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, iaPerguntaTriagem, TRIAGEM_REGIOES, VERSAO } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
 const ESFORCOS = ["low", "medium", "high"];
+const IDADES = ["crianca", "adulto", "idoso"];
 const MAX_IMAGEM = 4_000_000; // caracteres de base64, cerca de 3 MB de JPEG
 const MAX_PEDIDO = 25_000_000;
 const RE_ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -221,8 +223,14 @@ async function marcar(env, q, p) {
 /* ---------- sugestão da IA ---------- */
 async function sugestao(env, p) {
   if (!env.ANTHROPIC_API_KEY) return [503, { ok: false, erro: "indisponivel" }];
-  if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
-  const pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
+  let pergunta;
+  if (p.tipo === "triagem") {
+    if (!TRIAGEM_REGIOES.includes(p.regiao) || !IDADES.includes(p.idade) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
+    pergunta = iaPerguntaTriagem(p.regiao, p.idade);
+  } else {
+    if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
+    pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
+  }
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
   try {
     // Se o modelo principal recusar o pedido, a própria API tenta de novo num modelo substituto (fallbacks).

@@ -59,5 +59,6 @@ fs.mkdirSync(path.join(root, 'servidor', 'src'), { recursive: true });
 fs.writeFileSync(path.join(root, 'servidor', 'src', 'nucleo.js'),
   '// Gerado por tools/build.js a partir de app/umero-proximal-rx.html. Não edite à mão.\n' +
   'const m = { exports: {} };\n(function (module) {\n' + core[1] + '\n})(m);\n' +
-  'export const iaPergunta1 = m.exports.iaPergunta1;\nexport const iaPergunta2 = m.exports.iaPergunta2;\nexport const VERSAO = m.exports.VERSAO;\n');
+  'export const iaPergunta1 = m.exports.iaPergunta1;\nexport const iaPergunta2 = m.exports.iaPergunta2;\nexport const iaPerguntaTriagem = m.exports.iaPerguntaTriagem;\n' +
+  'export const TRIAGEM_REGIOES = m.exports.TRIAGEM_REGIOES.map(function (r) { return r.id; });\nexport const VERSAO = m.exports.VERSAO;\n');
 console.log('servidor/src/nucleo.js gerado');

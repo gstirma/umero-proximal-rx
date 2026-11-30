@@ -6,8 +6,9 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.8)
+## O que o app faz hoje (versão 0.9)
 
+- Tem uma segunda tela, "Tem fratura?", para o residente em qualquer região: ele marca a própria leitura, depois vê a da IA com as áreas marcadas, e sempre a lista do que mais passa despercebido naquela região e idade. O endereço terminado em `#fratura` abre direto nela.
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
 - Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
 - Checa a inclinação da foto pelos quatro cantos da radiografia (opcional).
@@ -79,6 +80,7 @@ Os ícones só precisam ser gerados de novo se o desenho mudar: `python tools/ma
 - O algoritmo de St. Gallen foi lido de uma figura de baixa resolução, e a versão de 2021 não foi conferida.
 - O app só foi testado com um caso real, fotografado de tela.
 - A sugestão da IA foi medida em cinco radiografias: disse certo se havia fratura nas cinco, e nas duas que tinham caixa de referência a caixa sugerida caiu sobre a fratura. No caso real, os pontos ficaram de 0,4 a 3,7 mm de uma marcação feita com cuidado. A amostra é pequena, a IA erra e o perfil é o menos confiável. Na página, o pedido à IA ainda não foi exercitado por um usuário.
+- Na tela "Tem fratura?", a IA foi medida em 24 radiografias públicas (16 com fratura): o "sim" acertou as 8 vezes em que apareceu e nenhuma fratura recebeu "não", mas a "dúvida" apareceu em 15 casos, quase metade sem fratura. Serve para chamar atenção, não para afastar fratura. Quem leu foi o Claude no papel da IA, não o modelo do servidor; o resumo está no HD, em `trabalho/avaliacao_tem_fratura.md`.
 - Os casos ficam no armazenamento do navegador. Limpar os dados do navegador ou desinstalar o app apaga os casos que ainda não foram exportados.
 
 ## Privacidade

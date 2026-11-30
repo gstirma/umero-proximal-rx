@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.8';
+  var VERSAO = '0.9';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -729,7 +729,136 @@ var Core = (function () {
     return out;
   }
 
-  return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
+  /* ---------- "Tem fratura?": segunda opinião para residentes, em qualquer região ---------- */
+  var TRIAGEM_REGIOES = [
+    { id: 'mao', nome: 'Mão e dedos', conferir: [
+      'Base do 5º metacarpo e luxação carpometacarpal: confira no perfil e na oblíqua.',
+      'Avulsões nas falanges: base dorsal da falange distal (dedo em martelo) e placa volar da falange média.',
+      'Colo do 5º metacarpo: meça a angulação no perfil.',
+      'Ar ou fragmento nas partes moles: fratura exposta ou corpo estranho.'] },
+    { id: 'punho', nome: 'Punho', conferir: [
+      'Escafoide: dor na tabaqueira anatômica com radiografia normal não exclui fratura; peça incidências de escafoide e, se a dúvida continuar, imobilize e repita ou peça TC ou RM.',
+      'Luxação perilunar e do semilunar: no perfil, rádio, semilunar e capitato ficam alinhados.',
+      'Piramidal: pequeno fragmento dorsal, visto só no perfil.',
+      'Rádio distal: inclinação volar, altura radial e degrau articular; veja o estiloide ulnar.'] },
+    { id: 'antebraco', nome: 'Antebraço', conferir: [
+      'Monteggia (ulna fraturada com luxação da cabeça do rádio) e Galeazzi (rádio fraturado com lesão da radioulnar distal): inclua sempre cotovelo e punho.',
+      'Um osso fraturado com desvio quase sempre vem com lesão do outro osso ou de uma articulação.'] },
+    { id: 'cotovelo', nome: 'Cotovelo', conferir: [
+      'Coxim gorduroso posterior visível, ou anterior elevado em vela, indica derrame: no adulto, pense em cabeça do rádio; na criança, em supracondiliana.',
+      'A linha umeral anterior passa pelo terço médio do capítulo, e a linha radiocapitelar cruza o capítulo em qualquer incidência.',
+      'Cabeça e colo do rádio: a fratura sem desvio é sutil.',
+      'Processo coronoide e olécrano, no perfil.'] },
+    { id: 'ombro', nome: 'Ombro e úmero proximal', conferir: [
+      'Luxação posterior: cabeça em lâmpada no AP e perda da congruência; confirme no axilar ou no perfil escapular.',
+      'Tuberosidade maior sem desvio: traço fino logo abaixo do acrômio.',
+      'Clavícula distal e articulação acromioclavicular.',
+      'Glenoide: fragmento ântero-inferior depois de luxação.'] },
+    { id: 'umero', nome: 'Diáfise do úmero', conferir: [
+      'Inclua ombro e cotovelo.',
+      'Lesão patológica: lise, reação periosteal, cortical afilada.',
+      'Registre o exame do nervo radial.'] },
+    { id: 'clavicula', nome: 'Clavícula', conferir: [
+      'Terço distal e articulação acromioclavicular.',
+      'Terço medial e esternoclavicular: na suspeita, TC.',
+      'Encurtamento e desvio no AP com inclinação cefálica.'] },
+    { id: 'cervical', nome: 'Coluna cervical', conferir: [
+      'Todas as vértebras de C1 até a transição C7-T1 precisam aparecer; se não aparecem, o exame está incompleto.',
+      'As três linhas (anterior e posterior dos corpos e espinolaminar) são contínuas; espaço pré-vertebral aumentado sugere lesão.',
+      'Odontoide e massas laterais de C1 na incidência transoral.',
+      'No trauma de energia, a TC é o exame indicado; radiografia normal não libera a coluna.'] },
+    { id: 'toracolombar', nome: 'Coluna torácica e lombar', conferir: [
+      'Perda de altura do corpo vertebral e alargamento da distância entre os pedículos (fratura explosão).',
+      'Processos transversos lombares.',
+      'A transição toracolombar (T11 a L2) concentra as fraturas.'] },
+    { id: 'pelve', nome: 'Pelve e quadril', conferir: [
+      'Colo do fêmur sem desvio: compare o trabeculado e a linha de Shenton com o outro lado. Idoso com dor que não apoia, com radiografia normal, pede RM ou TC.',
+      'Ramos púbicos e acetábulo (linhas iliopectínea e ilioisquiática).',
+      'Sacro: arcos dos forames sacrais assimétricos.',
+      'O anel pélvico costuma quebrar em dois lugares: achou um, procure o segundo.'] },
+    { id: 'femur', nome: 'Fêmur', conferir: [
+      'Inclua quadril e joelho.',
+      'Fratura atípica: espessamento localizado da cortical lateral abaixo do trocânter menor, em uso prolongado de bisfosfonato.',
+      'Lesão patológica.'] },
+    { id: 'joelho', nome: 'Joelho', conferir: [
+      'Nível líquido-gordura no perfil com raio horizontal (lipo-hemartrose) indica fratura intra-articular, mesmo sem traço visível.',
+      'Platô tibial lateral: afundamento sutil; na dúvida, TC.',
+      'Fratura de Segond (avulsão da borda lateral da tíbia) indica lesão do LCA.',
+      'Patela bipartida (bordas arredondadas, súpero-lateral) não é fratura; cabeça da fíbula: avulsão.'] },
+    { id: 'perna', nome: 'Perna', conferir: [
+      'Inclua joelho e tornozelo.',
+      'Fíbula proximal fraturada com lesão do tornozelo (Maisonneuve).',
+      'Fratura espiral do terço distal da tíbia costuma vir com fratura do maléolo posterior.'] },
+    { id: 'tornozelo', nome: 'Tornozelo', conferir: [
+      'Maléolo posterior, no perfil.',
+      'Espaço claro medial alargado na incidência da mortalha indica instabilidade.',
+      'Processo lateral e cúpula do tálus.',
+      'Base do 5º metatarso aparece na incidência do tornozelo: confira.'] },
+    { id: 'pe', nome: 'Pé', conferir: [
+      'Lisfranc: a borda medial do 2º metatarso alinha com a do cuneiforme intermédio; afastamento entre 1º e 2º metatarsos; peça incidência com carga.',
+      'Calcâneo: ângulo de Böhler diminuído e processo anterior.',
+      'Base do 5º metatarso: avulsão da tuberosidade é diferente da fratura de Jones (junção metáfise-diáfise).',
+      'Navicular e fratura por estresse dos metatarsos.'] },
+    { id: 'outra', nome: 'Outra região', conferir: [] }
+  ];
+  var TRIAGEM_IDADE = {
+    crianca: [
+      'Fise: a fratura de Salter-Harris pode aparecer só como alargamento da fise; na dúvida, compare com o lado oposto.',
+      'Fratura em toro (abaulamento da cortical) e em galho verde.',
+      'Centros de ossificação podem parecer fragmento.',
+      'Fraturas sem explicação, múltiplas, em idades diferentes, metafisárias em canto ou de costelas posteriores: pense em maus-tratos e siga o protocolo do serviço.'],
+    adulto: [],
+    idoso: [
+      'A osteopenia esconde fratura: colo do fêmur, ramos púbicos, sacro, platô tibial e compressão vertebral.',
+      'Trauma leve com dor e perda de função e radiografia normal: considere TC ou RM.',
+      'Lesão patológica: lise e destruição da cortical.']
+  };
+  var TRIAGEM_IDADE_NOME = { crianca: 'criança ou adolescente, com fises abertas', adulto: 'adulto', idoso: 'idoso' };
+  var TRIAGEM_REGRAS = [
+    'Uma incidência só não basta: peça pelo menos duas, ortogonais.',
+    'Em fratura de osso longo, inclua a articulação de cima e a de baixo.',
+    'Radiografia sem fratura visível não exclui fratura. Com suspeita clínica, imobilize, repita ou peça TC ou RM, e discuta com o staff.',
+    'Leia a imagem inteira: depois da primeira fratura, procure a segunda.',
+    'Na dúvida sobre a anatomia, compare com o lado oposto.'
+  ];
+  function regiaoTriagem(id) { return TRIAGEM_REGIOES.filter(function (r) { return r.id === id; })[0] || TRIAGEM_REGIOES[TRIAGEM_REGIOES.length - 1]; }
+  function iaPerguntaTriagem(regiao, idade) {
+    var r = regiaoTriagem(regiao), id2 = TRIAGEM_IDADE_NOME[idade] ? idade : 'adulto', conf = r.conferir.concat(TRIAGEM_IDADE[id2]);
+    return [
+      'Você ajuda residentes de ortopedia a revisar radiografias de trauma. A imagem é a foto de uma radiografia, muitas vezes tirada com celular de uma tela. Região informada: ' + r.nome + '. Paciente: ' + TRIAGEM_IDADE_NOME[id2] + '. Sua leitura é uma segunda opinião para ensino, que o residente vai discutir com o staff.',
+      'Responda SOMENTE com um objeto JSON, sem texto antes nem depois, neste formato:',
+      '{"radiografia": true, "regiao_vista": "texto curto", "incidencia": "texto curto", "qualidade": "boa" | "limitada" | "ruim", "motivo_qualidade": "texto curto ou vazio",',
+      ' "fratura": "sim" | "nao" | "duvida",',
+      ' "achados": [{"tipo": "fratura" | "luxacao" | "sinal_indireto" | "outro", "descricao": "até 160 caracteres, em português", "caixa": [x1, y1, x2, y2], "confianca": 0.0 a 1.0}],',
+      ' "conferir": ["até 4 pontos desta imagem que o residente deve olhar de novo"],',
+      ' "incidencias_a_mais": ["até 3 incidências ou exames que ajudariam"],',
+      ' "comentario": "até 240 caracteres, em português"}',
+      IA_COORD,
+      'Em "achados", cada caixa envolve, justa, o que você descreve. Inclua luxações e sinais indiretos: derrame articular, coxim gorduroso elevado, nível líquido-gordura, edema de partes moles.',
+      'Procure a fratura e, depois de achar uma, procure a segunda. Na dúvida entre fratura sutil e normal, use "duvida" e descreva o que viu. Use "nao" só quando a imagem estiver adequada e não houver sinal direto nem indireto.',
+      conf.length ? 'Nesta região e idade, costumam passar despercebidos: ' + conf.join(' ') : 'Leia todos os ossos e articulações que aparecem.',
+      'Se a imagem não for uma radiografia, devolva "radiografia": false e o resto vazio.'
+    ].join('\n');
+  }
+  function iaTxt(x, k) { return typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, k) : ''; }
+  function iaLista(x, quantos, k) { return (Array.isArray(x) ? x : []).map(function (t) { return iaTxt(t, k); }).filter(Boolean).slice(0, quantos); }
+  /* resposta da tela "Tem fratura?", com as caixas em pixels da imagem de w por h */
+  function iaLeTriagem(o, w, h) {
+    o = (o && typeof o === 'object') ? o : {};
+    var out = { radiografia: o.radiografia !== false, fratura: iaUm(o.fratura, ['sim', 'nao', 'duvida']), qualidade: iaUm(o.qualidade, ['boa', 'limitada', 'ruim']),
+      motivo: iaTxt(o.motivo_qualidade, 160), regiao: iaTxt(o.regiao_vista, 80), incidencia: iaTxt(o.incidencia, 80), achados: [],
+      conferir: iaLista(o.conferir, 4, 220), incidencias: iaLista(o.incidencias_a_mais, 3, 140), comentario: iaTxt(o.comentario, 300) };
+    (Array.isArray(o.achados) ? o.achados : []).slice(0, 8).forEach(function (a) {
+      if (!a || typeof a !== 'object') return;
+      var d = iaTxt(a.descricao, 200), c = iaCaixa(a.caixa, w, h), conf = +a.confianca;
+      if (!d && !c) return;
+      out.achados.push({ tipo: iaUm(a.tipo, ['fratura', 'luxacao', 'sinal_indireto', 'outro']) || 'outro', descricao: d, caixa: c, conf: isFinite(conf) ? Math.max(0, Math.min(1, conf)) : null });
+    });
+    return out;
+  }
+
+  return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2,
+    TRIAGEM_REGIOES: TRIAGEM_REGIOES, TRIAGEM_IDADE: TRIAGEM_IDADE, TRIAGEM_REGRAS: TRIAGEM_REGRAS, regiaoTriagem: regiaoTriagem, iaPerguntaTriagem: iaPerguntaTriagem, iaLeTriagem: iaLeTriagem, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
@@ -739,4 +868,6 @@ if (typeof module !== 'undefined') module.exports = Core;
 })(m);
 export const iaPergunta1 = m.exports.iaPergunta1;
 export const iaPergunta2 = m.exports.iaPergunta2;
+export const iaPerguntaTriagem = m.exports.iaPerguntaTriagem;
+export const TRIAGEM_REGIOES = m.exports.TRIAGEM_REGIOES.map(function (r) { return r.id; });
 export const VERSAO = m.exports.VERSAO;

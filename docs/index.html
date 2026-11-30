@@ -154,6 +154,16 @@ details>summary{cursor:pointer;font-weight:600}
 details[open]>summary{margin-bottom:8px}
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .regbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.modo{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:flex-start;max-width:100%}
+.modo button{appearance:none;border:0;background:var(--surface);color:var(--muted);font:600 14px/1.2 var(--font-ui);padding:11px 16px;cursor:pointer}
+.modo button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.work[data-tab="triagem"] .viewer-col{display:none}
+@media (min-width:900px){.work[data-tab="triagem"]{grid-template-columns:minmax(0,1fr);max-width:900px}}
+.trvisor{background:var(--viewer);border-radius:var(--r);overflow:hidden}
+.trvisor canvas{display:block;margin:0 auto;max-width:100%;touch-action:pan-y pinch-zoom}
+.trvisor canvas.tarja{touch-action:none;cursor:crosshair}
+.lista{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:68ch}
+.achado b{font-family:var(--font-num);margin-right:6px}
 .regbar .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}
 .regbtns{display:flex;flex-wrap:wrap;gap:6px}
 .bank{display:flex;flex-direction:column;gap:10px}
@@ -179,7 +189,12 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
     <span class="pill pill-warn">Protótipo de pesquisa · não validado</span>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Etapas">
+  <div class="modo" role="group" aria-label="O que você quer fazer">
+    <button type="button" id="mdUmero" aria-pressed="true">Úmero proximal</button>
+    <button type="button" id="mdTriagem" aria-pressed="false">Tem fratura?</button>
+  </div>
+
+  <nav class="tabs" id="tabsNav" role="tablist" aria-label="Etapas">
     <button role="tab" id="t-pontos" data-tab="pontos" aria-selected="true">Imagem</button>
     <button role="tab" id="t-achados" data-tab="achados" aria-selected="false">Achados</button>
     <button role="tab" id="t-paciente" data-tab="paciente" aria-selected="false">Paciente</button>
@@ -395,7 +410,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.8 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.9 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -506,6 +521,64 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           <div id="casosList"></div>
         </div>
       </div>
+
+      <div id="p-triagem" hidden>
+        <div class="card">
+          <h2>Tem fratura? Segunda opinião para o residente</h2>
+          <p class="hint">Para treinar o olhar e tirar dúvida em qualquer região. Faça a sua leitura antes de ver a da IA. A IA erra, principalmente em fratura sem desvio: radiografia sem fratura visível não exclui fratura. Na dúvida, imobilize, peça outras incidências e discuta com o staff.</p>
+          <div class="field">
+            <label class="lbl" for="trRegiao">Região</label>
+            <select id="trRegiao"></select>
+          </div>
+          <fieldset class="field"><legend>Paciente</legend>
+            <div class="seg">
+              <input type="radio" name="trIdade" id="tri_c" value="crianca"><label for="tri_c">Criança ou adolescente</label>
+              <input type="radio" name="trIdade" id="tri_a" value="adulto"><label for="tri_a">Adulto</label>
+              <input type="radio" name="trIdade" id="tri_i" value="idoso"><label for="tri_i">Idoso</label>
+            </div>
+          </fieldset>
+          <div class="row">
+            <button class="btn primary" id="trCam" type="button">Fotografar RX</button>
+            <button class="btn" id="trPick" type="button">Escolher imagem</button>
+            <button class="btn" id="trTarja" type="button" aria-pressed="false" hidden>Cobrir nome</button>
+            <button class="btn small" id="trDesfaz" type="button" hidden>Desfazer tarja</button>
+            <input type="file" id="trFileCam" accept="image/*" capture="environment" hidden>
+            <input type="file" id="trFilePick" accept="image/*" hidden>
+          </div>
+          <p class="msg" id="trMsg" role="alert" hidden></p>
+        </div>
+        <div class="trvisor" id="trVisor" hidden><canvas id="trCv" aria-label="Radiografia e o que a IA marcou"></canvas></div>
+        <p class="quality" id="trQual" hidden><span class="dot" id="trQualDot"></span><span id="trQualTxt"></span></p>
+        <div class="card" id="trLeitura" hidden>
+          <h2>Sua leitura</h2>
+          <fieldset class="field"><legend>Você vê fratura?</legend>
+            <div class="seg">
+              <input type="radio" name="trVoce" id="trv_s" value="sim"><label for="trv_s">Sim</label>
+              <input type="radio" name="trVoce" id="trv_n" value="nao"><label for="trv_n">Não</label>
+              <input type="radio" name="trVoce" id="trv_d" value="duvida"><label for="trv_d">Dúvida</label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label class="lbl" for="trOnde">Onde? (opcional)</label>
+            <input type="text" id="trOnde" class="wide" maxlength="120" autocomplete="off">
+          </div>
+          <div class="row">
+            <button class="btn primary" id="trIA" type="button" disabled>Ver a leitura da IA</button>
+            <button class="btn" id="trIAStop" type="button" hidden>Parar</button>
+          </div>
+          <p class="hint" id="trIaMsg" aria-live="polite"></p>
+        </div>
+        <div class="card" id="trResultado" hidden>
+          <div class="verdict" id="trVeredito"></div>
+          <div id="trDetalhe"></div>
+        </div>
+        <div class="card">
+          <h2>O que mais passa despercebido: <span id="trRegNome"></span></h2>
+          <ul class="lista" id="trCheck"></ul>
+          <h3>Regras que valem sempre</h3>
+          <ul class="lista" id="trRegras"></ul>
+        </div>
+      </div>
     </section>
   </div>
 </div>
@@ -513,7 +586,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.8';
+  var VERSAO = '0.9';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1238,7 +1311,136 @@ var Core = (function () {
     return out;
   }
 
-  return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
+  /* ---------- "Tem fratura?": segunda opinião para residentes, em qualquer região ---------- */
+  var TRIAGEM_REGIOES = [
+    { id: 'mao', nome: 'Mão e dedos', conferir: [
+      'Base do 5º metacarpo e luxação carpometacarpal: confira no perfil e na oblíqua.',
+      'Avulsões nas falanges: base dorsal da falange distal (dedo em martelo) e placa volar da falange média.',
+      'Colo do 5º metacarpo: meça a angulação no perfil.',
+      'Ar ou fragmento nas partes moles: fratura exposta ou corpo estranho.'] },
+    { id: 'punho', nome: 'Punho', conferir: [
+      'Escafoide: dor na tabaqueira anatômica com radiografia normal não exclui fratura; peça incidências de escafoide e, se a dúvida continuar, imobilize e repita ou peça TC ou RM.',
+      'Luxação perilunar e do semilunar: no perfil, rádio, semilunar e capitato ficam alinhados.',
+      'Piramidal: pequeno fragmento dorsal, visto só no perfil.',
+      'Rádio distal: inclinação volar, altura radial e degrau articular; veja o estiloide ulnar.'] },
+    { id: 'antebraco', nome: 'Antebraço', conferir: [
+      'Monteggia (ulna fraturada com luxação da cabeça do rádio) e Galeazzi (rádio fraturado com lesão da radioulnar distal): inclua sempre cotovelo e punho.',
+      'Um osso fraturado com desvio quase sempre vem com lesão do outro osso ou de uma articulação.'] },
+    { id: 'cotovelo', nome: 'Cotovelo', conferir: [
+      'Coxim gorduroso posterior visível, ou anterior elevado em vela, indica derrame: no adulto, pense em cabeça do rádio; na criança, em supracondiliana.',
+      'A linha umeral anterior passa pelo terço médio do capítulo, e a linha radiocapitelar cruza o capítulo em qualquer incidência.',
+      'Cabeça e colo do rádio: a fratura sem desvio é sutil.',
+      'Processo coronoide e olécrano, no perfil.'] },
+    { id: 'ombro', nome: 'Ombro e úmero proximal', conferir: [
+      'Luxação posterior: cabeça em lâmpada no AP e perda da congruência; confirme no axilar ou no perfil escapular.',
+      'Tuberosidade maior sem desvio: traço fino logo abaixo do acrômio.',
+      'Clavícula distal e articulação acromioclavicular.',
+      'Glenoide: fragmento ântero-inferior depois de luxação.'] },
+    { id: 'umero', nome: 'Diáfise do úmero', conferir: [
+      'Inclua ombro e cotovelo.',
+      'Lesão patológica: lise, reação periosteal, cortical afilada.',
+      'Registre o exame do nervo radial.'] },
+    { id: 'clavicula', nome: 'Clavícula', conferir: [
+      'Terço distal e articulação acromioclavicular.',
+      'Terço medial e esternoclavicular: na suspeita, TC.',
+      'Encurtamento e desvio no AP com inclinação cefálica.'] },
+    { id: 'cervical', nome: 'Coluna cervical', conferir: [
+      'Todas as vértebras de C1 até a transição C7-T1 precisam aparecer; se não aparecem, o exame está incompleto.',
+      'As três linhas (anterior e posterior dos corpos e espinolaminar) são contínuas; espaço pré-vertebral aumentado sugere lesão.',
+      'Odontoide e massas laterais de C1 na incidência transoral.',
+      'No trauma de energia, a TC é o exame indicado; radiografia normal não libera a coluna.'] },
+    { id: 'toracolombar', nome: 'Coluna torácica e lombar', conferir: [
+      'Perda de altura do corpo vertebral e alargamento da distância entre os pedículos (fratura explosão).',
+      'Processos transversos lombares.',
+      'A transição toracolombar (T11 a L2) concentra as fraturas.'] },
+    { id: 'pelve', nome: 'Pelve e quadril', conferir: [
+      'Colo do fêmur sem desvio: compare o trabeculado e a linha de Shenton com o outro lado. Idoso com dor que não apoia, com radiografia normal, pede RM ou TC.',
+      'Ramos púbicos e acetábulo (linhas iliopectínea e ilioisquiática).',
+      'Sacro: arcos dos forames sacrais assimétricos.',
+      'O anel pélvico costuma quebrar em dois lugares: achou um, procure o segundo.'] },
+    { id: 'femur', nome: 'Fêmur', conferir: [
+      'Inclua quadril e joelho.',
+      'Fratura atípica: espessamento localizado da cortical lateral abaixo do trocânter menor, em uso prolongado de bisfosfonato.',
+      'Lesão patológica.'] },
+    { id: 'joelho', nome: 'Joelho', conferir: [
+      'Nível líquido-gordura no perfil com raio horizontal (lipo-hemartrose) indica fratura intra-articular, mesmo sem traço visível.',
+      'Platô tibial lateral: afundamento sutil; na dúvida, TC.',
+      'Fratura de Segond (avulsão da borda lateral da tíbia) indica lesão do LCA.',
+      'Patela bipartida (bordas arredondadas, súpero-lateral) não é fratura; cabeça da fíbula: avulsão.'] },
+    { id: 'perna', nome: 'Perna', conferir: [
+      'Inclua joelho e tornozelo.',
+      'Fíbula proximal fraturada com lesão do tornozelo (Maisonneuve).',
+      'Fratura espiral do terço distal da tíbia costuma vir com fratura do maléolo posterior.'] },
+    { id: 'tornozelo', nome: 'Tornozelo', conferir: [
+      'Maléolo posterior, no perfil.',
+      'Espaço claro medial alargado na incidência da mortalha indica instabilidade.',
+      'Processo lateral e cúpula do tálus.',
+      'Base do 5º metatarso aparece na incidência do tornozelo: confira.'] },
+    { id: 'pe', nome: 'Pé', conferir: [
+      'Lisfranc: a borda medial do 2º metatarso alinha com a do cuneiforme intermédio; afastamento entre 1º e 2º metatarsos; peça incidência com carga.',
+      'Calcâneo: ângulo de Böhler diminuído e processo anterior.',
+      'Base do 5º metatarso: avulsão da tuberosidade é diferente da fratura de Jones (junção metáfise-diáfise).',
+      'Navicular e fratura por estresse dos metatarsos.'] },
+    { id: 'outra', nome: 'Outra região', conferir: [] }
+  ];
+  var TRIAGEM_IDADE = {
+    crianca: [
+      'Fise: a fratura de Salter-Harris pode aparecer só como alargamento da fise; na dúvida, compare com o lado oposto.',
+      'Fratura em toro (abaulamento da cortical) e em galho verde.',
+      'Centros de ossificação podem parecer fragmento.',
+      'Fraturas sem explicação, múltiplas, em idades diferentes, metafisárias em canto ou de costelas posteriores: pense em maus-tratos e siga o protocolo do serviço.'],
+    adulto: [],
+    idoso: [
+      'A osteopenia esconde fratura: colo do fêmur, ramos púbicos, sacro, platô tibial e compressão vertebral.',
+      'Trauma leve com dor e perda de função e radiografia normal: considere TC ou RM.',
+      'Lesão patológica: lise e destruição da cortical.']
+  };
+  var TRIAGEM_IDADE_NOME = { crianca: 'criança ou adolescente, com fises abertas', adulto: 'adulto', idoso: 'idoso' };
+  var TRIAGEM_REGRAS = [
+    'Uma incidência só não basta: peça pelo menos duas, ortogonais.',
+    'Em fratura de osso longo, inclua a articulação de cima e a de baixo.',
+    'Radiografia sem fratura visível não exclui fratura. Com suspeita clínica, imobilize, repita ou peça TC ou RM, e discuta com o staff.',
+    'Leia a imagem inteira: depois da primeira fratura, procure a segunda.',
+    'Na dúvida sobre a anatomia, compare com o lado oposto.'
+  ];
+  function regiaoTriagem(id) { return TRIAGEM_REGIOES.filter(function (r) { return r.id === id; })[0] || TRIAGEM_REGIOES[TRIAGEM_REGIOES.length - 1]; }
+  function iaPerguntaTriagem(regiao, idade) {
+    var r = regiaoTriagem(regiao), id2 = TRIAGEM_IDADE_NOME[idade] ? idade : 'adulto', conf = r.conferir.concat(TRIAGEM_IDADE[id2]);
+    return [
+      'Você ajuda residentes de ortopedia a revisar radiografias de trauma. A imagem é a foto de uma radiografia, muitas vezes tirada com celular de uma tela. Região informada: ' + r.nome + '. Paciente: ' + TRIAGEM_IDADE_NOME[id2] + '. Sua leitura é uma segunda opinião para ensino, que o residente vai discutir com o staff.',
+      'Responda SOMENTE com um objeto JSON, sem texto antes nem depois, neste formato:',
+      '{"radiografia": true, "regiao_vista": "texto curto", "incidencia": "texto curto", "qualidade": "boa" | "limitada" | "ruim", "motivo_qualidade": "texto curto ou vazio",',
+      ' "fratura": "sim" | "nao" | "duvida",',
+      ' "achados": [{"tipo": "fratura" | "luxacao" | "sinal_indireto" | "outro", "descricao": "até 160 caracteres, em português", "caixa": [x1, y1, x2, y2], "confianca": 0.0 a 1.0}],',
+      ' "conferir": ["até 4 pontos desta imagem que o residente deve olhar de novo"],',
+      ' "incidencias_a_mais": ["até 3 incidências ou exames que ajudariam"],',
+      ' "comentario": "até 240 caracteres, em português"}',
+      IA_COORD,
+      'Em "achados", cada caixa envolve, justa, o que você descreve. Inclua luxações e sinais indiretos: derrame articular, coxim gorduroso elevado, nível líquido-gordura, edema de partes moles.',
+      'Procure a fratura e, depois de achar uma, procure a segunda. Na dúvida entre fratura sutil e normal, use "duvida" e descreva o que viu. Use "nao" só quando a imagem estiver adequada e não houver sinal direto nem indireto.',
+      conf.length ? 'Nesta região e idade, costumam passar despercebidos: ' + conf.join(' ') : 'Leia todos os ossos e articulações que aparecem.',
+      'Se a imagem não for uma radiografia, devolva "radiografia": false e o resto vazio.'
+    ].join('\n');
+  }
+  function iaTxt(x, k) { return typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, k) : ''; }
+  function iaLista(x, quantos, k) { return (Array.isArray(x) ? x : []).map(function (t) { return iaTxt(t, k); }).filter(Boolean).slice(0, quantos); }
+  /* resposta da tela "Tem fratura?", com as caixas em pixels da imagem de w por h */
+  function iaLeTriagem(o, w, h) {
+    o = (o && typeof o === 'object') ? o : {};
+    var out = { radiografia: o.radiografia !== false, fratura: iaUm(o.fratura, ['sim', 'nao', 'duvida']), qualidade: iaUm(o.qualidade, ['boa', 'limitada', 'ruim']),
+      motivo: iaTxt(o.motivo_qualidade, 160), regiao: iaTxt(o.regiao_vista, 80), incidencia: iaTxt(o.incidencia, 80), achados: [],
+      conferir: iaLista(o.conferir, 4, 220), incidencias: iaLista(o.incidencias_a_mais, 3, 140), comentario: iaTxt(o.comentario, 300) };
+    (Array.isArray(o.achados) ? o.achados : []).slice(0, 8).forEach(function (a) {
+      if (!a || typeof a !== 'object') return;
+      var d = iaTxt(a.descricao, 200), c = iaCaixa(a.caixa, w, h), conf = +a.confianca;
+      if (!d && !c) return;
+      out.achados.push({ tipo: iaUm(a.tipo, ['fratura', 'luxacao', 'sinal_indireto', 'outro']) || 'outro', descricao: d, caixa: c, conf: isFinite(conf) ? Math.max(0, Math.min(1, conf)) : null });
+    });
+    return out;
+  }
+
+  return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2,
+    TRIAGEM_REGIOES: TRIAGEM_REGIOES, TRIAGEM_IDADE: TRIAGEM_IDADE, TRIAGEM_REGRAS: TRIAGEM_REGRAS, regiaoTriagem: regiaoTriagem, iaPerguntaTriagem: iaPerguntaTriagem, iaLeTriagem: iaLeTriagem, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
@@ -1869,6 +2071,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   function go(tab) {
     $('work').setAttribute('data-tab', tab);
     ['pontos', 'achados', 'paciente', 'resultado', 'casos'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+    var tri = tab === 'triagem';
+    $('p-triagem').hidden = !tri; $('tabsNav').hidden = tri;
+    $('mdUmero').setAttribute('aria-pressed', tri ? 'false' : 'true'); $('mdTriagem').setAttribute('aria-pressed', tri ? 'true' : 'false');
+    try { history.replaceState(null, '', tri ? '#fratura' : location.pathname + location.search); } catch (e) {}
+    if (tri) { trChecklist(); trEstado(); requestAnimationFrame(trDesenha); }
     if (tab === 'casos') renderCasos();
     if (tab === 'pontos') requestAnimationFrame(resize);
   }
@@ -2498,6 +2705,158 @@ if (typeof module !== 'undefined') module.exports = Core;
     saveNow().then(function () { if (!S.caseId) throw new Error('sem caso'); return exportCases([S.caseId], caseCode() || 'caso'); }).then(function (r) { msg.textContent = textoExport(r); }, function () { msg.textContent = 'Não consegui exportar este caso.'; });
   });
 
+  /* ---------- "Tem fratura?": segunda opinião para o residente ---------- */
+  var TR = { img: null, w: 0, h: 0, q: null, ia: null, tarja: false, hist: [], gest: null, rodando: null };
+  var TR_COR = { fratura: '#ff6b5e', luxacao: '#f0b755', sinal_indireto: '#5ad1e6', outro: '#e6edf3' };
+  var TR_TIPO = { fratura: 'Fratura', luxacao: 'Luxação', sinal_indireto: 'Sinal indireto', outro: 'Outro achado' };
+  (function () {
+    var sel = $('trRegiao');
+    C.TRIAGEM_REGIOES.forEach(function (r) { sel.appendChild(el('option', { value: r.id, text: r.nome })); });
+    var g = null; try { g = JSON.parse(localStorage.getItem('uprx-triagem') || 'null'); } catch (e) {}
+    sel.value = (g && typeof g.regiao === 'string') ? g.regiao : 'punho'; if (sel.selectedIndex < 0) sel.value = 'punho';
+    setRadio('trIdade', (g && typeof g.idade === 'string' && C.TRIAGEM_IDADE[g.idade]) ? g.idade : 'adulto');
+  })();
+  function iaPronta() { return IA.modo === 'pagina' || (IA.modo === 'servidor' && !!IA.codigo && IA.iaOk); }
+  function trChecklist() {
+    var r = C.regiaoTriagem($('trRegiao').value), idade = radio('trIdade') || 'adulto', ul = $('trCheck'), itens = r.conferir.concat(C.TRIAGEM_IDADE[idade] || []);
+    $('trRegNome').textContent = r.nome.toLowerCase() + (idade === 'crianca' ? ', criança' : (idade === 'idoso' ? ', idoso' : ''));
+    ul.textContent = '';
+    if (!itens.length) ul.appendChild(el('li', { text: 'Sem lista própria para esta região: valem as regras abaixo.' }));
+    itens.forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+    var gr = $('trRegras'); gr.textContent = ''; C.TRIAGEM_REGRAS.forEach(function (t) { gr.appendChild(el('li', { text: t })); });
+  }
+  function trEstado() {
+    var tem = !!TR.img, voce = radio('trVoce'), msg = $('trIaMsg');
+    $('trLeitura').hidden = !tem; $('trTarja').hidden = !tem; $('trDesfaz').hidden = !TR.hist.length;
+    $('trTarja').setAttribute('aria-pressed', TR.tarja ? 'true' : 'false'); $('trCv').classList.toggle('tarja', TR.tarja);
+    $('trIA').disabled = !tem || !voce || !!TR.rodando || !iaPronta();
+    $('trIA').textContent = TR.rodando ? 'A IA está olhando\u2026' : (TR.ia ? 'Pedir de novo à IA' : 'Ver a leitura da IA');
+    $('trIAStop').hidden = !TR.rodando;
+    $('trResultado').hidden = !TR.ia;
+    if (!TR.rodando && !TR.ia && tem) {
+      if (!iaPronta()) msg.textContent = IA.modo === 'servidor' ? 'Para ver a leitura da IA, entre com o seu código de acesso na tela "Úmero proximal", logo abaixo da radiografia. A lista do que conferir, abaixo, vale sempre.' : 'A leitura da IA não está disponível neste endereço. A lista do que conferir, abaixo, vale sempre.';
+      else msg.textContent = voce ? '' : 'Marque a sua leitura para liberar a da IA.';
+    }
+    var q = TR.q, box = $('trQual');
+    box.hidden = !q || !tem;
+    if (q && tem) { $('trQualDot').setAttribute('data-s', q.nivel); $('trQualTxt').textContent = q.avisos.length ? 'A foto ' + q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro, resolução ou moiré.'; }
+  }
+  function trDesenha() {
+    var cv = $('trCv'), box = $('trVisor');
+    if (!TR.img) { box.hidden = true; return; }
+    box.hidden = false;
+    /* cabe na largura e em 3/4 da altura da tela, para a radiografia inteira aparecer sem rolar */
+    var larg = Math.max(160, Math.min(box.clientWidth || 600, Math.round((window.innerHeight || 800) * 0.75 * TR.w / TR.h))), dpr = window.devicePixelRatio || 1, k = larg / TR.w, alt = Math.round(TR.h * k);
+    cv.width = Math.round(larg * dpr); cv.height = Math.round(alt * dpr); cv.style.width = larg + 'px'; cv.style.height = alt + 'px';
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = 'high';
+    g.drawImage(TR.img, 0, 0, larg, alt);
+    if (TR.ia) TR.ia.achados.forEach(function (a, i) {
+      if (!a.caixa) return;
+      var x = a.caixa.x1 * k, y = a.caixa.y1 * k, w = (a.caixa.x2 - a.caixa.x1) * k, h = (a.caixa.y2 - a.caixa.y1) * k, cor = TR_COR[a.tipo] || '#fff';
+      g.lineWidth = 4.5; g.strokeStyle = 'rgba(5,7,9,.8)'; g.strokeRect(x, y, w, h); g.lineWidth = 2; g.strokeStyle = cor; g.strokeRect(x, y, w, h);
+      g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
+      g.fillStyle = '#05070a'; g.font = '700 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5);
+    });
+    if (TR.gest) { var a0 = TR.gest.a, b0 = TR.gest.b; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(Math.min(a0.x, b0.x) * k, Math.min(a0.y, b0.y) * k, Math.abs(b0.x - a0.x) * k, Math.abs(b0.y - a0.y) * k); g.setLineDash([]); }
+  }
+  function trZera() {
+    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.checked = false; });
+    $('trOnde').value = ''; $('trIaMsg').textContent = '';
+  }
+  function trCarrega(arq) {
+    var msg = $('trMsg'), url = URL.createObjectURL(arq), im = new Image(); msg.hidden = true;
+    if (TR.rodando) { try { TR.rodando.abort(); } catch (e) {} }
+    im.onload = function () {
+      var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      TR.img = c; TR.w = c.width; TR.h = c.height; TR.q = quality(c, Math.min(im.naturalWidth, im.naturalHeight));
+      trZera(); trEstado(); trDesenha();
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); msg.textContent = 'Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.'; msg.hidden = false; };
+    im.src = url;
+  }
+  function trDetalhe() {
+    var l = TR.ia, d = $('trDetalhe'), v = $('trVeredito'), voce = radio('trVoce'), onde = ($('trOnde').value || '').trim();
+    var ia = { sim: 'A IA vê fratura', nao: 'A IA não viu fratura', duvida: 'A IA ficou em dúvida' }, vc = { sim: 'vê fratura', nao: 'não vê fratura', duvida: 'ficou em dúvida' };
+    v.textContent = ''; v.setAttribute('data-l', l.fratura === 'sim' ? 'crit' : (l.fratura === 'duvida' ? 'warn' : ''));
+    v.appendChild(el('span', { 'class': 'lvl', text: 'Leitura da IA' }));
+    v.appendChild(el('h2', { text: l.fratura ? ia[l.fratura] : 'A IA não chegou a uma conclusão' }));
+    v.appendChild(el('p', { text: 'Você ' + (vc[voce] || 'não marcou a sua leitura') + (onde ? ' (' + onde + ')' : '') + '. ' + (voce && voce === l.fratura ? 'Vocês concordam.' : 'Vocês discordam: confira os pontos abaixo e discuta com o staff.') }));
+    if (l.fratura === 'duvida') v.appendChild(el('p', { text: 'Dúvida da IA não decide nada: no teste com radiografias de resposta conhecida, ela ficou em dúvida tanto com fratura quanto sem. Olhe com cuidado o que ela marcou e siga a lista abaixo.' }));
+    if (l.fratura !== 'sim') v.appendChild(el('p', { text: 'Não ver fratura não exclui fratura. Com suspeita clínica, imobilize, peça outras incidências ou TC e discuta com o staff.' }));
+    if (l.qualidade && l.qualidade !== 'boa') v.appendChild(el('p', { 'class': 'hint', text: 'Imagem ' + l.qualidade + ' para a leitura' + (l.motivo ? ': ' + l.motivo : '') + '.' }));
+    d.textContent = '';
+    if (l.achados.length) {
+      var ul = el('ul', { 'class': 'items' });
+      l.achados.forEach(function (a, i) {
+        var li = el('li', { 'class': 'achado' }, el('span', {}, el('b', { text: String(i + 1) + '.' })));
+        li.firstChild.appendChild(document.createTextNode((TR_TIPO[a.tipo] || 'Achado') + (a.descricao ? ': ' + a.descricao : '') + (a.caixa ? '' : ' (sem marcação na imagem)')));
+        if (a.conf != null) li.appendChild(el('div', { 'class': 'meta' }, el('span', { 'class': 'ev', text: 'Confiança da IA ' + Math.round(a.conf * 100) + '%' })));
+        ul.appendChild(li);
+      });
+      d.appendChild(el('div', { 'class': 'grp' }, el('h3', { text: 'O que a IA marcou' }), ul));
+    }
+    [['O que olhar de novo nesta imagem', l.conferir], ['Incidências ou exames que ajudariam', l.incidencias]].forEach(function (p) {
+      if (!p[1].length) return;
+      var ul = el('ul', { 'class': 'lista' }); p[1].forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+      d.appendChild(el('div', { 'class': 'grp' }, el('h3', { text: p[0] }), ul));
+    });
+    if (l.comentario) d.appendChild(el('p', { 'class': 'hint', text: 'Comentário da IA: ' + l.comentario }));
+    d.appendChild(el('p', { 'class': 'hint', text: 'Segunda opinião para ensino, não validada. A palavra final é do staff e dos exames complementares.' }));
+  }
+  function trPede() {
+    if (!TR.img || TR.rodando || !iaPronta() || !radio('trVoce')) return;
+    var ctl = new AbortController(), regiao = $('trRegiao').value, idade = radio('trIdade') || 'adulto', img = TR.img, msg = $('trIaMsg');
+    TR.rodando = ctl; TR.tarja = false; trEstado(); msg.textContent = 'A IA está olhando a radiografia. Pode levar um minuto.';
+    iaBlob(img, 0, 0, TR.w, TR.h, 1280).then(function (b) {
+      if (IA.modo === 'pagina') {
+        var opt = { images: [b], signal: ctl.signal, cache: false };
+        if (!IA.lim || !IA.lim.modelTiers || IA.lim.modelTiers.indexOf('complex') >= 0) opt.modelTier = 'complex';
+        return IA.fn.json(C.iaPerguntaTriagem(regiao, idade), opt);
+      }
+      return blobUrl(b).then(function (u) { return pedeJson(IA.url + '/api/sugestao', { codigo: IA.codigo, tipo: 'triagem', regiao: regiao, idade: idade, imagem: u.slice(u.indexOf(',') + 1) }, 300000, ctl.signal); })
+        .then(function (j) { if (!j || j.ok !== true || !j.resposta || typeof j.resposta !== 'object') throw { code: (j && typeof j.erro === 'string') ? j.erro : 'indisponivel' }; return j.resposta; });
+    }).then(function (o) {
+      TR.rodando = null;
+      if (TR.img !== img) return;
+      var l = C.iaLeTriagem(o, TR.w, TR.h);
+      if (!l.radiografia) throw { code: 'nao_rx' };
+      TR.ia = l; msg.textContent = ''; trDetalhe(); trEstado(); trDesenha();
+      $('trResultado').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }).then(null, function (e) { TR.rodando = null; msg.textContent = (e && e.code === 'nao_rx') ? 'A IA não reconheceu a imagem como radiografia.' : iaErro(e); trEstado(); });
+  }
+  /* tarja para cobrir nome ou registro */
+  function trPonto(e) { var r = $('trCv').getBoundingClientRect(); return { x: Math.max(0, Math.min(TR.w, (e.clientX - r.left) / r.width * TR.w)), y: Math.max(0, Math.min(TR.h, (e.clientY - r.top) / r.height * TR.h)) }; }
+  $('trCv').addEventListener('pointerdown', function (e) { if (!TR.tarja || !TR.img) return; e.preventDefault(); try { $('trCv').setPointerCapture(e.pointerId); } catch (x) {} var p = trPonto(e); TR.gest = { a: p, b: p }; trDesenha(); });
+  $('trCv').addEventListener('pointermove', function (e) { if (!TR.gest) return; TR.gest.b = trPonto(e); trDesenha(); });
+  function trSolta(e, cancela) {
+    var gs = TR.gest; TR.gest = null; if (!gs) return;
+    var r = C.normRegiao(gs.a, gs.b, TR.w, TR.h);
+    if (!cancela && r) {
+      var x = Math.floor(r.x1), y = Math.floor(r.y1), w = Math.ceil(r.x2) - x, h = Math.ceil(r.y2) - y, g = TR.img.getContext('2d');
+      try { TR.hist.push({ x: x, y: y, data: g.getImageData(x, y, w, h) }); g.fillStyle = '#000'; g.fillRect(x, y, w, h); } catch (x2) {}
+    }
+    trEstado(); trDesenha();
+  }
+  $('trCv').addEventListener('pointerup', function (e) { trSolta(e, false); });
+  $('trCv').addEventListener('pointercancel', function (e) { trSolta(e, true); });
+  $('trTarja').addEventListener('click', function () { TR.tarja = !TR.tarja; trEstado(); });
+  $('trDesfaz').addEventListener('click', function () { var t = TR.hist.pop(); if (t) { try { TR.img.getContext('2d').putImageData(t.data, t.x, t.y); } catch (e) {} } trEstado(); trDesenha(); });
+  $('trCam').addEventListener('click', function () { $('trFileCam').click(); });
+  $('trPick').addEventListener('click', function () { $('trFilePick').click(); });
+  ['trFileCam', 'trFilePick'].forEach(function (id) { $(id).addEventListener('change', function (e) { var a = e.target.files && e.target.files[0]; e.target.value = ''; if (a) trCarrega(a); }); });
+  $('trRegiao').addEventListener('change', function () { trGuarda(); trChecklist(); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="trIdade"]'), function (r) { r.addEventListener('change', function () { trGuarda(); trChecklist(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.addEventListener('change', function () { if (TR.ia) trDetalhe(); trEstado(); }); });
+  function trGuarda() { try { localStorage.setItem('uprx-triagem', JSON.stringify({ regiao: $('trRegiao').value, idade: radio('trIdade') })); } catch (e) {} }
+  $('trIA').addEventListener('click', trPede);
+  $('trIAStop').addEventListener('click', function () { if (TR.rodando) { try { TR.rodando.abort(); } catch (e) {} } });
+  $('mdUmero').addEventListener('click', function () { go('pontos'); });
+  $('mdTriagem').addEventListener('click', function () { go('triagem'); });
+  window.addEventListener('resize', function () { if (!$('p-triagem').hidden) trDesenha(); });
+
   var tt = $('tTable'); C.LIMIARES.forEach(function (r) { tt.appendChild(el('tr', {}, el('td', { text: r[0] }), el('td', { 'class': 'num', text: r[1] }), el('td', { text: r[2] }))); });
 
   var et = $('eTable'); C.EVID.forEach(function (r) { et.appendChild(el('tr', {}, el('td', {}, el('a', { href: r.u, target: '_blank', rel: 'noopener', text: r.n })), el('td', { text: r.quem }), el('td', { text: r.achado }))); });
@@ -2513,7 +2872,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     ajustaModo(); iaBotoes();
     var id = null; try { id = localStorage.getItem('uprx-aberto'); } catch (e) {}
     if (id && S.sample) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
-  }).then(function () { refresh(); });
+  }).then(function () { refresh(); if (!$('p-triagem').hidden) trEstado(); });
+  if (location.hash === '#fratura') go('triagem');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
     if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; S.im.ax.img = SAMPLE.ax; }

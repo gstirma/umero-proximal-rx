@@ -237,7 +237,17 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   const rg = C.regioesSaida([{ v: 'ap', t: 'cc', x1: 1, y1: 2, x2: 30, y2: 40, sug: true }, { v: 'ap', t: 'tm', x1: 1, y1: 2, x2: 30, y2: 40 }]), volta = C.regioesEntrada(rg);
   chk('caixa: a sugerida pela IA leva a marca de origem, ida e volta', rg[0].origem === 'ia' && rg[1].origem === undefined && volta[0].sug === true && volta[1].sug === false, JSON.stringify(rg.map(r => r.origem || '-')));
 }
-chk('versão do app', C.VERSAO === '0.8', C.VERSAO);
+// --- tela "Tem fratura?"
+{
+  const p = C.iaPerguntaTriagem('punho', 'crianca'), q = C.iaPerguntaTriagem('xx', 'yy');
+  chk('Tem fratura?: a pergunta leva a região, a idade e o que passa despercebido', p.includes('Região informada: Punho') && p.includes('Escafoide') && p.includes('Fise') && p.includes('"fratura": "sim" | "nao" | "duvida"'), p.length + ' caracteres');
+  chk('Tem fratura?: região ou idade desconhecida vira "outra região" e adulto', q.includes('Região informada: Outra região') && q.includes('Paciente: adulto'), 'ok');
+  chk('Tem fratura?: toda região tem nome e lista', C.TRIAGEM_REGIOES.length === 16 && C.TRIAGEM_REGIOES.every(r => r.id && r.nome && Array.isArray(r.conferir)) && C.TRIAGEM_REGRAS.length === 5, C.TRIAGEM_REGIOES.map(r => r.id).join(','));
+  const l = C.iaLeTriagem({ fratura: 'sim', qualidade: 'otima', achados: [{ tipo: 'fratura', descricao: ' traço  no escafoide ', caixa: [100, 100, 300, 300], confianca: 1.7 }, { tipo: 'x', descricao: '', caixa: [1, 2] }, { descricao: 'derrame' }, 'lixo'], conferir: ['a', '', 3, 'b', 'c', 'd', 'e'], incidencias_a_mais: 'x' }, 1000, 2000);
+  chk('Tem fratura?: leitura da resposta em pixels, com limpeza', l.fratura === 'sim' && l.qualidade === null && l.achados.length === 2 && l.achados[0].descricao === 'traço no escafoide' && l.achados[0].caixa.y2 === 600 && l.achados[0].conf === 1 && l.achados[1].tipo === 'outro' && l.achados[1].caixa === null && l.conferir.length === 4 && l.incidencias.length === 0, JSON.stringify(l.achados[0]));
+  chk('Tem fratura?: resposta que não é radiografia', C.iaLeTriagem({ radiografia: false }, 10, 10).radiografia === false && C.iaLeTriagem(null, 10, 10).radiografia === true, 'ok');
+}
+chk('versão do app',C.VERSAO === '0.9', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

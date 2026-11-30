@@ -17,11 +17,13 @@ const pasta = process.env.RESPOSTAS || "";
 const FIXA = {
   1: { radiografia_de_ombro: true, fratura_umero_proximal: "sim", lado: "direito", umero_proximal: [100, 200, 600, 800], tracos: [{ traco: "colo_cirurgico", caixa: [200, 400, 500, 600], confianca: 0.8 }], partes_neer: "2", impaccao: "varo", luxacao: "nao", cominuicao_medial: null, comentario: "teste" },
   2: { pontos: { H1: [400, 200], H2: [420, 600] }, nao_visiveis: ["T1", "T2"] },
+  tri: { radiografia: true, regiao_vista: "punho", incidencia: "PA", qualidade: "boa", motivo_qualidade: "", fratura: "duvida", achados: [{ tipo: "fratura", descricao: "possível traço no colo do escafoide", caixa: [420, 380, 560, 470], confianca: 0.45 }, { tipo: "sinal_indireto", descricao: "apagamento da faixa de gordura do escafoide", caixa: [380, 360, 600, 500], confianca: 0.3 }], conferir: ["cortical do colo do escafoide"], incidencias_a_mais: ["incidências de escafoide"], comentario: "teste" },
 };
 
 /* ---------- Anthropic de mentira ---------- */
 function respostaDaIa(corpo) {
   const t = corpo.messages[0].content.find((b) => b.type === "text").text;
+  if (t.includes("residentes de ortopedia")) return "Segue.\n" + JSON.stringify(FIXA.tri);
   const etapa = t.includes("recorte ampliado") ? 2 : 1;
   const vista = t.includes("perfil escapular") ? "pf" : t.includes("incidência axilar") ? "ax" : "ap";
   const arq = pasta ? path.join(pasta, `r${etapa}_${vista}.json`) : "";
@@ -134,6 +136,14 @@ if (process.argv.includes("--serve")) {
   for (const [nome, corpo] of [["vista inválida", { ...bom, vista: "xx" }], ["etapa inválida", { ...bom, etapa: 3 }], ["imagem que não é JPEG", { ...bom, imagem: "AAAA" + "A".repeat(2000) }], ["imagem grande demais", { ...bom, imagem: "/9j/" + "A".repeat(4_000_001) }]]) {
     r = await pede("/api/sugestao", corpo);
     confere("IA: " + nome + " é recusada sem chamar a IA", r.status === 400 && r.json.erro === "pedido_invalido" && pedidosIa.length === antes, r.json.erro);
+  }
+  const nIa = pedidosIa.length;
+  r = await pede("/api/sugestao", { codigo: "codigo-teste-1", tipo: "triagem", regiao: "punho", idade: "crianca", imagem });
+  const pt = pedidosIa[nIa] && pedidosIa[nIa].corpo.messages[0].content[1].text;
+  confere("Tem fratura?: a pergunta é montada no servidor com a região e a idade", r.json.ok && r.json.resposta.fratura === "duvida" && pt.includes("Região informada: Punho") && pt.includes("Escafoide") && pt.includes("Fise"), r.json.resposta && r.json.resposta.fratura);
+  for (const [nome, corpo] of [["região inválida", { regiao: "lua", idade: "adulto" }], ["idade inválida", { regiao: "punho", idade: "bebe" }]]) {
+    r = await pede("/api/sugestao", { codigo: "codigo-teste-1", tipo: "triagem", imagem, ...corpo });
+    confere("Tem fratura?: " + nome + " é recusada sem chamar a IA", r.status === 400 && pedidosIa.length === nIa + 1, r.json.erro);
   }
   r = await pede("/api/sugestao", bom, { env: { ...env, ANTHROPIC_API_KEY: "" } });
   confere("IA: sem chave configurada, avisa que está indisponível", r.status === 503 && r.json.erro === "indisponivel", r.json.erro);
