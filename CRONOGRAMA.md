@@ -47,7 +47,7 @@ Os prazos dependem do ritmo de chegada dos casos e são estimativas.
 
 | Fase | Quando | O que acontece | Depende de |
 |---|---|---|---|
-| 0. Base | Feito | App 0.5 com AP, perfil e axilar, caixa da fratura e casos salvos no aparelho; ambiente de treino; 26 bases públicas; revisão da literatura; banco de casos montado | — |
+| 0. Base | Feito | App 0.6 com AP, perfil e axilar, caixa da fratura, sugestão da IA e casos salvos; ambiente de treino; 26 bases públicas; revisão da literatura; banco de casos montado | — |
 | 1. Piloto | Semanas 1 e 2 | 20 a 30 casos enviados aqui. O assistente lê, mede e monta o relatório; o médico corrige. Ajuste do formulário e do relatório | Casos sem identificação |
 | 2. Dados | Semanas 1 a 4 | Pedido do MURA e do AIDA SR2023. Projeto para o comitê de ética. Detector treinado com as bases públicas | Cadastros e assinatura institucional |
 | 3. Coleta | Meses 1 a 3 | 150 a 250 casos por incidência anotados. Primeira rodada do consenso de conduta | Casos do serviço e ombristas convidados |

@@ -216,7 +216,28 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('caixa: nada assinalado -> nada falta', C.regioesFaltando({}, []).length === 0 && C.regioesFaltando(null, null).length === 0, '0');
   chk('caixa: cinco traços, cada um com campo dos achados ou head-split', C.REGIOES.length === 5 && C.REGIOES.every(r => r.campo || r.id === 'hs'), C.REGIOES.map(r => r.id).join(','));
 }
-chk('versão do app', C.VERSAO === '0.5', C.VERSAO);
+// --- sugestão da IA: perguntas e leitura das respostas
+{
+  const p1 = C.iaPergunta1('ap'), p2 = C.iaPergunta2('ap'), p2pf = C.iaPergunta2('pf');
+  chk('IA: a pergunta dos pontos cita os pontos da incidência, menos os cantos', ['H1', 'H2', 'H3', 'S1', 'S2', 'P1', 'P2', 'X1', 'X4', 'T1', 'T2'].every(i => p2.includes('- ' + i + ':')) && !p2.includes('- E1:') && p2pf.includes('- L1:') && !p2pf.includes('contorno_cabeca'), p2.length + ' caracteres');
+  chk('IA: a primeira pergunta pede JSON e as caixas', p1.includes('umero_proximal') && p1.includes('colo_cirurgico') && p1.includes('JSON'), p1.length + ' caracteres');
+  const l1 = C.iaLe1({ radiografia_de_ombro: true, fratura_umero_proximal: 'sim', lado: 'direito', umero_proximal: [100, 200, 600, 800], tracos: [{ traco: 'colo_cirurgico', caixa: [200, 400, 500, 600], confianca: 0.8 }, { traco: 'colo_cirurgico', caixa: [0, 0, 900, 900], confianca: 1 }, { traco: 'inventado', caixa: [1, 1, 99, 99] }, { traco: 'head_split', caixa: [10, 10, 'x', 40] }], partes_neer: 2, impaccao: 'varo', luxacao: 'talvez', cominuicao_medial: null, comentario: 'ok' }, 2000, 1000);
+  chk('IA: leitura dos achados e das caixas em pixels', l1.fratura === 'sim' && l1.lado === 'direito' && l1.partes === '2' && l1.impac === 'varo' && l1.lux === null && l1.tracos.length === 1 && l1.tracos[0].t === 'cc' && l1.tracos[0].x1 === 400 && l1.tracos[0].y2 === 600 && l1.recorte.x2 === 1200, JSON.stringify(l1.tracos));
+  const rec = C.iaRecorte(l1.recorte, 2000, 1000), tudo = C.iaRecorte(null, 2000, 1000), mini = C.iaRecorte({ x1: 0, y1: 0, x2: 50, y2: 50 }, 2000, 1000);
+  chk('IA: recorte com folga, e a imagem inteira quando a caixa não presta', near(rec.x, 80, 0.01) && near(rec.w, 1240, 0.01) && near(rec.y, 128, 0.01) && tudo.w === 2000 && mini.h === 1000, JSON.stringify(rec));
+  const lixo = C.iaLe1('texto', 100, 100);
+  chk('IA: resposta fora do formato não quebra', lixo.tracos.length === 0 && lixo.recorte === null && lixo.fratura === null, 'sem caixas');
+  const cont = [-60, -40, -20, 0, 20, 40, 60].map(a => a * Math.PI / 180).map(a => [500 + 200 * Math.cos(a), 500 + 200 * Math.sin(a)]);
+  const l2 = C.iaLe2({ pontos: { H1: [500 + 210 * Math.cos(-1.4), 500 + 210 * Math.sin(-1.4)], H2: [500 + 190 * Math.cos(1.4), 500 + 190 * Math.sin(1.4)], S1: [480, 720], E1: [1, 1], ZZ: [5, 5], P1: ['a', 3] }, contorno_cabeca: cont, nao_visiveis: ['T1', 'T2', 'S1', 'E2'] }, 'ap', { x: 0, y: 0, w: 1000, h: 1000 });
+  const mh = C.computeMeasures(Object.assign({}, l2.pts), { headDiameterMm: 46 });
+  chk('IA: cabeça ajustada ao contorno, com H3 no ápice', l2.ajuste === 'circulo' && near(l2.pts.H3.x, 700, 6) && near(l2.pts.H3.y, 500, 6) && near(mh.head.r, 200, 6), JSON.stringify(l2.pts.H3) + ' raio ' + mh.head.r.toFixed(1));
+  chk('IA: só entram pontos da incidência; ponto não visível não vira ponto', !l2.pts.E1 && !l2.pts.ZZ && !l2.pts.P1 && !!l2.pts.S1 && l2.pulados.join(',') === 'T1,T2', Object.keys(l2.pts).join(',') + ' | ' + l2.pulados.join(','));
+  const l2r = C.iaLe2({ pontos: { L1: [100, 100], L2: [900, 900] } }, 'pf', { x: 50, y: 20, w: 400, h: 200 });
+  chk('IA: ponto do recorte volta para a imagem inteira', near(l2r.pts.L1.x, 90, 0.01) && near(l2r.pts.L1.y, 40, 0.01) && near(l2r.pts.L2.x, 410, 0.01) && near(l2r.pts.L2.y, 200, 0.01), JSON.stringify(l2r.pts));
+  const rg = C.regioesSaida([{ v: 'ap', t: 'cc', x1: 1, y1: 2, x2: 30, y2: 40, sug: true }, { v: 'ap', t: 'tm', x1: 1, y1: 2, x2: 30, y2: 40 }]), volta = C.regioesEntrada(rg);
+  chk('caixa: a sugerida pela IA leva a marca de origem, ida e volta', rg[0].origem === 'ia' && rg[1].origem === undefined && volta[0].sug === true && volta[1].sug === false, JSON.stringify(rg.map(r => r.origem || '-')));
+}
+chk('versão do app', C.VERSAO === '0.6', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

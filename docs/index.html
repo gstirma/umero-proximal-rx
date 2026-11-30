@@ -106,6 +106,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .lm .nm{flex:1;min-width:0}
 .lm .st{font-size:12px;color:var(--muted);white-space:nowrap}
 .lm .st[data-s="ok"]{color:var(--ok);font-weight:600}
+.lm .st[data-s="ia"]{color:var(--warn);font-weight:600}
 .field{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
 .field legend,.field>label.lbl{padding:0;font-size:13px;font-weight:600}
 .field small{color:var(--muted);font-size:12px}
@@ -211,6 +212,11 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           <button type="button" id="zFit" class="wide">Ajustar</button>
         </div>
       </div>
+      <div class="row" id="iaRow" hidden>
+        <button class="btn primary" id="btnIA" type="button">Sugestão da IA</button>
+        <button class="btn" id="btnIAStop" type="button" hidden>Parar</button>
+      </div>
+      <p class="hint" id="iaMsg" aria-live="polite" hidden></p>
       <div class="regbar" role="group" aria-label="O que mostrar sobre a radiografia"><span class="lbl">Mostrar</span><span class="regbtns" id="showBtns">
         <button class="btn small" type="button" data-show="pts" aria-pressed="true">Pontos</button>
         <button class="btn small" type="button" data-show="med" aria-pressed="true">Linhas</button>
@@ -234,10 +240,12 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         <button class="btn primary" id="btnCam" type="button">Fotografar RX</button>
         <button class="btn" id="btnPick" type="button">Escolher imagem</button>
         <button class="btn" id="btnClear" type="button">Limpar pontos</button>
+        <button class="btn" id="btnTarja" type="button" aria-pressed="false">Cobrir nome</button>
         <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
         <input type="file" id="filePick" accept="image/*" hidden>
       </div>
       <p class="msg" id="msg" role="alert" hidden></p>
+      <div class="checks"><label for="semId"><input type="checkbox" id="semId"> As imagens deste caso não mostram nome, registro nem data de nascimento do paciente</label></div>
       <p class="hint" data-save></p>
       <p class="hint">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar). Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
     </section>
@@ -384,7 +392,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
         <div class="card">
           <div class="verdict" id="verdict"></div>
-          <p class="hint">Rascunho 0.5 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho 0.6 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -502,7 +510,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.5';
+  var VERSAO = '0.6';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1095,7 +1103,10 @@ var Core = (function () {
   function regioesSaida(reg) {
     return (reg || []).map(function (r) {
       var d = REGIOES.filter(function (q) { return q.id === r.t; })[0];
-      return (d && VISTA_SAIDA[r.v]) ? { incidencia: VISTA_SAIDA[r.v], traco: d.chave, x1: r1(r.x1), y1: r1(r.y1), x2: r1(r.x2), y2: r1(r.y2) } : null;
+      if (!d || !VISTA_SAIDA[r.v]) return null;
+      var o = { incidencia: VISTA_SAIDA[r.v], traco: d.chave, x1: r1(r.x1), y1: r1(r.y1), x2: r1(r.x2), y2: r1(r.y2) };
+      if (r.sug) o.origem = 'ia';   /* caixa sugerida pela IA em que o médico ainda não mexeu */
+      return o;
     }).filter(Boolean);
   }
   /* lê as caixas de um arquivo: ignora o que não reconhece e fica com uma caixa por traço em cada incidência */
@@ -1108,7 +1119,7 @@ var Core = (function () {
       if (!v || !d || visto[v + ':' + d.id]) return;
       var q2 = normRegiao({ x: +r.x1, y: +r.y1 }, { x: +r.x2, y: +r.y2 }, Infinity, Infinity);
       if (!q2 || !isFinite(q2.x2) || !isFinite(q2.y2)) return;
-      visto[v + ':' + d.id] = true; out.push({ v: v, t: d.id, x1: q2.x1, y1: q2.y1, x2: q2.x2, y2: q2.y2 });
+      visto[v + ':' + d.id] = true; out.push({ v: v, t: d.id, x1: q2.x1, y1: q2.y1, x2: q2.x2, y2: q2.y2, sug: r.origem === 'ia' });
     });
     return out;
   }
@@ -1122,7 +1133,110 @@ var Core = (function () {
     return out;
   }
 
-  return { REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
+  /* ---------- sugestão da IA: perguntas e leitura das respostas ----------
+     São duas perguntas por incidência. A primeira vê a foto inteira e devolve os achados e as caixas.
+     A segunda vê só o recorte ampliado do úmero proximal e devolve os pontos. Coordenadas de 0 a 1000. */
+  var IA_VISTA = { ap: 'AP verdadeiro (Grashey)', pf: 'perfil escapular (em Y)', ax: 'axilar' };
+  var IA_COORD = 'Coordenadas: números de 0 a 1000. x=0 é a borda esquerda da imagem e x=1000 a direita; y=0 é o topo e y=1000 a base.';
+  function iaPergunta1(v) {
+    return [
+      'Você ajuda um cirurgião de ombro numa pesquisa sobre fratura do úmero proximal. A imagem é a foto de uma radiografia do ombro, incidência ' + IA_VISTA[v] + ', tirada com celular, muitas vezes de uma tela. Sua resposta é uma primeira sugestão, que o cirurgião vai conferir e corrigir.',
+      'Responda SOMENTE com um objeto JSON, sem texto antes nem depois, neste formato:',
+      '{"radiografia_de_ombro": true, "fratura_umero_proximal": "sim" | "nao" | "duvida", "lado": "direito" | "esquerdo" | null,',
+      ' "umero_proximal": [x1, y1, x2, y2],',
+      ' "tracos": [{"traco": "colo_cirurgico" | "tuberosidade_maior" | "tuberosidade_menor" | "colo_anatomico" | "head_split", "caixa": [x1, y1, x2, y2], "confianca": 0.0 a 1.0}],',
+      ' "partes_neer": "1" | "2" | "3" | "4" | null, "impaccao": "valgo" | "varo" | "nao" | null,',
+      ' "luxacao": "nao" | "anterior" | "posterior" | "nao_avaliavel" | null, "cominuicao_medial": true | false | null,',
+      ' "comentario": "até 200 caracteres, em português"}',
+      IA_COORD,
+      '"umero_proximal" é a caixa que contém a cabeça do úmero inteira e a diáfise até logo abaixo da tuberosidade deltoide (o terço proximal do úmero), com pequena folga.',
+      'Em "tracos", cada caixa envolve um traço de fratura que você vê nesta incidência, justa em volta do traço e dos fragmentos vizinhos. Não marque traço que você não vê; na dúvida, deixe de fora ou use confiança baixa. Sem fratura, devolva "tracos": [].',
+      '"lado" é o lado do paciente, se der para saber pela anatomia ou por um marcador na imagem. Partes de Neer: conte só os segmentos desviados mais de 1 cm ou 45 graus; null se não der para dizer.',
+      'Se a imagem não for uma radiografia de ombro, devolva "radiografia_de_ombro": false e o resto vazio.'
+    ].join('\n');
+  }
+  function iaPontosDaVista(v) { return LANDMARKS.filter(function (l) { return l.v === v && GROUPS[l.g].cor !== 'quadro'; }); }
+  function iaPergunta2(v) {
+    var linhas = [
+      'Você ajuda um cirurgião de ombro numa pesquisa sobre fratura do úmero proximal. A imagem é um recorte ampliado do úmero proximal, tirado da foto de uma radiografia do ombro na incidência ' + IA_VISTA[v] + '. Marque os pontos anatômicos pedidos. É uma primeira sugestão, que o cirurgião vai conferir e corrigir.',
+      'Responda SOMENTE com um objeto JSON, sem texto antes nem depois, neste formato:',
+      '{"pontos": {"ID": [x, y], ...}, ' + (v === 'ap' ? '"contorno_cabeca": [[x, y], ...], ' : '') + '"nao_visiveis": ["ID", ...]}',
+      IA_COORD + ' As coordenadas são relativas a este recorte.',
+      'Pontos:'
+    ];
+    iaPontosDaVista(v).forEach(function (l) { linhas.push('- ' + l.id + ': ' + l.nome + '. ' + l.como); });
+    if (v === 'ap') linhas.push('"contorno_cabeca": de 6 a 10 pontos espalhados ao longo da superfície articular da cabeça do úmero (a borda arredondada voltada para a glenoide), de uma margem articular à outra.');
+    linhas.push('Coloque cada ponto exatamente sobre a borda do osso. Um ponto que não se aplica (por exemplo, os da tuberosidade quando ela não está fraturada ou desviada) ou que não aparece no recorte vai em "nao_visiveis": não invente posição.');
+    return linhas.join('\n');
+  }
+  function ia01(x) { x = (typeof x === 'number' || typeof x === 'string') ? +x : NaN; return isFinite(x) ? Math.max(0, Math.min(1000, x)) : null; }
+  function iaCaixa(c, w, h) {
+    if (!Array.isArray(c) || c.length !== 4) return null;
+    var a = c.map(ia01); if (a.indexOf(null) >= 0) return null;
+    return normRegiao({ x: a[0] / 1000 * w, y: a[1] / 1000 * h }, { x: a[2] / 1000 * w, y: a[3] / 1000 * h }, w, h);
+  }
+  function iaUm(v, lista) { return lista.indexOf(v) >= 0 ? v : null; }
+  /* primeira resposta: achados e caixas, em pixels da imagem de w por h */
+  function iaLe1(o, w, h) {
+    o = (o && typeof o === 'object') ? o : {};
+    var out = { ombro: o.radiografia_de_ombro !== false, fratura: iaUm(o.fratura_umero_proximal, ['sim', 'nao', 'duvida']), lado: iaUm(o.lado, ['direito', 'esquerdo']),
+      recorte: iaCaixa(o.umero_proximal, w, h), tracos: [], partes: iaUm(typeof o.partes_neer === 'number' ? String(o.partes_neer) : o.partes_neer, ['1', '2', '3', '4']),
+      impac: iaUm(o.impaccao, ['valgo', 'varo', 'nao']), lux: iaUm(o.luxacao, ['nao', 'anterior', 'posterior', 'nao_avaliavel']),
+      comMed: o.cominuicao_medial === true ? true : (o.cominuicao_medial === false ? false : null), comentario: typeof o.comentario === 'string' ? o.comentario.slice(0, 300) : '' };
+    (Array.isArray(o.tracos) ? o.tracos : []).slice(0, 12).forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      var d = REGIOES.filter(function (q) { return q.chave === t.traco; })[0], c = iaCaixa(t.caixa, w, h), conf = +t.confianca;
+      if (!d || !c || out.tracos.some(function (x) { return x.t === d.id; })) return;
+      out.tracos.push({ t: d.id, x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, conf: isFinite(conf) ? Math.max(0, Math.min(1, conf)) : 0.5 });
+    });
+    return out;
+  }
+  /* área que vai ampliada para a segunda pergunta: a caixa do úmero proximal com folga; sem caixa que preste, a imagem inteira */
+  function iaRecorte(r, w, h) {
+    if (!r || (r.x2 - r.x1) < w * 0.08 || (r.y2 - r.y1) < h * 0.08) return { x: 0, y: 0, w: w, h: h };
+    var mx = (r.x2 - r.x1) * 0.12, my = (r.y2 - r.y1) * 0.12;
+    var x1 = Math.max(0, r.x1 - mx), y1 = Math.max(0, r.y1 - my), x2 = Math.min(w, r.x2 + mx), y2 = Math.min(h, r.y2 + my);
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+  /* círculo por mínimos quadrados (Kåsa) */
+  function circuloAjustado(pts) {
+    var k = pts.length, i, sx = 0, sy = 0; if (k < 3) return null;
+    for (i = 0; i < k; i++) { sx += pts[i].x; sy += pts[i].y; }
+    var mx = sx / k, my = sy / k, suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0, u, v2;
+    for (i = 0; i < k; i++) { u = pts[i].x - mx; v2 = pts[i].y - my; suu += u * u; svv += v2 * v2; suv += u * v2; suuu += u * u * u; svvv += v2 * v2 * v2; suvv += u * v2 * v2; svuu += v2 * u * u; }
+    var det = suu * svv - suv * suv; if (Math.abs(det) < 1e-9) return null;
+    var b1 = (suuu + suvv) / 2, b2 = (svvv + svuu) / 2, uc = (b1 * svv - b2 * suv) / det, vc = (b2 * suu - b1 * suv) / det;
+    var r = Math.sqrt(uc * uc + vc * vc + (suu + svv) / k);
+    return isFinite(r) ? { c: { x: uc + mx, y: vc + my }, r: r } : null;
+  }
+  /* segunda resposta: pontos em pixels da imagem inteira; rec é a área recortada {x, y, w, h} */
+  function iaLe2(o, v, rec) {
+    o = (o && typeof o === 'object') ? o : {};
+    var ids = iaPontosDaVista(v).map(function (l) { return l.id; }), p = (o.pontos && typeof o.pontos === 'object') ? o.pontos : {};
+    var out = { pts: {}, pulados: [], contorno: [], ajuste: null };
+    function pt(q) { if (!Array.isArray(q) || q.length !== 2) return null; var x = ia01(q[0]), y = ia01(q[1]); return (x === null || y === null) ? null : { x: rec.x + x / 1000 * rec.w, y: rec.y + y / 1000 * rec.h }; }
+    ids.forEach(function (id) { var q = pt(p[id]); if (q) out.pts[id] = q; });
+    (Array.isArray(o.nao_visiveis) ? o.nao_visiveis : []).forEach(function (id) { if (ids.indexOf(id) >= 0 && !out.pts[id] && out.pulados.indexOf(id) < 0) out.pulados.push(id); });
+    (Array.isArray(o.contorno_cabeca) ? o.contorno_cabeca : []).slice(0, 16).forEach(function (q) { var a = pt(q); if (a) out.contorno.push(a); });
+    if (v === 'ap' && out.pts.H1 && out.pts.H2 && out.contorno.length >= 4) {
+      /* a cabeça vira o círculo que melhor passa pelo contorno; H1 e H2 vão para o círculo e H3 é o ponto dele mais distante da linha H1-H2 */
+      var c = circuloAjustado(out.contorno.concat([out.pts.H1, out.pts.H2]));
+      if (c && c.r > 5 && c.r < Math.max(rec.w, rec.h)) {
+        var proj = function (q) { var d = unit(sub(q, c.c)); return { x: c.c.x + d.x * c.r, y: c.c.y + d.y * c.r }; };
+        var h1 = proj(out.pts.H1), h2 = proj(out.pts.H2), cen = { x: 0, y: 0 };
+        out.contorno.forEach(function (q) { cen.x += q.x / out.contorno.length; cen.y += q.y / out.contorno.length; });
+        if (dist(h1, h2) > c.r * 0.3) {
+          var nn = unit(sub(h2, h1)), hh = { x: -nn.y, y: nn.x };
+          if (dot(hh, sub(cen, mid(h1, h2))) < 0) hh = mul(hh, -1);
+          out.pts.H1 = h1; out.pts.H2 = h2; out.pts.H3 = { x: c.c.x + hh.x * c.r, y: c.c.y + hh.y * c.r }; out.ajuste = 'circulo';
+        }
+      }
+    }
+    return out;
+  }
+
+  return { iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
+    REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, QT: QT, fmt: fmt, has: has, circle3: circle3 };
 })();
@@ -1140,7 +1254,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var cv = $('cv'), wrap = $('viewer'), guide = $('guide');
   var S = { sample: true, cur: 'ap', im: { ap: null, pf: null, ax: null }, pts: {}, skipped: {}, active: null,
     cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null,
-    reg: [], regMode: null, caseId: null, criado: null, exportado: null, salvoJson: null, salvoEm: null, mini: null };
+    reg: [], regMode: null, caseId: null, criado: null, exportado: null, salvoJson: null, salvoEm: null, mini: null, sug: {}, ia: {}, nuvemIds: {} };
   function I() { return S.im[S.cur]; }
 
   function el(tag, attrs) {
@@ -1254,8 +1368,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- estado ---------- */
-  function pushHist() { S.hist.push({ pts: clonePts(S.pts), skipped: Object.assign({}, S.skipped), active: S.active, cur: S.cur, reg: S.reg.slice() }); if (S.hist.length > 60) S.hist.shift(); }
-  function undo() { var h = S.hist.pop(); if (!h) return; S.pts = h.pts; S.skipped = h.skipped; S.active = h.active; if (h.reg) S.reg = h.reg; S.regMode = null; if (h.cur !== S.cur) { S.cur = h.cur; syncView(); } refresh(); }
+  function pushHist() { S.hist.push({ pts: clonePts(S.pts), skipped: Object.assign({}, S.skipped), active: S.active, cur: S.cur, reg: S.reg.slice(), sug: Object.assign({}, S.sug) }); if (S.hist.length > 60) S.hist.shift(); }
+  function undo() { var h = S.hist.pop(); if (!h) return; S.pts = h.pts; S.skipped = h.skipped; S.active = h.active; if (h.reg) S.reg = h.reg; if (h.sug) S.sug = h.sug; if (h.tarja) desfazTarja(h.tarja); S.regMode = null; if (h.cur !== S.cur) { S.cur = h.cur; syncView(); } refresh(); }
   function nextPending(after, v) {
     var ids = idsOf(v), start = after ? ids.indexOf(after) + 1 : 0, i, id;
     for (i = 0; i < ids.length; i++) { id = ids[(start + i) % ids.length]; if (!S.pts[id] && !S.skipped[id]) return id; }
@@ -1286,7 +1400,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (S.sample) { S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.reg = []; zeraCaso(); fillForms(false); }
     S.hist = [];
     idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
-    S.regMode = null; S.reg = S.reg.filter(function (r) { return r.v !== S.cur; }); mostra('pts');
+    S.regMode = null; S.reg = S.reg.filter(function (r) { return r.v !== S.cur; }); mostra('pts'); delete S.ia[S.cur]; idsOf(S.cur).forEach(function (id) { delete S.sug[id]; }); $('semId').checked = false;   /* foto nova: o médico confirma de novo que nada identifica o paciente */
     S.im[S.cur] = mk(c, info);
     S.im[S.cur].q = quality(c, Math.min(info.ow || c.width, info.oh || c.height));
     $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[S.cur]).checked = true;
@@ -1302,7 +1416,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function setRadio(name, val) { Array.prototype.forEach.call(document.querySelectorAll('input[name="' + name + '"]'), function (r) { r.checked = (r.value === val); }); }
   function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
   function fillForms(sample) {
-    $('fAchados').reset(); $('fPaciente').reset(); $('fBanco').reset(); $('caso').value = '';
+    $('fAchados').reset(); $('fPaciente').reset(); $('fBanco').reset(); $('caso').value = ''; $('semId').checked = false;
     if (sample) {
       setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('v_ax').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
       setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
@@ -1463,7 +1577,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       id = ids[i]; if (!p[id] || !ver('pts')) continue;
       var s = toScr(p[id]), col = colOf(id);
       g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = 'rgba(5,7,9,.75)'; g.lineWidth = 4.5; g.stroke();
-      g.beginPath(); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+      g.beginPath(); if (S.sug[id]) g.setLineDash([3, 3]); g.arc(s.x, s.y, 7, 0, Math.PI * 2); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
       g.beginPath(); g.arc(s.x, s.y, 1.6, 0, Math.PI * 2); g.fillStyle = col; g.fill();
       var q = PAIRS[id], side = 1, dy = 0;
       if (id === 'H1') { side = 0; dy = -16; } else if (q && p[q]) side = p[id].x <= p[q].x ? -1 : 1;
@@ -1499,7 +1613,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (txt) label(g, txt, { x: a.x + 2, y: a.y > 20 ? a.y - 10 : b.y + 12 }, REGCOL);
   }
   function paintReg(g) {
-    if (ver('reg')) S.reg.forEach(function (r) { if (r.v === S.cur) boxScr(g, r, regNome(r.t)); });
+    if (ver('reg')) S.reg.forEach(function (r) { if (r.v === S.cur) boxScr(g, r, regNome(r.t) + (r.sug ? ' (IA)' : ''), r.sug ? [5, 4] : null); });
     if (gest && gest.type === 'box') boxScr(g, { x1: Math.min(gest.a.x, gest.b.x), y1: Math.min(gest.a.y, gest.b.y), x2: Math.max(gest.a.x, gest.b.x), y2: Math.max(gest.a.y, gest.b.y) }, null, [6, 4]);
   }
   function paintGuide() {
@@ -1523,14 +1637,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     idsOf(S.cur).forEach(function (id) { if (!S.pts[id]) return; var s = toScr(S.pts[id]), d = Math.hypot(s.x - pos.x, s.y - pos.y); if (d < bd) { bd = d; best = id; } });
     return best;
   }
-  function place(id, ip) { mostra('pts'); pushHist(); S.pts[id] = clampImg(ip); delete S.skipped[id]; S.active = nextPending(id, S.cur); refresh(); }
+  function place(id, ip) { mostra('pts'); pushHist(); S.pts[id] = clampImg(ip); delete S.skipped[id]; delete S.sug[id]; S.active = nextPending(id, S.cur); refresh(); }
   cv.addEventListener('pointerdown', function (e) {
     var im = I(); if (!im) return;
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     var pos = local(e); ptrs.set(e.pointerId, pos);
     if (ptrs.size === 2) {
       var ps = Array.from(ptrs.values());
-      if (gest && gest.type === 'drag' && gest.h) { S.pts = gest.h.pts; S.hist.pop(); }
+      if (gest && gest.type === 'drag' && gest.h) { S.pts = gest.h.pts; if (gest.h.sug) S.sug = gest.h.sug; S.hist.pop(); }
       gest = { type: 'pinch', d0: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1, m0: { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 }, v0: Object.assign({}, im.vt) };
       S.loupe = null; S.ghost = null; draw(); return;
     }
@@ -1553,7 +1667,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       im.vt = { k: k, x: mm.x - ipx * k, y: mm.y - ipy * k }; im.auto = false;
     } else if (gest.type === 'drag') {
       if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) < 3) return;
-      gest.moved = true; S.pts[gest.id] = clampImg(toImg(pos)); if (gest.touch) S.loupe = pos; S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() }); renderReadout(); }
+      gest.moved = true; S.pts[gest.id] = clampImg(toImg(pos)); delete S.sug[gest.id]; if (gest.touch) S.loupe = pos; S.m = C.computeMeasures(S.pts, { headDiameterMm: headD() }); renderReadout(); }
     else if (gest.type === 'box') { gest.b = clampImg(toImg(pos)); if (gest.touch) S.loupe = pos; }
     else if (gest.type === 'place') { S.ghost = toImg(pos); S.loupe = pos; }
     else if (gest.type === 'pan') {
@@ -1569,7 +1683,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (g0.type === 'pinch') { gest = ptrs.size ? { type: 'idle' } : null; return; }
     if (g0.type === 'idle') { if (!ptrs.size) gest = null; return; }
     gest = null; S.loupe = null;
-    if (g0.type === 'box') { if (!cancel && S.regMode) addReg(S.regMode, g0.a, g0.b); else draw(); return; }
+    if (g0.type === 'box') { if (cancel || !S.regMode) draw(); else if (S.regMode === 'tarja') addTarja(g0.a, g0.b); else addReg(S.regMode, g0.a, g0.b); return; }
     if (g0.type === 'drag') {
       if (!g0.moved) { S.hist.pop(); if (!cancel && S.active && S.active !== g0.id) { place(S.active, toImg(pos)); return; } }
       refresh();
@@ -1593,6 +1707,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var box = $('promptText'); box.textContent = '';
     var nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     if (!I()) promptLines('Sem imagem do ' + nome, 'Fotografe ou escolha a imagem desta incidência. A outra incidência fica guardada.');
+    else if (S.regMode === 'tarja') promptLines('Cobrir nome ou registro', 'Arraste sobre o texto que identifica o paciente. A tarja preta fica gravada na imagem; Desfazer tira a última.');
     else if (S.regMode) promptLines('Caixa: ' + regNome(S.regMode), 'Arraste sobre a imagem, de um canto ao outro, em volta do traço. Dois dedos movem e ampliam.');
     else if (S.active) {
       var l = LM[S.active], strong = el('strong', {}, el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }));
@@ -1609,7 +1724,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (C.GROUPS[gk].v !== S.cur) return;
       var grp = el('div', { 'class': 'lm-group' }, el('h3', { text: C.GROUPS[gk].nome }), el('p', { text: 'Rende: ' + C.GROUPS[gk].rende + '.' }));
       C.LANDMARKS.filter(function (l) { return l.g === gk; }).forEach(function (l) {
-        var st = S.pts[l.id] ? ['ok', 'marcado'] : (S.skipped[l.id] ? ['', 'pulado'] : ['', 'pendente']);
+        var st = S.pts[l.id] ? (S.sug[l.id] ? ['ia', 'sugerido pela IA'] : ['ok', 'marcado']) : (S.skipped[l.id] ? ['', 'pulado'] : ['', 'pendente']);
         grp.appendChild(el('button', { 'class': 'lm', type: 'button', 'data-lm': l.id, 'aria-current': S.active === l.id ? 'true' : 'false' },
           el('span', { 'class': 'code', 'data-c': corKey(l.id), text: l.id }), el('span', { 'class': 'nm', text: l.nome }), el('span', { 'class': 'st', 'data-s': st[0], text: st[1] })));
       });
@@ -1677,6 +1792,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       imagens: { ap: imgInfo(S.im.ap), perfil: imgInfo(S.im.pf), axilar: imgInfo(S.im.ax) },
       diametroCabecaMm: headD(), pontos: pts, pulados: Object.keys(S.skipped), medidas: med, achados: readF(), paciente: readC(),
       regioes: C.regioesSaida(S.reg), banco: readB(), conferido: $('conferido').checked,
+      pontosSugeridos: Object.keys(S.sug).filter(function (k) { return !!S.pts[k]; }).sort(), sugestaoIA: Object.keys(S.ia).length ? S.ia : null, semIdentificacao: $('semId').checked,
       sugestao: res.title, regrasDisparadas: res.fired,
       stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta } : null };
   }
@@ -1756,6 +1872,122 @@ if (typeof module !== 'undefined') module.exports = Core;
   document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) go(b.getAttribute('data-tab')); });
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { go(b.getAttribute('data-go')); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 
+  /* ---------- cobrir nome ou registro que apareça na foto ---------- */
+  function addTarja(a, b) {
+    var im = I(), r = (im && !S.sample) ? C.normRegiao(a, b, im.w, im.h) : null, antes;
+    if (!r) { draw(); return; }
+    var x = Math.floor(r.x1), y = Math.floor(r.y1), w = Math.ceil(r.x2) - x, h = Math.ceil(r.y2) - y, g = im.img.getContext('2d');
+    try { antes = g.getImageData(x, y, w, h); } catch (e) { draw(); return; }
+    pushHist(); S.hist[S.hist.length - 1].tarja = { v: S.cur, x: x, y: y, data: antes };
+    g.fillStyle = '#000'; g.fillRect(x, y, w, h);
+    im.salva = false; applyAdj(im); S.mini = null; refresh();
+  }
+  function desfazTarja(t) {
+    var im = S.im[t.v]; if (!im) return;
+    try { im.img.getContext('2d').putImageData(t.data, t.x, t.y); } catch (e) {}
+    im.salva = false; applyAdj(im); S.mini = null;
+  }
+  $('btnTarja').addEventListener('click', function () {
+    if (!I() || S.sample) return;
+    S.regMode = (S.regMode === 'tarja') ? null : 'tarja'; if (S.regMode) S.active = null;
+    refresh(); if (S.regMode && window.matchMedia('(max-width:899px)').matches) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  $('semId').addEventListener('change', function () { refresh(); });
+
+  /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
+  var IA = { fn: null, lim: null, rodando: null };
+  function iaBotoes() {
+    var im = I();
+    $('iaRow').hidden = !IA.fn; $('iaMsg').hidden = !IA.fn;
+    $('btnIA').disabled = !im || S.sample || !!IA.rodando;
+    $('btnIA').textContent = IA.rodando ? 'A IA está olhando\u2026' : 'Sugestão da IA para o ' + { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
+    $('btnIAStop').hidden = !IA.rodando;
+  }
+  function iaBlob(c, x, y, w, h, lado) {
+    var k = lado / Math.max(w, h); if (k > 2) k = 2;
+    var t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * k)); t.height = Math.max(1, Math.round(h * k));
+    var g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, x, y, w, h, 0, 0, t.width, t.height);
+    return new Promise(function (ok, no) { t.toBlob(function (b) { if (b) ok(b); else no(new Error('imagem')); }, 'image/jpeg', 0.9); });
+  }
+  function iaErro(e) {
+    var c = e && e.code;
+    if (c === 'cancelled') return 'Sugestão interrompida.';
+    if (c === 'nao_ombro') return 'A IA não reconheceu esta imagem como radiografia de ombro. Confira a foto e a incidência escolhida.';
+    if (c === 'not_granted' || c === 'sampling_disabled' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed' || c === 'images_unavailable') { IA.fn = null; return 'A IA não está liberada para esta página neste aparelho.'; }
+    if (c === 'rate_limited') return e.reason === 'usage_limit' ? 'Você atingiu o limite de uso do Claude. Tente mais tarde.' : 'Muitos pedidos seguidos. Espere um pouco e toque de novo.';
+    if (c === 'session_expired') return 'A sessão do Claude expirou. Entre de novo e tente outra vez.';
+    if (c === 'image_rejected') return 'A IA não aceitou esta imagem. Tente outra foto.';
+    if (c === 'invalid_json') return 'A IA respondeu fora do formato. Toque de novo para tentar outra vez.';
+    if (c === 'refused') return 'A IA não respondeu a este pedido.';
+    return 'Não consegui a sugestão agora. Tente de novo em instantes.';
+  }
+  function r1p(v) { return Math.round(v * 10) / 10; }
+  function aplicaIA(v, l1, l2) {
+    var im = S.im[v], np = 0, nc = 0, f = readF(), pontos = {};
+    pushHist();
+    Object.keys(l2.pts).forEach(function (id) {
+      var q = l2.pts[id]; pontos[id] = { x: r1p(q.x), y: r1p(q.y) };
+      if (S.pts[id] && !S.sug[id]) return;   /* ponto que o médico já marcou fica como está */
+      S.pts[id] = { x: Math.max(0, Math.min(im.w, q.x)), y: Math.max(0, Math.min(im.h, q.y)) }; S.sug[id] = true; delete S.skipped[id]; np++;
+    });
+    l2.pulados.forEach(function (id) { if (!S.pts[id]) S.skipped[id] = true; });
+    l1.tracos.forEach(function (t) {
+      if (t.conf < 0.3) return;
+      var meu = S.reg.filter(function (r) { return r.v === v && r.t === t.t; })[0];
+      if (meu && !meu.sug) return;
+      S.reg = S.reg.filter(function (r) { return !(r.v === v && r.t === t.t); });
+      S.reg.push({ v: v, t: t.t, x1: t.x1, y1: t.y1, x2: t.x2, y2: t.y2, sug: true }); nc++;
+      if (t.conf >= 0.5) C.REGIOES.forEach(function (d) { if (d.id !== t.t) return; if (d.campo) $(d.campo).checked = true; else if (!radio('hs')) setRadio('hs', 'suspeita'); });
+    });
+    if (l1.lado && !f.lado) setRadio('lado', l1.lado);
+    if (l1.partes && !f.partes) setRadio('partes', l1.partes);
+    if (l1.impac && !f.impac) setRadio('impac', l1.impac);
+    if (l1.lux && !f.lux) setSel('lux', l1.lux);
+    if (l1.comMed === true) $('com_med').checked = true;
+    S.ia[v] = { quando: new Date().toISOString(), fratura: l1.fratura, lado: l1.lado, partes: l1.partes, impaccao: l1.impac, luxacao: l1.lux, comentario: l1.comentario, ajuste: l2.ajuste,
+      regioes: l1.tracos.map(function (t) { return { traco: t.t, x1: r1p(t.x1), y1: r1p(t.y1), x2: r1p(t.x2), y2: r1p(t.y2), confianca: t.conf }; }), pontos: pontos };
+    S.active = null; S.regMode = null; SHOW.pts = true; SHOW.reg = true; SHOW.limpo = false; guardaShow(); renderShow();
+    refresh();
+    $('iaMsg').textContent = 'Sugestão da IA no ' + C.VIEWS[v].nome + ': ' + (l1.fratura === 'sim' ? 'vê fratura' : (l1.fratura === 'nao' ? 'não vê fratura' : 'ficou em dúvida sobre fratura')) + '; ' +
+      qt(np, 'ponto', 'pontos') + ' e ' + qt(nc, 'caixa', 'caixas') + ', em tracejado. ' + (l1.comentario ? 'Comentário dela: ' + l1.comentario + ' ' : '') + 'A IA erra: confira e arraste cada ponto antes de marcar "Conferi".';
+  }
+  function sugere() {
+    var v = S.cur, im = I();
+    if (!IA.fn || !im || S.sample || IA.rodando) return;
+    var ctl = new AbortController(), opt = { signal: ctl.signal, cache: false }, l1, rec, msg = $('iaMsg');
+    if (!IA.lim || !IA.lim.modelTiers || IA.lim.modelTiers.indexOf('complex') >= 0) opt.modelTier = 'complex';
+    IA.rodando = ctl; iaBotoes();
+    msg.textContent = 'A IA está olhando a radiografia inteira (etapa 1 de 2). Pode levar um minuto.';
+    iaBlob(im.img, 0, 0, im.w, im.h, 1280).then(function (b) { return IA.fn.json(C.iaPergunta1(v), Object.assign({ images: [b] }, opt)); }).then(function (o) {
+      l1 = C.iaLe1(o, im.w, im.h);
+      if (!l1.ombro) throw { code: 'nao_ombro' };
+      rec = C.iaRecorte(l1.recorte, im.w, im.h);
+      msg.textContent = 'A IA está marcando os pontos no recorte ampliado (etapa 2 de 2).';
+      return iaBlob(im.img, rec.x, rec.y, rec.w, rec.h, 1200);
+    }).then(function (b) { return IA.fn.json(C.iaPergunta2(v), Object.assign({ images: [b] }, opt)); }).then(function (o) {
+      if (S.im[v] !== im) throw { code: 'cancelled' };   /* a imagem foi trocada enquanto a IA pensava */
+      IA.rodando = null; aplicaIA(v, l1, C.iaLe2(o, v, rec));
+    }).then(null, function (e) { IA.rodando = null; msg.textContent = iaErro(e); iaBotoes(); });
+  }
+  $('btnIA').addEventListener('click', sugere);
+  $('btnIAStop').addEventListener('click', function () { if (IA.rodando) { try { IA.rodando.abort(); } catch (e) {} } });
+  /* liga o que a página do Claude oferecer: a IA com imagem e o banco de casos da página */
+  function ligaCapacidades() {
+    if (!window.claude || typeof window.claude.use !== 'function') return Promise.resolve();
+    function u(nome) { try { return Promise.resolve(window.claude.use(nome)).then(function (x) { return x || null; }, function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+    return Promise.all([u('sample'), u('db'), u('assets')]).then(function (r) {
+      if (r[1] && r[2]) { NV.db = r[1]; NV.assets = r[2]; }
+      if (!r[0] || typeof r[0].json !== 'function' || typeof r[0].limits !== 'function') return;
+      return Promise.resolve(r[0].limits()).then(function (l) { if (l && l.images) { IA.fn = r[0]; IA.lim = l; } }, function () {});
+    });
+  }
+  function ajustaModo() {
+    if (MODO !== 'nuvem') return;
+    ['btnExpNew', 'btnExpAll', 'btnExpOne'].forEach(function (id) { $(id).hidden = true; });
+    $('dbNote').textContent = 'Os casos ficam no banco de casos desta página, na sua conta do Claude, com as imagens. O assistente copia os casos novos para o HD do projeto quando você pedir. Não compartilhe esta página fora da equipe.';
+    $('btnSave').textContent = 'Salvar agora';
+  }
+
   /* ---------- o que aparece sobre a radiografia ---------- */
   var SHOW = { pts: true, med: true, reg: true, nomes: true, limpo: false };
   try {
@@ -1793,6 +2025,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (!im) b.disabled = true;
       box.appendChild(b);
     });
+    $('btnTarja').setAttribute('aria-pressed', S.regMode === 'tarja' ? 'true' : 'false'); $('btnTarja').disabled = !im || S.sample;
+    iaBotoes();
     var falta = S.sample ? [] : C.regioesFaltando(readF(), S.reg), p = $('regFalta');
     p.hidden = !falta.length;
     p.textContent = falta.length ? 'Falta a caixa de: ' + falta.join(', ').toLowerCase() + '. Marque na aba Imagem, logo abaixo da radiografia.' : '';
@@ -1809,7 +2043,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- casos guardados neste aparelho (IndexedDB) ---------- */
   var DB = null, dbErr = null, VS = ['ap', 'pf', 'ax'], VN = { ap: 'ap', pf: 'perfil', ax: 'axilar' };
-  function zeraCaso() { S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; }
+  function zeraCaso() { S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; S.sug = {}; S.ia = {}; S.nuvemIds = {}; }
   function readB() { return { sexo: radio('sexo'), conduta: $('conduta').value || null, obs: ($('obs').value || '').trim().slice(0, 200) || null }; }
   function dbOpen() {
     if (DB) return Promise.resolve(DB);
@@ -1833,17 +2067,17 @@ if (typeof module !== 'undefined') module.exports = Core;
       });
     });
   }
-  function dbPut(rec, imgs) { return dbTx('readwrite', function (c, i) { c.put(rec); VS.forEach(function (v) { if (imgs && imgs[v]) i.put(imgs[v], rec.id + ':' + v); }); }); }
-  function dbList() { return dbTx('readonly', function (c, i, out) { var r = c.getAll(); r.onsuccess = function () { out.v = (r.result || []).sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; }); }; }); }
-  function dbGet(id) {
+  function idbPut(rec, imgs) { return dbTx('readwrite', function (c, i) { c.put(rec); VS.forEach(function (v) { if (imgs && imgs[v]) i.put(imgs[v], rec.id + ':' + v); }); }); }
+  function idbList() { return dbTx('readonly', function (c, i, out) { var r = c.getAll(); r.onsuccess = function () { out.v = (r.result || []).sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; }); }; }); }
+  function idbGet(id) {
     return dbTx('readonly', function (c, i, out) {
       out.v = { rec: null, imgs: {} };
       var r = c.get(id); r.onsuccess = function () { out.v.rec = r.result || null; };
       VS.forEach(function (v) { var q = i.get(id + ':' + v); q.onsuccess = function () { if (q.result) out.v.imgs[v] = q.result; }; });
     });
   }
-  function dbDel(id) { return dbTx('readwrite', function (c, i) { c.delete(id); VS.forEach(function (v) { i.delete(id + ':' + v); }); }); }
-  function dbMark(ids, quando) { return dbTx('readwrite', function (c) { ids.forEach(function (id) { var r = c.get(id); r.onsuccess = function () { if (r.result) { r.result.exportado = quando; c.put(r.result); } }; }); }); }
+  function idbDel(id) { return dbTx('readwrite', function (c, i) { c.delete(id); VS.forEach(function (v) { i.delete(id + ':' + v); }); }); }
+  function idbMark(ids, quando) { return dbTx('readwrite', function (c) { ids.forEach(function (id) { var r = c.get(id); r.onsuccess = function () { if (r.result) { r.result.exportado = quando; c.put(r.result); } }; }); }); }
 
   function novoId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function temImagem() { return !!(S.im.ap || S.im.pf || S.im.ax); }
@@ -1851,14 +2085,63 @@ if (typeof module !== 'undefined') module.exports = Core;
   function diaHora(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora(iso); }
   function saveText(t) { Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function (n2) { n2.textContent = t; }); }
   function saveState(fase, erro) {
-    if (S.sample) saveText('Este é o exemplo e nada dele é guardado. Ao carregar a sua radiografia, o caso passa a ser salvo sozinho neste aparelho.');
+    var onde = MODO === 'nuvem' ? 'no banco de casos' : 'neste aparelho';
+    if (S.sample) saveText('Este é o exemplo e nada dele é guardado. Ao carregar a sua radiografia, o caso passa a ser salvo sozinho ' + onde + '.');
+    else if (!MODO) saveText('');
     else if (dbErr) saveText('Este endereço não deixa o app guardar casos no aparelho. Abra o app pelo site para salvar.');
-    else if (!temImagem()) saveText('Caso novo. Carregue a radiografia para começar; ele é salvo sozinho neste aparelho.');
-    else if (fase === 'erro') saveText('Não consegui salvar este caso no aparelho (' + erro + '). Exporte o caso para não perder a marcação.');
+    else if (!temImagem()) saveText('Caso novo. Carregue a radiografia para começar; ele é salvo sozinho ' + onde + '.');
+    else if (MODO === 'nuvem' && !$('semId').checked) saveText('Ainda não salvo. Cubra o nome, se ele aparecer, e marque abaixo que a imagem não identifica o paciente: a partir daí o caso é salvo sozinho no banco de casos.');
+    else if (fase === 'erro') saveText('Não consegui salvar este caso ' + onde + ' (' + erro + '). ' + (MODO === 'nuvem' ? 'Confira a conexão; ele será salvo na próxima alteração.' : 'Exporte o caso para não perder a marcação.'));
     else if (fase === 'pendente') saveText('Salvando\u2026');
-    else if (S.salvoEm) saveText('Caso salvo neste aparelho às ' + hora(S.salvoEm) + '. As imagens ficam só aqui até você exportar.');
+    else if (S.salvoEm) saveText('Caso salvo ' + onde + ' às ' + hora(S.salvoEm) + '.' + (MODO === 'nuvem' ? '' : ' As imagens ficam só aqui até você exportar.'));
     else saveText('');
   }
+  /* ---------- banco de casos da página (só existe quando o app roda como página do Claude) ---------- */
+  var MODO = null, NV = { db: null, assets: null };
+  function urlBlob(u) {
+    var bin = atob(u.slice(u.indexOf(',') + 1)), k = bin.length, a = new Uint8Array(k), i;
+    for (i = 0; i < k; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: 'image/jpeg' });
+  }
+  function blobUrl(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = function () { no(r.error || new Error('leitura')); }; r.readAsDataURL(b); }); }
+  function nvIds(o) { var out = {}; VS.forEach(function (v) { if (o && typeof o[v] === 'string' && /^[0-9a-f]{32}$/.test(o[v])) out[v] = o[v]; }); return out; }
+  function nvPut(rec, imgs) {
+    var ids = nvIds(rec.imagensNuvem), velhos = [], seq = Promise.resolve();
+    VS.forEach(function (v) {
+      if (!imgs || !imgs[v]) return;
+      seq = seq.then(function () { return NV.assets.upload(urlBlob(imgs[v])); }).then(function (r) { if (ids[v]) velhos.push(ids[v]); ids[v] = r.id; });
+    });
+    return seq.then(function () { return NV.db.doc('casos/' + rec.id).set(JSON.parse(JSON.stringify(Object.assign({}, rec, { imagensNuvem: ids })))); }).then(function () {
+      velhos.forEach(function (a) { try { NV.assets.delete(a).then(null, function () {}); } catch (e) {} });   /* a imagem trocada (por exemplo, depois da tarja) sai do banco */
+      return ids;
+    });
+  }
+  function nvList() { return NV.db.collection('casos').limit(1000).get().then(function (q) { return q.docs.map(function (d) { return d.data(); }).filter(function (r) { return r && typeof r.id === 'string'; }).sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; }); }); }
+  function nvGet(id) {
+    return NV.db.doc('casos/' + id).get().then(function (d) {
+      var rec = d.exists ? d.data() : null, imgs = {};
+      if (!rec) return { rec: null, imgs: imgs };
+      var ids = nvIds(rec.imagensNuvem);
+      return Promise.all(VS.map(function (v) {
+        if (!ids[v]) return null;
+        return fetch('/_blob/' + ids[v]).then(function (r) { if (!r.ok) throw new Error('imagem'); return r.blob(); }).then(blobUrl).then(function (u) { if (!RE_IMG.test(u)) throw new Error('tipo'); imgs[v] = u; })
+          .then(null, function () { return decode('/_blob/' + ids[v]).then(function (c) { imgs[v] = c.toDataURL('image/jpeg', 0.92); }); }).then(null, function () {});
+      })).then(function () { return { rec: rec, imgs: imgs }; });
+    });
+  }
+  function nvDel(id) {
+    var ref = NV.db.doc('casos/' + id);
+    return ref.get().then(function (d) {
+      var ids = d.exists ? nvIds((d.data() || {}).imagensNuvem) : {};
+      return ref.delete().then(function () { VS.forEach(function (v) { if (ids[v]) { try { NV.assets.delete(ids[v]).then(null, function () {}); } catch (e) {} } }); });
+    });
+  }
+  function dbPut(rec, imgs) { return MODO === 'nuvem' ? nvPut(rec, imgs) : idbPut(rec, imgs); }
+  function dbList() { return MODO === 'nuvem' ? nvList() : idbList(); }
+  function dbGet(id) { return MODO === 'nuvem' ? nvGet(id) : idbGet(id); }
+  function dbDel(id) { return MODO === 'nuvem' ? nvDel(id) : idbDel(id); }
+  function dbMark(ids, quando) { return MODO === 'nuvem' ? Promise.resolve() : idbMark(ids, quando); }
+  function podeSalvar() { return !!MODO && !S.sample && temImagem() && !dbErr && !!S.res && (MODO !== 'nuvem' || $('semId').checked); }
   /* o que conta como mudança: tudo, menos a data do dia e a versão do app */
   function assinatura(d) { return JSON.stringify(Object.assign({}, d, { data: null, versao: null, regras: null })); }
   function miniDe(c) {
@@ -1870,13 +2153,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   var saveTimer = 0, saving = null, saveAgain = false, pediuPersist = false;
   function mudou() { return VS.some(function (v) { return S.im[v] && !S.im[v].salva; }) || assinatura(exportData(S.res)) !== S.salvoJson; }
   function scheduleSave() {
-    if (S.sample || !temImagem() || dbErr || !S.res) { saveState(); return; }
+    if (!podeSalvar()) { clearTimeout(saveTimer); saveState(); return; }
     if (!mudou()) { saveState(); return; }
-    saveState('pendente'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 600);
+    saveState('pendente'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, MODO === 'nuvem' ? 2500 : 600);
   }
   function saveNow() {
     clearTimeout(saveTimer);
-    if (S.sample || !temImagem() || dbErr || !S.res) return Promise.resolve(false);
+    if (!podeSalvar()) return Promise.resolve(false);
     if (saving) { saveAgain = true; return saving; }
     if (!mudou()) { saveState(); return Promise.resolve(true); }
     var agora = new Date().toISOString(), dados = exportData(S.res), j = assinatura(dados), imgs = {}, feitas = [], rec;
@@ -1886,10 +2169,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (!S.mini || feitas.length) S.mini = miniDe((S.im.ap || S.im.pf || S.im.ax).img);
     } catch (e) { saveState('erro', (e && e.name) || 'erro'); return Promise.resolve(false); }
     rec = { id: S.caseId, codigo: caseCode(), criado: S.criado || agora, alterado: agora, exportado: S.exportado || null, conferido: $('conferido').checked,
-      vistas: VS.filter(function (v) { return !!S.im[v]; }), nPontos: Object.keys(S.pts).length, nCaixas: S.reg.length, mini: S.mini, dados: dados };
+      vistas: VS.filter(function (v) { return !!S.im[v]; }), nPontos: Object.keys(S.pts).length, nCaixas: S.reg.length, mini: S.mini, dados: dados, imagensNuvem: S.nuvemIds };
     var id = S.caseId;
-    saving = dbPut(rec, imgs).then(function () {
+    saving = dbPut(rec, imgs).then(function (idsNuvem) {
       saving = null; feitas.forEach(function (im) { im.salva = true; });
+      if (idsNuvem && S.caseId === id) S.nuvemIds = idsNuvem;
       if (S.caseId === id) { S.salvoJson = j; S.salvoEm = agora; }
       try { localStorage.setItem('uprx-aberto', id); } catch (e) {}
       if (!pediuPersist && navigator.storage && navigator.storage.persist) { pediuPersist = true; try { navigator.storage.persist().catch(function () {}); } catch (e) {} }
@@ -1954,9 +2238,13 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.reg = [];
       C.regioesEntrada(d.regioes).forEach(function (r) {
         var im = S.im[r.v], q = im ? C.normRegiao({ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y2 }, im.w, im.h) : null;
-        if (q) S.reg.push({ v: r.v, t: r.t, x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 });
+        if (q) S.reg.push({ v: r.v, t: r.t, x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, sug: r.sug === true });
       });
+      S.sug = {}; (Array.isArray(d.pontosSugeridos) ? d.pontosSugeridos : []).forEach(function (id) { if (S.pts[id]) S.sug[id] = true; });
+      S.ia = (d.sugestaoIA && typeof d.sugestaoIA === 'object' && !Array.isArray(d.sugestaoIA)) ? d.sugestaoIA : {};
+      S.nuvemIds = nvIds(meta.nuvemIds);
       fillForms(false); writeF(d.achados); writeC(d.paciente); writeB(d.banco);
+      $('semId').checked = d.semIdentificacao === true || meta.daNuvem === true;
       $('caso').value = limpaCod(meta.codigo || d.caso);
       $('headD').value = (num(d.diametroCabecaMm) && d.diametroCabecaMm >= 36 && d.diametroCabecaMm <= 60) ? d.diametroCabecaMm : 46;
       $('conferido').checked = meta.conferido === true;
@@ -1970,7 +2258,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function openCase(id, semSalvar) {
     return (semSalvar ? Promise.resolve() : saveNow()).then(function () { return dbGet(id); }).then(function (r) {
       if (!r || !r.rec) throw new Error('caso não encontrado');
-      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini });
+      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem, daNuvem: MODO === 'nuvem' });
     });
   }
   function newCase() {
@@ -2062,10 +2350,10 @@ if (typeof module !== 'undefined') module.exports = Core;
         var inf = el('div', { 'class': 'inf' },
           el('b', { text: (r.codigo || 'Caso sem código') + (r.id === S.caseId ? ' (aberto)' : '') }),
           el('small', { text: vis + ' \u00b7 ' + qt(r.nPontos || 0, 'ponto', 'pontos') + ' \u00b7 ' + qt(r.nCaixas || 0, 'caixa', 'caixas') }),
-          el('small', { text: (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado')) }));
+          el('small', { text: (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) }));
         var acts = el('div', { 'class': 'acts' },
           el('button', { 'class': 'btn small', type: 'button', 'data-act': 'abrir', text: 'Abrir' }),
-          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
+          MODO === 'nuvem' ? null : el('button', { 'class': 'btn small', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
           el('button', { 'class': 'btn small', type: 'button', 'data-act': 'apagar', text: 'Apagar' }));
         var mini = (typeof r.mini === 'string' && /^data:image\/jpeg;base64,/.test(r.mini)) ? el('img', { src: r.mini, alt: '' }) : null;
         box.appendChild(el('div', { 'class': 'caso', 'data-id': r.id, 'data-cod': r.codigo || '' }, mini, inf, acts));
@@ -2084,7 +2372,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
       (id === S.caseId ? Promise.resolve(clearTimeout(saveTimer)) : Promise.resolve()).then(function () { return dbDel(id); }).then(function () {
         if (id === S.caseId) { try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
-        msg.textContent = 'Caso apagado deste aparelho.'; return renderCasos();
+        msg.textContent = MODO === 'nuvem' ? 'Caso apagado do banco desta página.' : 'Caso apagado deste aparelho.'; return renderCasos();
       }, function () { msg.textContent = 'Não consegui apagar este caso.'; });
     }
   });
@@ -2124,10 +2412,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
   loadSample();
   resize();
-  dbOpen().then(function () {
+  ligaCapacidades().then(function () {
+    if (NV.db && NV.assets) { MODO = 'nuvem'; return; }
+    return dbOpen().then(function () { MODO = 'local'; }, function () { MODO = 'local'; });
+  }).then(function () {
+    ajustaModo(); iaBotoes();
     var id = null; try { id = localStorage.getItem('uprx-aberto'); } catch (e) {}
-    if (id) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
-  }, function () {}).then(function () { saveState(); });
+    if (id && S.sample) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
+  }).then(function () { refresh(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
     if (S.sample) { S.im.ap.img = SAMPLE.ap; S.im.pf.img = SAMPLE.pf; S.im.ax.img = SAMPLE.ax; }

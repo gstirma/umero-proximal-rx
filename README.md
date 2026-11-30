@@ -6,7 +6,7 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.5)
+## O que o app faz hoje (versão 0.6)
 
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
 - Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
@@ -23,8 +23,10 @@ Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço
 - Deixa escolher o que aparece sobre a radiografia: pontos, linhas, caixas, textos ou só a imagem.
 - Guarda cada caso no próprio aparelho, com as imagens e a marcação, e reabre de onde parou.
 - Exporta os casos num arquivo para o banco de casos do serviço e abre um arquivo de casos pré-marcados para o médico conferir.
+- Cobre com uma tarja o nome ou o registro que apareça na foto, e pede a confirmação de que as imagens não identificam o paciente.
+- Quando aberto como página do Claude (não no site), tem o botão "Sugestão da IA": o Claude olha a foto e propõe os achados, as caixas e os pontos, em tracejado, para o médico corrigir. Nesse modo o caso é salvo no banco de casos da página, de onde o assistente copia para o HD.
 
-Ainda não há inteligência artificial no app. O plano para incluí-la está em [ml/PLANO.md](ml/PLANO.md).
+A sugestão da IA vem do Claude, um modelo de uso geral, e é só um ponto de partida para o médico corrigir. Os modelos próprios do projeto (detector, pontos e classificação) ainda dependem do banco de casos. O plano está em [ml/PLANO.md](ml/PLANO.md).
 
 ## Pastas
 
@@ -32,7 +34,7 @@ Ainda não há inteligência artificial no app. O plano para incluí-la está em
 |---|---|
 | `app/` | Fonte do app, num único arquivo HTML |
 | `docs/` | Site gerado, servido pelo GitHub Pages |
-| `tools/` | Geração do site, testes, ícones e os programas do banco de casos: `importa_casos.py`, `caso_para_app.py` e `confere_casos.py` |
+| `tools/` | Geração do site, testes, ícones e os programas do banco de casos: `importa_casos.py`, `pagina_para_banco.py`, `caso_para_app.py` e `confere_casos.py` |
 | `ml/` | Plano e programas de treino dos modelos |
 
 ## Do app ao banco de casos
@@ -45,6 +47,8 @@ O app não envia nada sozinho. O caminho de um caso é este:
 4. O conferidor checa o banco antes de qualquer treino: `python tools/confere_casos.py D:/UmeroProximalRX/casos --folhas`
 
 Para o médico conferir no app um caso que já está no banco: `python tools/caso_para_app.py D:/UmeroProximalRX/casos FUP-0001` gera o arquivo, que ele abre em Casos, "Abrir arquivo de casos".
+
+Na página do Claude não há o passo de exportar: o caso é salvo no banco de casos da página assim que o médico confirma que as imagens não identificam o paciente. O assistente lista esses casos, baixa as imagens e roda `python tools/pagina_para_banco.py <docs> <imagens> D:/UmeroProximalRX/casos` seguido do importador.
 
 Só os casos marcados como conferidos pelo médico entram em treino.
 
@@ -66,6 +70,7 @@ Os ícones só precisam ser gerados de novo se o desenho mudar: `python tools/ma
 - Sem incidência axilar, a luxação posterior e o head-split podem passar despercebidos. Os limiares de centralização no axilar (30% a 70%) são de trabalho.
 - O algoritmo de St. Gallen foi lido de uma figura de baixa resolução, e a versão de 2021 não foi conferida.
 - O app só foi testado com um caso real, fotografado de tela.
+- A sugestão da IA foi medida em cinco radiografias: disse certo se havia fratura nas cinco, e nas duas que tinham caixa de referência a caixa sugerida caiu sobre a fratura. No caso real, os pontos ficaram de 0,4 a 3,7 mm de uma marcação feita com cuidado. A amostra é pequena, a IA erra e o perfil é o menos confiável. Na página, o pedido à IA ainda não foi exercitado por um usuário.
 - Os casos ficam no armazenamento do navegador. Limpar os dados do navegador ou desinstalar o app apaga os casos que ainda não foram exportados.
 
 ## Privacidade
