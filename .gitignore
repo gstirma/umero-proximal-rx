@@ -10,3 +10,4 @@ casos/
 *.dcm
 ml/dados/
 ml/pesos/
+__pycache__/
