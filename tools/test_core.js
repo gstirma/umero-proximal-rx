@@ -180,6 +180,26 @@ const g3 = sg({ dti: 1.2, gtMm: 6 }, { partes: '3', impac: 'valgo' }, Object.ass
 chk('SGA: três e quatro partes dão a mesma via', g3.via === g4.via, g3.via + ' / ' + g4.via);
 chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,pf,ax', Object.keys(C.VIEWS).join(','));
 
+// --- moiré de foto de tela
+{
+  let semente = 12345; const rnd = () => (semente = (semente * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const ruido = new Uint8Array(65536), ondas = new Uint8Array(65536), liso = new Uint8Array(65536).fill(120);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const v = 110 + 40 * Math.sin(x / 37) * Math.cos(y / 29) + 30 * (rnd() - 0.5);
+    ruido[y * 256 + x] = v; ondas[y * 256 + x] = Math.max(0, Math.min(255, v + 18 * Math.sin(2 * Math.PI * (x * 0.19 + y * 0.07))));
+  }
+  const a = C.moirePico(liso), b = C.moirePico(ruido), c = C.moirePico(ondas);
+  chk('moiré: recorte liso -> 0', a === 0, a);
+  chk('moiré: textura com ruído, sem padrão periódico -> abaixo do limiar', b > 0 && b < C.QT.moire, b.toFixed(1));
+  chk('moiré: mesma textura com ondas periódicas -> acima do limiar', c >= C.QT.moire, c.toFixed(1));
+  chk('moiré: nota é o terceiro maior recorte', C.moireNota([3, 90, 7, 200, 55]) === 55 && C.moireNota([1, 2]) === null, String(C.moireNota([3, 90, 7, 200, 55])));
+  const g = new Uint8Array(64 * 64); for (let i = 0; i < g.length; i++) g[i] = 60 + 120 * rnd();
+  const q1 = C.photoQuality(g, 64, 64, 1200, 184), q2 = C.photoQuality(g, 64, 64, 1200, 20), q3 = C.photoQuality(g, 64, 64, 1200);
+  chk('foto com moiré forte -> aviso', q1.nivel === 'warn' && q1.avisos.some(t => t.includes('moiré')), q1.avisos.join(' | '));
+  chk('foto com nota de moiré baixa -> sem aviso', q2.nivel === 'ok' && q2.moire === 20, q2.avisos.join(' | ') || 'nenhum aviso');
+  chk('foto sem medida de moiré -> checagem antiga intacta', q3.nivel === 'ok' && q3.moire === undefined, q3.avisos.join(' | ') || 'nenhum aviso');
+}
+
 chk('todo ponto tem exemplo', C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
 if (fail) process.exitCode = 1;

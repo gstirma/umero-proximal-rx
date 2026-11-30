@@ -9,13 +9,14 @@ Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço
 ## O que o app faz hoje (versão 0.4)
 
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
-- Checa a foto: nitidez, área estourada, escuridão e resolução, com limiares provisórios.
+- Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
 - Checa a inclinação da foto pelos quatro cantos da radiografia (opcional).
 - Guia a marcação de 13 pontos no AP, 6 no perfil escapular e 7 no axilar.
 - Calcula ângulo cervicodiafisário, DTI, desvio da tuberosidade maior, calcar, dobradiça medial, translação no AP, angulação e translação no perfil, centralização da cabeça na glenoide e desvio da tuberosidade menor no axilar.
 - Registra a posição do braço no AP e avisa quando a rotação interna distorce o ângulo.
 - Sugere a conduta por regras explícitas. Cada regra mostra o tipo de evidência e a fonte.
 - Só sugere depois de respondidas as perguntas sobre luxação e head-split.
+- Registra as partes de Neer de uma a quatro e os traços de fratura assinalados pelo médico.
 - Registra as partes de Neer de uma a quatro e os traços de fratura assinalados pelo médico.
 - Mostra o prognóstico sem cirurgia (pseudartrose) conforme o ângulo e a translação.
 - Mostra, em separado, o que o algoritmo de St. Gallen de 2019 indicaria.
@@ -47,10 +48,10 @@ Os ícones só precisam ser gerados de novo se o desenho mudar: `python tools/ma
 - Vários limiares são de trabalho e precisam de consenso de especialistas. A lista está no app, na tela de resultado.
 - A foto tirada de lado distorce ângulos. O app mede a inclinação pelos cantos, mas não corrige a perspectiva.
 - A rotação do braço muda o ângulo cervicodiafisário em mais de 10°. O app registra a posição e avisa, mas não corrige o valor.
-- Sem incidência axilar, a luxação posterior e o head-split podem passar despercebidos. Os limiares de centralização no axilar (30% a 70%) são de trabalho.
+- Sem incidência axilar, a luxação posterior e o head-split podem passar despercebidos. Os limiares de centralização no axilar (30% a 70%) são de trabalho. Os limiares de centralização no axilar (30% a 70%) são de trabalho.
 - O algoritmo de St. Gallen foi lido de uma figura de baixa resolução, e a versão de 2021 não foi conferida.
 - O app não foi testado com fotos reais de radiografia.
 
 ## Privacidade
 
-Nenhuma imagem de paciente deve entrar neste repositório. O banco de casos do serviço fica fora dele, num disco local, sem identificação. O `.gitignore` bloqueia as pastas de dados, mas confira antes de cada commit.
+Nenhuma imagem de paciente deve entrar neste repositório. O banco de casos do serviço fica fora dele, num disco local, sem identificação. O banco de casos do serviço fica fora dele, num disco local, sem identificação. O `.gitignore` bloqueia as pastas de dados, mas confira antes de cada commit.

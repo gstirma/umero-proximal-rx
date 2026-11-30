@@ -880,8 +880,71 @@ var Core = (function () {
 
   /* Checagem simples da foto. Limiares calibrados em 343 radiografias de ombro do FracAtlas com borrão, escurecimento
      e reflexo simulados (tools/calibra_qualidade.py). Ainda falta calibrar com fotos de celular de verdade. */
-  var QT = { nitidez: 20, estouro: 0.03, escura: 40, lado: 900 };
-  function photoQuality(gray, w, h, ladoMenorPx) {
+  var QT = { nitidez: 20, estouro: 0.03, escura: 40, lado: 900, moire: 50 };
+
+  /* Moiré de foto de tela: num recorte de 256 px na resolução da imagem, o maior pico do espectro de Fourier dividido pela
+     mediana do anel de mesma frequência. Um padrão periódico (as ondas da tela) aparece como pico isolado. A nota da foto
+     é o terceiro maior entre nove recortes, para um detalhe isolado (letra, borda) não disparar o aviso.
+     Calibrado em tools/calibra_moire.py com radiografias digitais limpas e fotos reais de tela; limiar provisório. */
+  var MN = 256, MR0 = 12, mJanela = null, mAneis = null;
+  function fft1(re, im, n) {
+    var i, j = 0, k, len, t;
+    for (i = 1; i < n; i++) { k = n >> 1; while (j & k) { j ^= k; k >>= 1; } j ^= k; if (i < j) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (len = 2; len <= n; len <<= 1) {
+      var ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+      for (i = 0; i < n; i += len) {
+        var cr = 1, ci = 0;
+        for (k = 0; k < h; k++) {
+          var a = i + k, b = a + h, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+          t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+  }
+  function moirePico(gray) {
+    var n = MN, N2 = n * n, i, x, y, soma = 0, s2 = 0;
+    if (!gray || gray.length < N2) return 0;
+    for (i = 0; i < N2; i++) { soma += gray[i]; s2 += gray[i] * gray[i]; }
+    var media = soma / N2;
+    if (Math.sqrt(Math.max(0, s2 / N2 - media * media)) < 4) return 0;
+    if (!mJanela) {
+      mJanela = new Float64Array(n);
+      for (i = 0; i < n; i++) mJanela[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+      mAneis = []; for (i = 0; i < n / 2; i++) mAneis.push([]);
+      for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+        var u = x < n / 2 ? x : x - n, v = y < n / 2 ? y : y - n, r = Math.round(Math.sqrt(u * u + v * v));
+        if (r >= MR0 && r < n / 2) mAneis[r].push(y * n + x);
+      }
+    }
+    var re = new Float64Array(N2), im = new Float64Array(N2), lr = new Float64Array(n), li = new Float64Array(n);
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) re[y * n + x] = (gray[y * n + x] - media) * mJanela[y] * mJanela[x];
+    for (y = 0; y < n; y++) {
+      for (x = 0; x < n; x++) { lr[x] = re[y * n + x]; li[x] = 0; }
+      fft1(lr, li, n);
+      for (x = 0; x < n; x++) { re[y * n + x] = lr[x]; im[y * n + x] = li[x]; }
+    }
+    for (x = 0; x < n; x++) {
+      for (y = 0; y < n; y++) { lr[y] = re[y * n + x]; li[y] = im[y * n + x]; }
+      fft1(lr, li, n);
+      for (y = 0; y < n; y++) { re[y * n + x] = lr[y]; im[y * n + x] = li[y]; }
+    }
+    var melhor = 0;
+    for (var rr = MR0; rr < n / 2; rr++) {
+      var idx = mAneis[rr], m = new Float64Array(idx.length), mx = 0;
+      for (i = 0; i < idx.length; i++) { m[i] = Math.sqrt(re[idx[i]] * re[idx[i]] + im[idx[i]] * im[idx[i]]); if (m[i] > mx) mx = m[i]; }
+      m.sort();
+      var med = m.length % 2 ? m[(m.length - 1) / 2] : (m[m.length / 2 - 1] + m[m.length / 2]) / 2;
+      if (med > 0 && mx / med > melhor) melhor = mx / med;
+    }
+    return melhor;
+  }
+  /* nota de moiré da foto: terceiro maior pico entre os recortes */
+  function moireNota(picos) {
+    var p = (picos || []).slice().sort(function (a, b) { return b - a; });
+    return p.length >= 3 ? p[2] : null;
+  }
+  function photoQuality(gray, w, h, ladoMenorPx, moire) {
     var total = w * h, soma = 0, claros = 0, i, x, y, n = 0, s1 = 0, s2 = 0, l;
     for (i = 0; i < total; i++) { soma += gray[i]; if (gray[i] >= 250) claros++; }
     for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
@@ -893,6 +956,7 @@ var Core = (function () {
     if (q.estouro > QT.estouro) q.avisos.push('tem área estourada (reflexo ou fundo aceso): mude o ângulo ou enquadre só o osso');
     if (q.media < QT.escura) q.avisos.push('está escura: aumente o brilho da tela');
     if (ladoMenorPx < QT.lado) q.avisos.push('tem baixa resolução: aproxime ou use a câmera principal');
+    if (has(moire)) { q.moire = moire; if (moire >= QT.moire) q.avisos.push('tem moiré (ondas da tela): afaste ou incline um pouco o celular até as ondas sumirem; com moiré a nitidez medida não vale'); }
     q.nivel = q.avisos.length ? 'warn' : 'ok';
     return q;
   }
@@ -929,7 +993,7 @@ var Core = (function () {
   ];
 
   return { VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, fmt: fmt, has: has, circle3: circle3 };
+    computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, QT: QT, fmt: fmt, has: has, circle3: circle3 };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -1017,6 +1081,19 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };
   function mk(c, info) { info = info || {}; return { img: c, view: null, adj: { b: 0, c: 0 }, q: null, w: c.width, h: c.height, factor: info.factor || 1, ow: info.ow || c.width, oh: info.oh || c.height, vt: { k: 1, x: 0, y: 0 }, auto: true }; }
+  /* moiré: nove recortes de 256 px na resolução em que a foto foi carregada */
+  function moireDaFoto(c) {
+    try {
+      if (Math.min(c.width, c.height) < 256) return null;
+      var cg = c.getContext('2d', { willReadFrequently: true }), picos = [], fr = [0.2, 0.5, 0.8], a, b, i, j;
+      for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) {
+        var d = cg.getImageData(Math.floor((c.width - 256) * fr[b]), Math.floor((c.height - 256) * fr[a]), 256, 256).data, g = new Uint8Array(65536);
+        for (i = 0, j = 0; i < d.length; i += 4, j++) g[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+        picos.push(C.moirePico(g));
+      }
+      return C.moireNota(picos);
+    } catch (e) { return null; }
+  }
   /* qualidade da foto: lê uma cópia reduzida em tons de cinza */
   function quality(c, ladoMenor) {
     try {
@@ -1025,7 +1102,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       var g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, w, h);
       var d = g.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h), i, j;
       for (i = 0, j = 0; i < d.length; i += 4, j++) gray[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-      return C.photoQuality(gray, w, h, ladoMenor);
+      return C.photoQuality(gray, w, h, ladoMenor, moireDaFoto(c));
     } catch (e) { return null; }
   }
   /* brilho e contraste: só para a visualização */
@@ -1065,7 +1142,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var im = I(), box = $('quality');
     if (!im || S.sample || !im.q) { box.hidden = true; return; }
     box.hidden = false; $('qualityDot').setAttribute('data-s', im.q.nivel);
-    $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro ou resolução.') + ' Checagem simples, com limiares provisórios.';
+    $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro, resolução ou moiré.') + ' Checagem simples, com limiares provisórios.';
   }
   function loadSample() {
     S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf), ax: mk(SAMPLE.ax) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
@@ -1430,7 +1507,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function imgInfo(im) {
     if (!im) return null;
     var o = { largura: im.w, altura: im.h, larguraOriginal: im.ow, alturaOriginal: im.oh, fatorReducao: round(im.factor, 4) };
-    if (im.q) o.qualidade = { nitidez: round(im.q.nitidez, 1), estouro: round(im.q.estouro, 4), media: round(im.q.media, 1), ladoMenorPx: im.q.ladoMenorPx, avisos: im.q.avisos.length };
+    if (im.q) o.qualidade = { nitidez: round(im.q.nitidez, 1), estouro: round(im.q.estouro, 4), media: round(im.q.media, 1), ladoMenorPx: im.q.ladoMenorPx, moire: C.has(im.q.moire) ? round(im.q.moire, 1) : null, avisos: im.q.avisos.length };
     return o;
   }
   function exportData(res) {
