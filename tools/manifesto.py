@@ -28,11 +28,13 @@ for r in csv.DictReader(io.TextIOWrapper(z.open(m), encoding='utf-8-sig', errors
 zp = 'mendeley_umero_equador/original_data.zip'; z = zipfile.ZipFile(os.path.join(root, zp))
 for i in z.infolist():
     if not i.is_dir() and i.filename.lower().endswith(('.png', '.jpg')):
-        add('Yachay', zp, i.filename, 'umero', '0' if 'no fracturados' in i.filename.lower() else '1')
+        add('Yachay', zp, i.filename, 'umero', '0' if 'no fracturados' in i.filename.lower() else '1', 'aparência de MURA; "fraturado" inclui material de síntese')
 
-# Bone Frac (Zenodo): classes por arquivo de rótulo YOLO
+# Bone Frac (Zenodo): classes por arquivo de rótulo YOLO.
+# Todas as classes desta base são de fratura: os polígonos contornam o foco da fratura. A classe 4, "humerus",
+# marca fraturas do úmero (não úmeros normais), e não há imagens sem marcação. Ou seja, a base só tem positivos.
 zp = 'zenodo_bone_frac/xray_frac_dateset.zip'; z = zipfile.ZipFile(os.path.join(root, zp))
-cls = {2: ('ombro', '1'), 4: ('umero', '0'), 6: ('umero', '1')}
+cls = {2: ('ombro', '1'), 4: ('umero', '1'), 6: ('umero', '1')}
 imgs = {i.filename.split('/')[-1].rsplit('.', 1)[0]: i.filename for i in z.infolist() if i.filename.startswith('images/') and i.filename.lower().endswith('.jpg')}
 for i in z.infolist():
     if i.filename.startswith('labels/') and i.filename.endswith('.txt'):
@@ -40,7 +42,7 @@ for i in z.infolist():
         hit = [cls[c] for c in ids if c in cls]
         stem = i.filename.split('/')[-1][:-4]
         if hit and stem in imgs:
-            add('BoneFrac-Zenodo', zp, imgs[stem], hit[0][0], '1' if any(h[1] == '1' for h in hit) else '0', 'procedência desconhecida')
+            add('BoneFrac-Zenodo', zp, imgs[stem], hit[0][0], '1', 'só fraturas; imagens com aparência de MURA')
 
 # BoneFract: região "Arm", positivo ou negativo por paciente
 zp = 'mendeley_bonefract/BoneFract.zip'; z = zipfile.ZipFile(os.path.join(root, zp))

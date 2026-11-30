@@ -46,43 +46,46 @@ O material baixado (26 bases, 70 repositórios e os pesos do SKELEX) está no HD
 - **Dados:** continuam no HD externo. `ml/prepara_dados.py` lê os `.zip` e grava as imagens de treino em `D:\UmeroProximalRX\trabalho\treino_v0`, divididas por grupo para que cópias da mesma radiografia não caiam em treino e teste.
 - **Treino:** `ml/treina_fratura.py`. As execuções ficam em `%USERPROFILE%\UmeroProximalRX\execucoes`.
 
-Execução `fratura_v0` (ConvNeXt-Tiny, 448 pixels, 25 épocas, 7,8 minutos):
+### Correção de 29/11/2026
 
-| Conjunto de teste | Imagens | Com fratura | AUC |
-|---|---|---|---|
-| Todas as bases | 372 | 134 | 0,950 |
-| Bone Frac (Zenodo) | 147 | 47 | 0,978 |
-| Yachay | 141 | 51 | 0,950 |
-| OrthoFrac-XR | 22 | 17 | 0,906 |
-| FracAtlas | 52 | 9 | 0,791 |
+Os primeiros resultados deste arquivo estavam errados. Na base Bone Frac (Zenodo), a classe "humerus" foi lida como "úmero normal", mas ela contorna fraturas do úmero. Todas as classes dessa base são de fratura, e ela não tem imagens normais. Com isso, 625 fraturas tinham entrado no treino como "sem fratura". Os números abaixo são os das execuções refeitas com o rótulo corrigido (`treino_v1`); os anteriores (0,950 no teste misturado e 0,41 a 0,65 no teste rigoroso) devem ser desconsiderados.
 
-Com o corte escolhido na validação: sensibilidade de 0,910 e especificidade de 0,882.
+### Teste misturado (execução `v1_misturado`)
 
-Esses números **não são desempenho clínico**. No Bone Frac, as imagens com fratura são de ombro e as sem fratura são de úmero, então a rede pode acertar pela região e não pela fratura. O número mais honesto é o do FracAtlas, com só 9 fraturas no teste. A execução prova que o caminho funciona de ponta a ponta e deixa um modelo de partida para o ajuste com os casos do serviço.
+ConvNeXt-Tiny, 448 pixels, 15 épocas, 4,6 minutos. Teste com 372 imagens, 234 com fratura: AUC de 0,983 (IC 95% de 0,968 a 0,994).
 
-O modelo exportado tem 111 MB, grande demais para rodar no celular. Antes de entrar no app precisa de uma rede menor ou de quantização.
+Esse número **não é desempenho clínico**. O Bone Frac só tem fraturas, então reconhecer a base já basta para acertar o rótulo.
 
 ### Teste rigoroso: uma base inteira fora do treino
 
-Para cada base, a rede foi treinada sem ela (15 épocas) e testada só nela (`--fora`). Assim ela nunca viu imagens daquela origem.
+Para cada base, a rede foi treinada sem ela (15 épocas) e testada só nela (`--fora`).
 
 | Base deixada de fora | Imagens | Com fratura | AUC | IC 95% |
 |---|---|---|---|---|
-| FracAtlas | 343 | 63 | 0,646 | 0,564 a 0,727 |
-| OrthoFrac-XR | 148 | 104 | 0,627 | 0,521 a 0,728 |
-| Yachay | 936 | 322 | 0,490 | 0,449 a 0,530 |
-| Bone Frac (Zenodo) | 1.263 | 638 | 0,408 | 0,381 a 0,435 |
+| Yachay | 936 | 322 | 0,740 | 0,710 a 0,771 |
+| FracAtlas | 343 | 63 | 0,719 | 0,640 a 0,795 |
+| OrthoFrac-XR | 148 | 104 | 0,592 | 0,494 a 0,682 |
+| Bone Frac (Zenodo) | 1.263 | 1.263 | sem AUC | só tem fraturas |
 
-Em todas as execuções a AUC de validação, dentro das bases de treino, ficou entre 0,956 e 0,979.
+Nas quatro execuções, a AUC de validação dentro das bases de treino ficou entre 0,979 e 0,997.
 
-Conclusão: o 0,95 do teste misturado vinha quase todo de a rede reconhecer a base de origem e a região da imagem, não a fratura. Em imagens de origem nova o resultado fica entre o acaso e 0,65. No Bone Frac ele fica abaixo do acaso, porque lá as fraturas são de ombro e os normais são de úmero, o inverso do que a rede viu nas outras bases.
+Ressalvas:
+
+- **Yachay e Bone Frac parecem cópias do MURA** com rótulos refeitos por terceiros (não confirmado). Se dividirem as mesmas radiografias, o 0,74 do Yachay está inflado, porque a rede teria visto parte delas pelo Bone Frac.
+- **No Yachay, "fraturado" inclui úmeros com placa e haste.** O rótulo é "anormal", não "fratura".
+- **O MURA só pode ser usado mediante o cadastro de Stanford.** Essas cópias não são a via correta.
+
+Conclusão: em imagens de origem nova, o resultado fica entre 0,59 e 0,74, muito abaixo do 0,98 do teste misturado. Juntar bases públicas não produz um detector de fratura confiável.
 
 O que isso muda:
 
-- Juntar bases públicas não produz um detector de fratura confiável. Elas servem, no máximo, para pré-treino.
+- As bases públicas servem, no máximo, para pré-treino.
 - Todo resultado daqui em diante precisa ser medido em imagens de uma origem que a rede não viu.
-- O que dá acurácia são casos do próprio serviço, com a mesma forma de aquisição, e bases grandes e consistentes como MURA e AIDA SR2023, que exigem cadastro.
-- Recortar a região do úmero proximal antes de classificar tira da rede o atalho da região da imagem e deve ser o próximo passo técnico.
+- O que dá acurácia são casos do próprio serviço e bases grandes e consistentes, obtidas pela via correta: MURA (cadastro em Stanford) e AIDA SR2023.
+- Antes de usar qualquer base, é preciso abrir as imagens com os rótulos desenhados. Foi assim que o erro acima apareceu.
+- Nenhuma base traz a posição do úmero marcada, só o foco da fratura. O recorte da região do úmero proximal vai sair de graça dos pontos marcados no app, então faz mais sentido treiná-lo com os casos do serviço.
+
+O modelo exportado tem 111 MB, grande demais para rodar no celular. Antes de entrar no app precisa de uma rede menor ou de quantização.
 
 ## Ordem de trabalho
 
