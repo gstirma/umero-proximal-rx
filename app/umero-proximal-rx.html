@@ -522,7 +522,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       <div id="p-treino" hidden>
         <div class="card">
           <h2>Treino: classificar casos para ensinar a máquina</h2>
-          <p class="hint">Casos de bases externas, com código RBF, separados dos casos do serviço. Para cada um, diga se há fratura, quais partes estão fraturadas, as partes de Neer e a luxação. Leia sozinho, sem consultar colegas: cada especialista responde os mesmos casos, e a resposta que vale é a da maioria.</p>
+          <p class="hint">Casos de bases externas (códigos RBF e MUR), separados dos casos do serviço. Para cada um, diga se há fratura, quais partes estão fraturadas, as partes de Neer e a luxação. Leia sozinho, sem consultar colegas: cada especialista responde os mesmos casos, e a resposta que vale é a da maioria.</p>
           <p class="hint" id="tnModoMsg"></p>
           <div class="row" id="tnEntrar" hidden>
             <input type="text" id="tnCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso" aria-label="Código de acesso">
@@ -542,7 +542,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         <div class="card" id="tnCaso" hidden>
           <h2 id="tnTitulo"></h2>
           <p class="hint" id="tnBase"></p>
-          <div class="row"><button class="btn small" type="button" id="tnAmplia" aria-pressed="false">Ampliar</button></div>
+          <div class="row"><button class="btn small" type="button" id="tnAmplia" aria-pressed="false">Ampliar</button><span class="regbtns" id="tnVistas" role="group" aria-label="Imagens do caso"></span></div>
           <div class="tnvisor" id="tnVisor"><img id="tnImg" alt="Radiografia do caso de treino"></div>
           <form id="tnForm">
             <fieldset class="field"><legend>Fratura do úmero proximal?</legend>
@@ -628,10 +628,15 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
             <input type="text" id="trOnde" class="wide" maxlength="120" autocomplete="off">
           </div>
           <div class="row">
+            <button class="btn primary" id="trModelo" type="button" hidden disabled>Ver o alerta do modelo</button>
             <button class="btn primary" id="trIA" type="button" disabled>Ver a leitura da IA</button>
             <button class="btn" id="trIAStop" type="button" hidden>Parar</button>
           </div>
+          <p class="hint" id="trModeloMsg" aria-live="polite"></p>
           <p class="hint" id="trIaMsg" aria-live="polite"></p>
+        </div>
+        <div class="card" id="trModeloRes" hidden>
+          <div class="verdict" id="trModeloVeredito"></div>
         </div>
         <div class="card" id="trResultado" hidden>
           <div class="verdict" id="trVeredito"></div>
@@ -651,7 +656,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.11';
+  var VERSAO = '0.12';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1505,7 +1510,7 @@ var Core = (function () {
   }
 
   /* ---------- tela Treino: casos de bases externas, separados dos casos do serviço ---------- */
-  var TREINO_PREFIXOS = ['RBF'];
+  var TREINO_PREFIXOS = ['RBF', 'MUR'];
   var RE_TREINO = new RegExp('^(' + TREINO_PREFIXOS.join('|') + ')-\\d{4}$', 'i');
   var RE_IMG_TREINO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+=*$/;
   var TREINO_TRACOS = [{ id: 'cc', nome: 'Colo cirúrgico' }, { id: 'tm', nome: 'Tuberosidade maior' }, { id: 'tme', nome: 'Tuberosidade menor' }, { id: 'ca', nome: 'Colo anatômico' }];
@@ -2864,9 +2869,18 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('trIAStop').hidden = !TR.rodando;
     $('trResultado').hidden = !TR.ia;
     if (!TR.rodando && !TR.ia && tem) {
-      if (!iaPronta()) msg.textContent = IA.modo === 'servidor' ? 'Para ver a leitura da IA, entre com o seu código de acesso na tela "Úmero proximal", logo abaixo da radiografia. A lista do que conferir, abaixo, vale sempre.' : 'A leitura da IA não está disponível neste endereço. A lista do que conferir, abaixo, vale sempre.';
+      if (!iaPronta()) msg.textContent = IA.modo === 'servidor' ? (IA.codigo ? (MOD.info ? '' : 'A leitura da IA está desligada neste servidor. A lista do que conferir, abaixo, vale sempre.')
+        : 'Para ver a leitura da IA e o alerta do modelo, entre com o seu código de acesso na tela "Úmero proximal", logo abaixo da radiografia. A lista do que conferir, abaixo, vale sempre.') : 'A leitura da IA não está disponível neste endereço. A lista do que conferir, abaixo, vale sempre.';
       else msg.textContent = voce ? '' : 'Marque a sua leitura para liberar a da IA.';
     }
+    $('trIA').hidden = !iaPronta() && !!MOD.info;   // com o modelo do aparelho e sem a IA do servidor, só o botão do modelo
+    modBusca();
+    var mb = $('trModelo'), mm = $('trModeloMsg'), regOk = modRegiaoOk();
+    mb.hidden = !MOD.info;
+    mb.disabled = !tem || !voce || MOD.rodando || !regOk;
+    mb.textContent = MOD.rodando ? 'O modelo está olhando…' : 'Ver o alerta do modelo';
+    $('trModeloRes').hidden = !MOD.res || !tem;
+    if (MOD.info && tem && !MOD.rodando && !MOD.res) mm.textContent = !regOk ? 'O modelo do projeto não foi treinado para esta região: valem a sua leitura e a lista abaixo.' : (voce ? '' : 'Marque a sua leitura para liberar o alerta do modelo.');
     var q = TR.q, box = $('trQual');
     box.hidden = !q || !tem;
     if (q && tem) { $('trQualDot').setAttribute('data-s', q.nivel); $('trQualTxt').textContent = q.avisos.length ? 'A foto ' + q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro, resolução ou moiré.'; }
@@ -2890,7 +2904,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (TR.gest) { var a0 = TR.gest.a, b0 = TR.gest.b; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(Math.min(a0.x, b0.x) * k, Math.min(a0.y, b0.y) * k, Math.abs(b0.x - a0.x) * k, Math.abs(b0.y - a0.y) * k); g.setLineDash([]); }
   }
   function trZera() {
-    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null;
+    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null; MOD.res = null; $('trModeloMsg').textContent = '';
     Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.checked = false; });
     $('trOnde').value = ''; $('trIaMsg').textContent = '';
   }
@@ -2957,6 +2971,125 @@ if (typeof module !== 'undefined') module.exports = Core;
       $('trResultado').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }).then(null, function (e) { TR.rodando = null; msg.textContent = (e && e.code === 'nao_rx') ? 'A IA não reconheceu a imagem como radiografia.' : iaErro(e); trEstado(); });
   }
+
+  /* ---------- alerta do modelo treinado pelo projeto, rodando no aparelho (onnxruntime-web) ---------- */
+  /* O modelo vem do servidor do projeto (só com código) e fica guardado no aparelho; a imagem não sai dele. */
+  var MOD = { nome: 'tem_fratura_v2', info: null, tentou: false, sess: null, carga: null, rodando: false, res: null };
+  var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+  var ORT_SRI = 'sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8';
+  function modInfoValida(i) {
+    return !!i && typeof i === 'object' && Number.isInteger(i.partes) && i.partes >= 1 && i.partes <= 20 && /^[0-9a-f]{64}$/.test(i.sha256 || '') && i.lado === 448 &&
+      typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6;
+  }
+  function modBusca() {
+    if (MOD.tentou || !(IA.modo === 'servidor' && IA.entrou)) return;
+    MOD.tentou = true;
+    pedeJson(IA.url + '/api/modelo/info', { codigo: IA.codigo, nome: MOD.nome }, 15000).then(function (j) {
+      if (j && j.ok === true && modInfoValida(j.info)) { MOD.info = j.info; trEstado(); }
+    }, function () {});
+  }
+  function modRegiaoOk() { return !!MOD.info && MOD.info.regioes.indexOf($('trRegiao').value) >= 0; }
+  function modDb() {
+    return new Promise(function (ok, no) {
+      var r; try { r = indexedDB.open('uprx-modelos', 1); } catch (e) { no(e); return; }
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('arquivos')) r.result.createObjectStore('arquivos'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+  }
+  function modLeCache(chave) {
+    return modDb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('arquivos').objectStore('arquivos').get(chave); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }, function () { return null; });
+  }
+  function modGravaCache(chave, buf) {   // guarda só a versão atual do modelo
+    return modDb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('arquivos', 'readwrite'), s = t.objectStore('arquivos'); s.clear(); s.put(buf, chave); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }, function () {});
+  }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+  function modArquivo(msg) {
+    var chave = MOD.nome + ':' + MOD.info.sha256;
+    return modLeCache(chave).then(function (buf) {
+      if (buf) return buf;
+      var partes = [], recebidos = 0, seq = Promise.resolve();
+      for (var k = 1; k <= MOD.info.partes; k++) (function (k) {
+        seq = seq.then(function () {
+          msg.textContent = 'Baixando o modelo, só na primeira vez (' + Math.round(MOD.info.bytes / 1e6) + ' MB, mais uns 15 MB do programa que o roda; prefira o Wi-Fi): ' + Math.round(100 * recebidos / MOD.info.bytes) + '%';
+          return fetch(IA.url + '/api/modelo/parte', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: IA.codigo, nome: MOD.nome, parte: k }) });
+        }).then(function (r) { if (!r.ok) throw new Error('parte'); return r.arrayBuffer(); }).then(function (b) { partes.push(b); recebidos += b.byteLength; });
+      })(k);
+      return seq.then(function () {
+        var tudo = new Uint8Array(recebidos), pos = 0;
+        partes.forEach(function (b) { tudo.set(new Uint8Array(b), pos); pos += b.byteLength; });
+        return crypto.subtle.digest('SHA-256', tudo.buffer).then(function (h) {
+          if (hex(h) !== MOD.info.sha256) throw new Error('corrompido');
+          return modGravaCache(chave, tudo.buffer).then(function () { return tudo.buffer; });
+        });
+      });
+    });
+  }
+  function modOrt() {
+    if (window.ort) return Promise.resolve(window.ort);
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = ORT_BASE + 'ort.wasm.min.js'; s.integrity = ORT_SRI; s.crossOrigin = 'anonymous';
+      s.onload = function () { if (window.ort) ok(window.ort); else no(new Error('ort')); };
+      s.onerror = function () { no(new Error('ort')); };
+      document.head.appendChild(s);
+    });
+  }
+  function modSessao(msg) {
+    if (MOD.sess) return Promise.resolve(MOD.sess);
+    if (MOD.carga) return MOD.carga;
+    MOD.carga = Promise.all([modOrt(), modArquivo(msg)]).then(function (r) {
+      var o = r[0]; o.env.wasm.wasmPaths = ORT_BASE; o.env.wasm.numThreads = 1;
+      msg.textContent = 'Preparando o modelo no aparelho…';
+      return o.InferenceSession.create(new Uint8Array(r[1]), { executionProviders: ['wasm'] });
+    }).then(function (s) { MOD.sess = s; MOD.carga = null; return s; }, function (e) { MOD.carga = null; throw e; });
+    return MOD.carga;
+  }
+  /* mesma entrada do treino: cinza, centralizado num quadrado preto de 448 px, normalizado; a imagem e o espelho num lote de 2 */
+  function modEntrada(o, img) {
+    var L = MOD.info.lado, c = document.createElement('canvas'); c.width = L; c.height = L;
+    var g = c.getContext('2d'), k = L / Math.max(img.width, img.height), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    g.fillStyle = '#000'; g.fillRect(0, 0, L, L); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, Math.floor((L - w) / 2), Math.floor((L - h) / 2), w, h);
+    var px = g.getImageData(0, 0, L, L).data, n = L * L, x = new Float32Array(6 * n), m = MOD.info.media, d = MOD.info.desvio;
+    for (var yy = 0; yy < L; yy++) for (var xx = 0; xx < L; xx++) {
+      var i = (yy * L + xx) * 4, v = ((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255 - m) / d, j = yy * L + xx, jf = yy * L + (L - 1 - xx);
+      x[j] = x[n + j] = x[2 * n + j] = v;
+      x[3 * n + jf] = x[4 * n + jf] = x[5 * n + jf] = v;
+    }
+    return new o.Tensor('float32', x, [2, 3, L, L]);
+  }
+  function modRoda() {
+    if (!TR.img || MOD.rodando || !MOD.info || !radio('trVoce') || !modRegiaoOk()) return;
+    var msg = $('trModeloMsg'), img = TR.img, t0 = Date.now();
+    MOD.rodando = true; trEstado();
+    modSessao(msg).then(function (s) {
+      msg.textContent = 'O modelo está olhando a radiografia, no próprio aparelho…';
+      return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () { var f = {}; f[s.inputNames[0]] = modEntrada(window.ort, img); return s.run(f); });
+    }).then(function (out) {
+      var lg = out[Object.keys(out)[0]].data, p = 0;
+      for (var b = 0; b < 2; b++) p += 1 / (1 + Math.exp(-lg[b * 2 + MOD.info.saida_fratura]));
+      p /= 2;
+      MOD.rodando = false;
+      if (TR.img !== img) { trEstado(); return; }
+      MOD.res = { alerta: p >= MOD.info.corte_triagem, p: p, segundos: (Date.now() - t0) / 1000 };
+      msg.textContent = ''; modMostra(); trEstado();
+      $('trModeloRes').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }).then(null, function (e) {
+      MOD.rodando = false;
+      msg.textContent = 'Não consegui rodar o modelo neste aparelho' + (e && e.message === 'corrompido' ? ': o arquivo chegou incompleto. Tente de novo.' : '. Na primeira vez, ele precisa de internet. Tente de novo.');
+      trEstado();
+    });
+  }
+  function modMostra() {
+    var v = $('trModeloVeredito'), r = MOD.res, voce = radio('trVoce'), vc = { sim: 'vê fratura', nao: 'não vê fratura', duvida: 'ficou em dúvida' };
+    v.textContent = ''; v.setAttribute('data-l', r.alerta ? 'warn' : ''); v.setAttribute('data-p', r.p.toFixed(4));
+    v.appendChild(el('span', { 'class': 'lvl', text: 'Alerta do modelo, no aparelho' }));
+    v.appendChild(el('h2', { text: r.alerta ? 'O modelo viu sinal de fratura' : 'Sem alerta do modelo' }));
+    v.appendChild(el('p', { text: r.alerta ? 'Olhe de novo a imagem com atenção e confira a lista abaixo. O alerta não confirma fratura: para quase não deixar fratura passar, o modelo marca como suspeita cerca de metade das radiografias normais.'
+      : 'Isso não afasta fratura: o modelo deixa passar cerca de 1 em cada 10. Com suspeita clínica, imobilize, peça outras incidências e discuta com o staff.' }));
+    if (voce) v.appendChild(el('p', { text: 'Você ' + vc[voce] + '.' }));
+    v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto, treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. Não aponta o local. A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
+  }
   /* tarja para cobrir nome ou registro */
   function trPonto(e) { var r = $('trCv').getBoundingClientRect(); return { x: Math.max(0, Math.min(TR.w, (e.clientX - r.left) / r.width * TR.w)), y: Math.max(0, Math.min(TR.h, (e.clientY - r.top) / r.height * TR.h)) }; }
   $('trCv').addEventListener('pointerdown', function (e) { if (!TR.tarja || !TR.img) return; e.preventDefault(); try { $('trCv').setPointerCapture(e.pointerId); } catch (x) {} var p = trPonto(e); TR.gest = { a: p, b: p }; trDesenha(); });
@@ -2977,7 +3110,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('trCam').addEventListener('click', function () { $('trFileCam').click(); });
   $('trPick').addEventListener('click', function () { $('trFilePick').click(); });
   ['trFileCam', 'trFilePick'].forEach(function (id) { $(id).addEventListener('change', function (e) { var a = e.target.files && e.target.files[0]; e.target.value = ''; if (a) trCarrega(a); }); });
-  $('trRegiao').addEventListener('change', function () { trGuarda(); trChecklist(); });
+  $('trRegiao').addEventListener('change', function () { trGuarda(); trChecklist(); trEstado(); });
+  $('trModelo').addEventListener('click', modRoda);
   Array.prototype.forEach.call(document.querySelectorAll('input[name="trIdade"]'), function (r) { r.addEventListener('change', function () { trGuarda(); trChecklist(); }); });
   Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.addEventListener('change', function () { if (TR.ia) trDetalhe(); trEstado(); }); });
   function trGuarda() { try { localStorage.setItem('uprx-triagem', JSON.stringify({ regiao: $('trRegiao').value, idade: radio('trIdade') })); } catch (e) {} }
@@ -3015,18 +3149,20 @@ if (typeof module !== 'undefined') module.exports = Core;
       var itens = j.casos.filter(function (c) { return c && typeof c.codigo === 'string' && /^[A-Z]{2,5}-\d{4}$/.test(c.codigo); }).map(function (c) {
         var r = pend[c.codigo] || resp[c.codigo];
         return { id: c.codigo, codigo: c.codigo, base: String(c.base || '').slice(0, 80), nota: String(c.obs || '').slice(0, 160), classeBase: null, remoto: true,
+          vistas: Math.max(1, Math.min(20, parseInt(c.vistas, 10) || 1)),
           leitura: r ? C.treinoLeitura(r.leitura) : C.treinoPreenche(null), conferido: !!(r && r.conferido), alterado: (r && r.alterado) || null, pendente: !!pend[c.codigo] };
       });
       msg.textContent = itens.length ? '' : 'Ainda não há casos de treino no servidor do projeto.';
       tnMostraLista(itens, abre);
     });
   }
-  function tnImagemItem(it) {
+  function tnImagemItem(it, v) {
+    v = v || 0;
     if (!it.remoto) return tnImagem(it.id);
-    var k = 'srv:' + it.id;
+    var k = 'srv:' + it.id + (v ? ':' + v : '');
     return tnImagem(k).then(null, function () { return null; }).then(function (u) {
       if (typeof u === 'string') return u;
-      return pedeJson(IA.url + '/api/treino/imagem', { codigo: IA.codigo, caso: it.id }, 30000).then(function (j) {
+      return pedeJson(IA.url + '/api/treino/imagem', { codigo: IA.codigo, caso: it.id, vista: v }, 30000).then(function (j) {
         if (!j || j.ok !== true || typeof j.imagem !== 'string' || !/^\/9j\/[A-Za-z0-9+\/]+=*$/.test(j.imagem)) return null;
         var d = 'data:image/jpeg;base64,' + j.imagem;
         return tnTx('readwrite', function (s, im) { im.put(d, k); }).then(function () { return d; }, function () { return d; });
@@ -3112,13 +3248,22 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('tnBase').textContent = (it.classeBase ? (it.base ? it.base + '. ' : '') + 'Classe que veio da base: ' + tnNomeClasse(it.classeBase) + (it.conferido ? '.' : ', ainda não conferida.') : 'Sem pré-marcação: a leitura é sua.') + (it.nota ? ' ' + it.nota : '');
     tnEscreve(it.leitura);
     $('tnAnt').disabled = k === 0;
+    var vb = $('tnVistas'); vb.textContent = '';
+    if ((it.vistas || 1) > 1) for (var v = 0; v < it.vistas; v++) vb.appendChild(el('button', { type: 'button', 'class': 'btn small', 'data-v': String(v), 'aria-pressed': v === 0 ? 'true' : 'false', text: 'Imagem ' + (v + 1) }));
+    tnMostraVista(it, 0, function () {
+      var prox = TN.itens[tnProximo(k)]; if (prox && prox.remoto) tnImagemItem(prox, 0).then(null, function () {});   // adianta a próxima
+    });
+    tnChips();
+  }
+  function tnMostraVista(it, v, depois) {
+    var pedido = TN.pedido = it.id + ':' + v;
+    Array.prototype.forEach.call($('tnVistas').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === String(v) ? 'true' : 'false'); });
     $('tnImg').removeAttribute('src');
-    tnImagemItem(it).then(function (u) {
+    tnImagemItem(it, v).then(function (u) {
       if (TN.pedido !== pedido) return;
       if (typeof u === 'string' && RE_IMG.test(u)) $('tnImg').src = u; else $('tnEstado').textContent = 'Não consegui trazer a imagem deste caso. Confira a internet.';
-      var prox = TN.itens[tnProximo(k)]; if (prox && prox.remoto) tnImagemItem(prox).then(null, function () {});   // adianta a próxima
+      if (depois) depois();
     }, function () {});
-    tnChips();
   }
   function tnMostraLista(l, abre) {
     TN.itens = l;
@@ -3167,6 +3312,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('tnLeitor').addEventListener('input', function () { try { localStorage.setItem('uprx-leitor', tnLeitor()); } catch (e) {} });
   $('tnAnt').addEventListener('click', function () { if (TN.i > 0) tnMostraItem(TN.i - 1); });
   $('tnLista').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) { tnMostraItem(+b.getAttribute('data-k')); $('tnCaso').scrollIntoView({ block: 'start' }); } });
+  $('tnVistas').addEventListener('click', function (e) { var b = e.target.closest('[data-v]'), it = TN.itens[TN.i]; if (b && it) tnMostraVista(it, +b.getAttribute('data-v')); });
   $('tnAmplia').addEventListener('click', function () { var on = !$('tnVisor').classList.contains('amplo'); $('tnVisor').classList.toggle('amplo', on); $('tnAmplia').setAttribute('aria-pressed', on ? 'true' : 'false'); });
   $('tnAbrir').addEventListener('click', function () { $('tnFile').click(); });
   $('tnCodBtn').addEventListener('click', function () {

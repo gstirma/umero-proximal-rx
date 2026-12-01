@@ -42,6 +42,10 @@ As respostas voltam para o HD, e o consenso sai por maioria:
 
 A tela Treino não precisa da chave da IA: dá para publicar só com os códigos.
 
+**Modelo no aparelho (tela "Tem fratura?").** O modelo do projeto fica no KV em partes e só sai para quem tem código: `python tools/envia_modelo.py <execucoes>/tem_fratura_v2/onnx` (ou `--local --persist-to <pasta>` no simulador). O app baixa uma vez, confere o SHA-256 e roda no celular; a imagem não sai do aparelho.
+
+**Casos só do administrador (MURA).** O termo do MURA não deixa repassar as imagens, então os estudos do MURA entram com `--restrito`: só o código de administrador os lista, abre e responde; para os leitores eles não existem. Cada estudo tem várias imagens (AP, perfil, axilar), guardadas juntas num valor só do KV (uma gravação por caso, por causa do limite diário de gravações do plano gratuito); o app mostra os botões "Imagem 1", "Imagem 2"... Lotes com `ml/lote_mura_leitura.py` (300 estudos por vez, na ordem da nota do detector) e envio com `base_externa.py para-cloudflare <lote> --nome "MURA (Stanford)" --restrito`. Lote 1 (MUR-0001 a MUR-0300, 779 imagens) enviado em 01/12/2026.
+
 ## Segurança
 
 - A chave da IA fica só no servidor. O site nunca a recebe.

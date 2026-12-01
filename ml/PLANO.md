@@ -156,3 +156,58 @@ Leitura:
 No primeiro caso do serviço (FUP-0001, foto de tela com moiré), o detector marcou o colo cirúrgico no AP com 83% e pôs uma caixa falsa de 84% sobre o acrômio; no perfil não passou de 14%.
 
 Programas: `ml/treina_detector.py`, `ml/mostra_deteccoes.py` (folhas de exemplos sorteados) e `ml/detecta_imagem.py` (uma imagem por vez).
+
+## Detector de fratura v1, para a tela "Tem fratura?" (30/11/2026)
+
+Faster R-CNN ResNet-50 FPN v2 (torchvision, BSD). Dados em `D:\UmeroProximalRX\trabalho\det_v1` (`ml/prepara_deteccao_v1.py`): os do v0, mais 70% da Bone Frac (875 fraturas de ombro e úmero de adulto; 20% ficaram para teste) e 250 radiografias normais de mão e pé da base de anatomia. Cada época sorteia 8.000 imagens por cota de base (FracAtlas 30%, Bone Frac 25%, punho infantil 22%, cotovelo infantil 13%, normais 10%), e metade passa pela simulação de foto de celular da tela (perspectiva, moldura, moiré, reflexo, perda de resolução, foco, ruído, compressão). Oito épocas, 91 minutos. Execução em `%USERPROFILE%\UmeroProximalRX\execucoes\detector_v1`.
+
+Comparação com o v0 no mesmo protocolo (`ml/avalia_detector_v1.py`): os dois cortes de cada modelo vêm só da validação da FracAtlas (563 imagens). "Triagem" é o maior corte que acha 90% das fraturas nessa validação.
+
+| Conjunto | Imagens (fraturas) | AUC v1 | AUC v0 | Triagem v1: sens / espec | Triagem v0: sens / espec |
+|---|---|---|---|---|---|
+| Teste FracAtlas | 603 (106) | 0,896 | 0,918 | 89% / 72% | 92% / 68% |
+| Teste FracAtlas, só ombro | 51 (9) | 0,886 | 0,894 | 9 de 9 / 76% | 7 de 9 / 71% |
+| Teste FracAtlas, como foto de celular | 603 (106) | 0,857 | 0,829 | 89% / 54% | 90% / 50% |
+| Bone Frac, ombro e úmero (o v1 viu a base no treino) | 275 (275) | não se aplica | não se aplica | 99% | 90% |
+| OrthoFrac-XR (base não vista) | 149 (105) | 0,869 | 0,869 | 97% / 34% | 96% / 21% |
+| Yachay (pode ter a mesma origem da Bone Frac) | 957 (343) | 0,782 | 0,738 | 86% / 56% | 79% / 54% |
+
+Leitura:
+
+- Em radiografia limpa, o v1 empata com o v0 (os intervalos de confiança se sobrepõem). Ganha em ombro e úmero de adulto e perde menos com a foto de celular (de 0,896 para 0,857, contra 0,918 para 0,829 no v0).
+- Para achar 9 de cada 10 fraturas, os dois aceitam muito alarme falso: de 28% a 46% das radiografias normais em imagem limpa ou foto, e até 66% na base de outro hospital. Como triagem, o "não" do modelo não afasta fratura.
+- O corte escolhido na validação misturada (com a Bone Frac) saiu alto demais para outras origens. O corte tem de vir de imagens da origem em que o app vai ser usado: fotos do pronto-socorro do serviço.
+- O modelo tem cerca de 170 MB: não roda no celular como está, e a Cloudflare não roda PyTorch. Para entrar no app precisa de rede menor (ou quantização) e exportação para ONNX.
+- Não entrou no app. O que mais falta: radiografias de adulto em volume (MURA, com cadastro em Stanford) e fotos reais de radiografias do pronto-socorro com o diagnóstico conhecido (depende do comitê de ética).
+
+## MURA (30/11/2026)
+
+Baixado pelo cadastro do responsável na Redivis (Stanford AIMI): `D:\UmeroProximalRX\datasets\mura\MURA-v1.1_files.zip`, 40.013 arquivos. Termo de uso: só pesquisa não comercial, sem repassar imagens a terceiros sem permissão de Stanford.
+
+- **A Bone Frac é o MURA alterado.** `ml/casa_bonefrac_mura.py` casou só 65 de 812 originais pelo dhash, mas os pares "quase iguais" (distância 50+) são a mesma radiografia girada em ângulo quebrado, cortada e com outro contraste. Consequências: a Bone Frac não traz pacientes além do MURA, e Bone Frac, Yachay e MURA nunca podem ficar uma no treino e outra no teste.
+- **Candidatas a fratura de úmero proximal** (`ml/candidatas_mura.py`, `D:\UmeroProximalRX\trabalho\mura\candidatas_umero.csv`): 3.742 estudos de ombro e úmero; anormais: ombro 1.552 e úmero 338. O detector v1 quase não separa anormal de normal no MURA (AUC por estudo 0,59 no ombro e 0,68 no úmero) e o sinal de metal por brilho não funciona (AUC 0,50). A separação das fraturas de úmero proximal tem de ser feita por leitura humana; a nota do detector serve só para ordenar a fila.
+- Para a tela "Tem fratura?", os rótulos normal/anormal das 40 mil radiografias servem direto para pré-treino, sem leitura.
+
+## "Tem fratura?" v2, com o MURA (01/12/2026)
+
+`ml/treina_tem_fratura_v2.py`: ConvNeXt-Tiny (timm, 448 px) com duas saídas. "Anormal" aprende no MURA (rótulo do estudo); "fratura" aprende nas bases com fratura marcada (FracAtlas, punho e cotovelo infantis, normais de mão e pé) e nos estudos normais do MURA, que entram como "sem fratura". Bone Frac e Yachay ficam fora (são o MURA alterado). Metade das imagens passa pela simulação de foto de celular. 12 épocas de 24.000 imagens, 36 minutos. Execução em `%USERPROFILE%\UmeroProximalRX\execucoes\tem_fratura_v2`.
+
+Saída "fratura", mesmo protocolo de antes (corte que acha 90% das fraturas na validação da FracAtlas):
+
+| Conjunto | AUC v2 | AUC v1 | AUC v0 | Triagem v2: sens / espec | Triagem v1: sens / espec |
+|---|---|---|---|---|---|
+| Teste FracAtlas (603, 106 fraturas) | 0,921 | 0,896 | 0,918 | 93% / 61% | 89% / 72% |
+| Só ombro (51, 9 fraturas) | 0,897 | 0,886 | 0,894 | 8 de 9 / 79% | 9 de 9 / 76% |
+| Como foto de celular | **0,904** | 0,857 | 0,829 | 92% / 59% | 89% / 54% |
+| OrthoFrac-XR, outro hospital (149) | 0,872 | 0,869 | 0,869 | 92% / 55% | 97% / 34% |
+
+Saída "anormal" no MURA de validação oficial, por estudo: AUC 0,861 no geral (ombro 0,799; úmero 0,918; antebraço 0,921). O artigo do MURA relatou 0,929 com DenseNet-169.
+
+Leitura: a v2 é a melhor até agora na foto de celular (0,904, contra 0,857 e 0,829) e empata ou supera em radiografia limpa. Para achar 9 de cada 10 fraturas, ainda marca como suspeitas cerca de 40% das normais (21% no ombro). É um classificador: diz "tem ou não", sem caixa; para mostrar onde, falta um mapa de calor ou o detector. Com 28 milhões de parâmetros (110 MB, cerca de 28 MB quantizado), cabe no navegador com onnxruntime-web. Não foi medido o quanto o MURA sozinho ajudou (falta o treino de comparação sem ele, `--sem-mura`). Uso só em pesquisa: o MURA não permite uso comercial.
+
+### No app (01/12/2026, versão 0.12)
+
+- `ml/exporta_tem_fratura.py` exporta para ONNX e comprime para int8 (111 MB para 28,2 MB). A versão comprimida tem a mesma AUC (0,921; ombro 0,897; foto 0,904; OrthoFrac 0,869). Corte de triagem recalculado nela: 0,0158, que no teste acha 95% das fraturas com especificidade de 53% (foto: 93% e 50%; OrthoFrac: 93% e 50%).
+- `tools/envia_modelo.py` grava o modelo no KV em 2 partes (`modelo/tem_fratura_v2/...`); o servidor só entrega com código (`/api/modelo/info` e `/api/modelo/parte`). Não vai para o GitHub nem fica público.
+- Na tela "Tem fratura?", depois da leitura do residente, o botão "Ver o alerta do modelo" baixa o modelo uma vez (28 MB, mais uns 15 MB do onnxruntime-web 1.31.1, do jsDelivr com SRI), confere o SHA-256, guarda no aparelho e roda ali mesmo, com a imagem e o espelho. Mostra "alerta" ou "sem alerta", sem número e sem local. Só nas regiões treinadas (mão, punho, antebraço, cotovelo, úmero, ombro, clavícula, pelve, fêmur, joelho, perna, tornozelo e pé).
+- Conferido no simulador: mesma probabilidade do Python (0,986 e 0,986 numa fratura de ombro; 0,002 e 0,003 num ombro normal), cerca de 2 s num computador, com um processador.

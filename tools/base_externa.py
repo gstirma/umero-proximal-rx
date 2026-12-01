@@ -27,14 +27,15 @@ e `rotulos.csv` com pelo menos as colunas `codigo`, `classe_base` e `obs`.
    com pelo menos --minimo leitores, vira o rótulo; o resto fica "decidir", para o responsável.
    Mostra também a concordância entre os leitores (kappa de Fleiss e de Cohen).
 """
-import argparse, base64, collections, csv, datetime, itertools, json, os, re, shutil, subprocess, sys
+import argparse, base64, collections, csv, datetime, itertools, json, os, re, shutil, struct, subprocess, sys
 
 RE_COD = re.compile(r'^[A-Z]{2,5}-\d{4}$')
 SERVIDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'servidor')
 BANCO_D1 = 'umero-proximal-rx-casos'
 # as mesmas tabelas que servidor/src/worker.js cria
 SQL_TREINO = [
-    "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT)",
+    "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT, "
+    "vistas INTEGER NOT NULL DEFAULT 1, pacote INTEGER NOT NULL DEFAULT 0, restrito INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS treino_respostas (caso TEXT NOT NULL, leitor TEXT NOT NULL, leitura TEXT NOT NULL, conferido INTEGER NOT NULL DEFAULT 0, alterado TEXT, PRIMARY KEY (caso, leitor))",
 ]
 CLASSES = ('NORMAL', '1', '2', '3', '4')
@@ -116,33 +117,46 @@ def sql_txt(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
+def empacota(bs):
+    """Várias imagens num valor só do KV (uma gravação por caso): 'UPRX', quantidade, tamanhos e as imagens."""
+    return b'UPRX' + struct.pack('<H', len(bs)) + b''.join(struct.pack('<I', len(b)) for b in bs) + b''.join(bs)
+
+
 def para_cloudflare(a):
     linhas = le_rotulos(a.base)
     saida = os.path.join(a.base, 'para_cloudflare')
     os.makedirs(saida, exist_ok=True)
     agora = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
-    kv, sql, total = [], [s + ';' for s in SQL_TREINO], 0
+    kv, sql, total, n_imgs = [], [s + ';' for s in SQL_TREINO], 0, 0
     for r in linhas:
         cod = r['codigo']
         if not RE_COD.match(cod):
             sys.exit('código fora do padrão: %r' % cod)
-        with open(os.path.join(a.base, 'imagens', cod + '.jpg'), 'rb') as f:
-            b = f.read()
-        if b[:2] != b'\xff\xd8':
-            sys.exit('%s não é JPEG' % cod)
-        w, h = tamanho_jpeg(b)
+        nomes = [x for x in (r.get('imagens') or '').split('|') if x] or [cod + '.jpg']
+        bs = []
+        for nome in nomes:
+            with open(os.path.join(a.base, 'imagens', nome), 'rb') as f:
+                b = f.read()
+            if b[:2] != b'\xff\xd8':
+                sys.exit('%s não é JPEG' % nome)
+            bs.append(b)
+        w, h = tamanho_jpeg(bs[0])
         chave = 'treino/' + cod
-        kv.append({'key': chave, 'value': base64.b64encode(b).decode('ascii'), 'base64': True})
-        total += len(b)
-        sql.append('INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado) VALUES (%s, %s, %s, %d, %d, %s, %s) '
-                   'ON CONFLICT (codigo) DO UPDATE SET base = excluded.base, obs = excluded.obs, largura = excluded.largura, altura = excluded.altura, chave = excluded.chave;'
-                   % (sql_txt(cod), sql_txt(a.nome[:80]), sql_txt((r.get('obs') or '')[:160]), w, h, sql_txt(chave), sql_txt(agora)))
+        valor = empacota(bs) if len(bs) > 1 else bs[0]
+        kv.append({'key': chave, 'value': base64.b64encode(valor).decode('ascii'), 'base64': True})
+        total += len(valor); n_imgs += len(bs)
+        sql.append('INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado, vistas, pacote, restrito) VALUES (%s, %s, %s, %d, %d, %s, %s, %d, %d, %d) '
+                   'ON CONFLICT (codigo) DO UPDATE SET base = excluded.base, obs = excluded.obs, largura = excluded.largura, altura = excluded.altura, chave = excluded.chave, '
+                   'vistas = excluded.vistas, pacote = excluded.pacote, restrito = excluded.restrito;'
+                   % (sql_txt(cod), sql_txt(a.nome[:80]), sql_txt((r.get('obs') or '')[:160]), w, h, sql_txt(chave), sql_txt(agora),
+                      len(bs), 1 if len(bs) > 1 else 0, 1 if a.restrito else 0))
     arq_kv, arq_sql = os.path.join(saida, 'imagens_kv.json'), os.path.join(saida, 'casos_d1.sql')
     with open(arq_kv, 'w', encoding='utf-8') as g:
         json.dump(kv, g)
     with open(arq_sql, 'w', encoding='utf-8', newline='\n') as g:
         g.write('\n'.join(sql) + '\n')
-    print('%d casos, %.1f MB de imagens' % (len(kv), total / 1e6))
+    print('%d casos, %d imagens, %.1f MB%s' % (len(kv), n_imgs, total / 1e6, '; só o administrador vê (restrito)' if a.restrito else ''))
+    print('Antes do .sql, o servidor publicado precisa ter atendido um pedido da tela Treino (ele acrescenta as colunas novas).')
     print('Para enviar (na pasta servidor, com o wrangler autorizado):')
     print('  npx wrangler kv bulk put "%s" --binding FOTOS --remote' % arq_kv)
     print('  npx wrangler d1 execute %s --remote --file "%s"' % (BANCO_D1, arq_sql))
@@ -343,6 +357,7 @@ def main():
     p4 = sub.add_parser('para-cloudflare')
     p4.add_argument('base')
     p4.add_argument('--nome', required=True, help='nome curto da base, aparece no app')
+    p4.add_argument('--restrito', action='store_true', help='só o administrador vê os casos (bases cujo termo não deixa repassar, como o MURA)')
     p5 = sub.add_parser('baixar')
     p5.add_argument('base')
     p5.add_argument('--local', action='store_true', help='do simulador local (wrangler dev), não do servidor')

@@ -14,6 +14,8 @@
 //   POST /api/treino/imagem   a imagem de um caso de treino
 //   POST /api/treino/responder grava a classificação de quem pediu para um caso de treino
 //   POST /api/treino/respostas todas as respostas (administrador) ou as suas, no formato da tela Treino
+//   POST /api/modelo/info      dados do modelo que roda no aparelho (tamanho, partes, corte)
+//   POST /api/modelo/parte     um pedaço do arquivo do modelo (resposta binária)
 // O código de acesso vai sempre no corpo do pedido, nunca no endereço.
 // Os casos de treino entram pelo wrangler (tools/base_externa.py para-cloudflare), não por este código.
 //
@@ -36,8 +38,11 @@ const RE_NOME = /^[A-Za-z0-9._-]{1,32}$/;
 const RE_JPEG64 = /^\/9j\/[A-Za-z0-9+/]+=*$/;
 const RE_TREINO = /^[A-Z]{2,5}-\d{4}$/;
 // tabelas dos casos de treino; as mesmas vão no começo do .sql de tools/base_externa.py para-cloudflare
+// vistas: quantas imagens o caso tem; pacote = 1: as imagens vão juntas num valor só do KV (ver desempacota);
+// restrito = 1: só o administrador vê (por exemplo, o MURA, cujo termo não deixa repassar as imagens)
 const SQL_TREINO = [
-  "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT)",
+  "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT, " +
+    "vistas INTEGER NOT NULL DEFAULT 1, pacote INTEGER NOT NULL DEFAULT 0, restrito INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS treino_respostas (caso TEXT NOT NULL, leitor TEXT NOT NULL, leitura TEXT NOT NULL, conferido INTEGER NOT NULL DEFAULT 0, alterado TEXT, PRIMARY KEY (caso, leitor))",
 ];
 
@@ -137,6 +142,11 @@ function preparaBanco(env) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS casos (id TEXT PRIMARY KEY, dono TEXT NOT NULL, codigo TEXT, criado TEXT, alterado TEXT, exportado TEXT, conferido INTEGER NOT NULL DEFAULT 0, vistas TEXT NOT NULL DEFAULT '[]', n_pontos INTEGER NOT NULL DEFAULT 0, n_caixas INTEGER NOT NULL DEFAULT 0, mini TEXT, dados TEXT NOT NULL, imagens TEXT NOT NULL DEFAULT '{}')").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS casos_dono ON casos (dono, alterado)").run();
       for (const s of SQL_TREINO) await env.DB.prepare(s).run();
+      // tabela criada antes destas colunas existirem: acrescenta
+      const cols = new Set(((await env.DB.prepare("PRAGMA table_info(treino_casos)").all()).results || []).map((c) => c.name));
+      for (const [c, def] of [["vistas", "INTEGER NOT NULL DEFAULT 1"], ["pacote", "INTEGER NOT NULL DEFAULT 0"], ["restrito", "INTEGER NOT NULL DEFAULT 0"]]) {
+        if (!cols.has(c)) await env.DB.prepare(`ALTER TABLE treino_casos ADD COLUMN ${c} ${def}`).run();
+      }
     })();
     p.catch(() => prontos.delete(env.DB));
     prontos.set(env.DB, p);
@@ -235,23 +245,49 @@ async function marcar(env, q, p) {
 /* ---------- casos de treino: cada leitor classifica os mesmos casos ---------- */
 async function treinoLista(env, q) {
   await preparaBanco(env);
-  const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura FROM treino_casos ORDER BY codigo LIMIT 5000").all();
+  const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura, vistas FROM treino_casos WHERE restrito = 0 OR ? = 1 ORDER BY codigo LIMIT 5000").bind(q.admin ? 1 : 0).all();
   const r = await env.DB.prepare("SELECT caso, leitura, conferido, alterado FROM treino_respostas WHERE leitor = ?").bind(q.nome).all();
   return [200, {
     ok: true, leitor: q.nome,
-    casos: (c.results || []).map((x) => ({ codigo: x.codigo, base: x.base || "", obs: x.obs || "", largura: x.largura || 0, altura: x.altura || 0 })),
+    casos: (c.results || []).map((x) => ({ codigo: x.codigo, base: x.base || "", obs: x.obs || "", largura: x.largura || 0, altura: x.altura || 0, vistas: Math.max(1, x.vistas || 1) })),
     respostas: (r.results || []).map((x) => ({ caso: x.caso, leitura: treinoLeitura(lerJson(x.leitura, {})), conferido: x.conferido === 1, alterado: x.alterado || null })),
   }];
 }
 
-async function treinoImagem(env, p) {
-  if (typeof p.caso !== "string" || !RE_TREINO.test(p.caso)) return [400, { ok: false, erro: "pedido_invalido" }];
+// pacote de imagens de um caso: "UPRX", quantidade (uint16), tamanho de cada uma (uint32), e as imagens em sequência
+function desempacota(buf) {
+  const v = new DataView(buf);
+  if (buf.byteLength < 6 || v.getUint32(0, false) !== 0x55505258) return null;
+  const n = v.getUint16(4, true);
+  let pos = 6 + 4 * n;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = v.getUint32(6 + 4 * i, true);
+    if (pos + t > buf.byteLength) return null;
+    out.push(buf.slice(pos, pos + t));
+    pos += t;
+  }
+  return out;
+}
+
+async function casoTreino(env, q, caso) {
+  if (typeof caso !== "string" || !RE_TREINO.test(caso)) return null;
   await preparaBanco(env);
-  const x = await env.DB.prepare("SELECT chave FROM treino_casos WHERE codigo = ?").bind(p.caso).first();
+  const x = await env.DB.prepare("SELECT codigo, chave, vistas, pacote, restrito FROM treino_casos WHERE codigo = ?").bind(caso).first();
+  return x && (x.restrito !== 1 || q.admin) ? x : null;   // caso restrito: para quem não é administrador, ele não existe
+}
+
+async function treinoImagem(env, q, p) {
+  if (typeof p.caso !== "string" || !RE_TREINO.test(p.caso)) return [400, { ok: false, erro: "pedido_invalido" }];
+  const vista = p.vista == null ? 0 : p.vista;
+  if (!Number.isInteger(vista) || vista < 0 || vista > 20) return [400, { ok: false, erro: "pedido_invalido" }];
+  const x = await casoTreino(env, q, p.caso);
   if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
   const b = await env.FOTOS.get(x.chave, { type: "arrayBuffer" });
   if (!b) return [404, { ok: false, erro: "nao_encontrado" }];
-  return [200, { ok: true, imagem: paraBase64(b) }];
+  const imgs = x.pacote === 1 ? desempacota(b) : [b];
+  if (!imgs || vista >= imgs.length) return [404, { ok: false, erro: "nao_encontrado" }];
+  return [200, { ok: true, imagem: paraBase64(imgs[vista]), vistas: imgs.length }];
 }
 
 async function treinoResponder(env, q, p) {
@@ -259,8 +295,7 @@ async function treinoResponder(env, q, p) {
   const l = treinoLeitura(p.leitura);
   const conferido = p.conferido === true;
   if (conferido && treinoFalta(l).length) return [400, { ok: false, erro: "incompleto" }];
-  await preparaBanco(env);
-  const x = await env.DB.prepare("SELECT codigo FROM treino_casos WHERE codigo = ?").bind(p.caso).first();
+  const x = await casoTreino(env, q, p.caso);
   if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
   const agora = new Date().toISOString();
   await env.DB.prepare(
@@ -280,6 +315,25 @@ async function treinoRespostas(env, q) {
     ok: true, app: "umero-proximal-rx", tipo: "treino", versao: VERSAO, exportado: new Date().toISOString(),
     itens: (r.results || []).map((x) => ({ codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(lerJson(x.leitura, {})) })),
   }];
+}
+
+/* ---------- modelos que rodam no aparelho (tela "Tem fratura?") ---------- */
+// O arquivo do modelo fica no KV em partes (o KV aceita até 25 MiB por valor): modelo/<nome>/info e modelo/<nome>/parte1, parte2...
+// Só sai para quem tem código: o modelo foi treinado com bases que não permitem distribuição livre.
+const RE_MODELO = /^[a-z0-9_]{1,40}$/;
+
+async function modeloInfo(env, p) {
+  const nome = typeof p.nome === "string" ? p.nome : "";
+  if (!RE_MODELO.test(nome)) return [400, { ok: false, erro: "pedido_invalido" }];
+  const info = lerJson(await env.FOTOS.get(`modelo/${nome}/info`), null);
+  if (!info || typeof info !== "object") return [404, { ok: false, erro: "nao_encontrado" }];
+  return [200, { ok: true, info }];
+}
+
+async function modeloParte(env, p) {
+  const nome = typeof p.nome === "string" ? p.nome : "";
+  if (!RE_MODELO.test(nome) || !Number.isInteger(p.parte) || p.parte < 1 || p.parte > 20) return null;
+  return env.FOTOS.get(`modelo/${nome}/parte${p.parte}`, { type: "arrayBuffer" });
 }
 
 /* ---------- sugestão da IA ---------- */
@@ -350,13 +404,25 @@ export default {
     const q = await quem(env, p.codigo);
     if (!q) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
 
+    if (rota === "/api/modelo/parte") {   // resposta binária: o pedaço do arquivo do modelo
+      try {
+        const b = temBanco ? await modeloParte(env, p) : null;
+        if (!b) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+        const h = cabecalhos(req, env);
+        h["Content-Type"] = "application/octet-stream";
+        return new Response(b, { status: 200, headers: h });
+      } catch {
+        return responde(req, env, 500, { ok: false, erro: "indisponivel" });
+      }
+    }
     let r;
     try {
       if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
+      else if (rota === "/api/modelo/info") r = temBanco ? await modeloInfo(env, p) : [503, { ok: false, erro: "indisponivel" }];
       else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p);
       else if ((rota.startsWith("/api/casos/") || rota.startsWith("/api/treino/")) && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
       else if (rota === "/api/treino/lista") r = await treinoLista(env, q);
-      else if (rota === "/api/treino/imagem") r = await treinoImagem(env, p);
+      else if (rota === "/api/treino/imagem") r = await treinoImagem(env, q, p);
       else if (rota === "/api/treino/responder") r = await treinoResponder(env, q, p);
       else if (rota === "/api/treino/respostas") r = await treinoRespostas(env, q);
       else if (rota === "/api/casos/salvar") r = await salvar(env, q, p);

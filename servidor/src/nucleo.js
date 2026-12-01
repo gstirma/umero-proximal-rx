@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.11';
+  var VERSAO = '0.12';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -858,7 +858,7 @@ var Core = (function () {
   }
 
   /* ---------- tela Treino: casos de bases externas, separados dos casos do serviço ---------- */
-  var TREINO_PREFIXOS = ['RBF'];
+  var TREINO_PREFIXOS = ['RBF', 'MUR'];
   var RE_TREINO = new RegExp('^(' + TREINO_PREFIXOS.join('|') + ')-\\d{4}$', 'i');
   var RE_IMG_TREINO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+=*$/;
   var TREINO_TRACOS = [{ id: 'cc', nome: 'Colo cirúrgico' }, { id: 'tm', nome: 'Tuberosidade maior' }, { id: 'tme', nome: 'Tuberosidade menor' }, { id: 'ca', nome: 'Colo anatômico' }];

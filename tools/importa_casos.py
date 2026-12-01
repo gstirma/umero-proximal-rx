@@ -145,7 +145,7 @@ def preenche_linha(linha, cod, caso, vistas):
     poe('observacoes', texto_limpo(b.get('obs')))
 
 
-BASES_EXTERNAS = ('RBF',)   # prefixos de tools/base_externa.py: não são casos do serviço
+BASES_EXTERNAS = ('RBF', 'MUR')   # prefixos das bases externas (Roboflow, MURA): não são casos do serviço
 
 
 def de_base_externa(caso):

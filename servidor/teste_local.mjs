@@ -232,6 +232,49 @@ if (process.argv.includes("--serve")) {
   confere("treino: leitor baixa só as suas; administrador baixa todas, no formato da tela Treino", r.json.itens.length === 1 && r.json.itens[0].leitor === "bruno" && radm.json.tipo === "treino" && radm.json.app === "umero-proximal-rx" && radm.json.itens.length === 2 && radm.json.itens.map((i) => i.leitor).join(",") === "ana,bruno" && radm.json.itens[0].base === "Base de teste", radm.json.itens.map((i) => i.codigo + ":" + i.leitor + ":" + i.leitura.partes).join(" "));
   r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" }, { env: { ...env, FOTOS: undefined } });
   confere("treino: sem KV ligado, avisa que está indisponível", r.status === 503, r.json.erro);
+
+  /* casos restritos ao administrador (MURA) com várias imagens num pacote só */
+  const empacota = (b64s) => {
+    const bs = b64s.map((s) => Buffer.from(s, "base64"));
+    const cab = Buffer.alloc(6 + 4 * bs.length);
+    cab.write("UPRX", 0, "ascii"); cab.writeUInt16LE(bs.length, 4);
+    bs.forEach((b, i) => cab.writeUInt32LE(b.length, 6 + 4 * i));
+    return Buffer.concat([cab, ...bs]);
+  };
+  env.DB.db.prepare("INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado, vistas, pacote, restrito) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run("MUR-0001", "MURA", "ombro", 0, 0, "treino/MUR-0001", "2026-11-30", 2, 1, 1);
+  await env.FOTOS.put("treino/MUR-0001", empacota([imagem, imagem2]));
+  r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" });
+  const radmL = await pede("/api/treino/lista", { codigo: "admin-teste-9" });
+  const mur = (radmL.json.casos || []).find((c) => c.codigo === "MUR-0001");
+  confere("restrito: o leitor não vê o caso; o administrador vê, com 2 imagens", !r.json.casos.some((c) => c.codigo === "MUR-0001") && mur && mur.vistas === 2 && r.json.casos.every((c) => c.vistas === 1), JSON.stringify(mur));
+  r = await pede("/api/treino/imagem", { codigo: "codigo-teste-1", caso: "MUR-0001" });
+  const r1 = await pede("/api/treino/imagem", { codigo: "admin-teste-9", caso: "MUR-0001", vista: 1 });
+  const r0 = await pede("/api/treino/imagem", { codigo: "admin-teste-9", caso: "MUR-0001" });
+  const r3 = await pede("/api/treino/imagem", { codigo: "admin-teste-9", caso: "MUR-0001", vista: 2 });
+  const rx = await pede("/api/treino/imagem", { codigo: "admin-teste-9", caso: "MUR-0001", vista: "1" });
+  confere("restrito: imagem negada ao leitor; o administrador recebe cada imagem do pacote", r.status === 404 && r0.json.imagem === imagem && r1.json.imagem === imagem2 && r1.json.vistas === 2 && r3.status === 404 && rx.status === 400, [r.status, r3.status, rx.status].join(","));
+  r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "MUR-0001", leitura: leituraA, conferido: true });
+  const ra = await pede("/api/treino/responder", { codigo: "admin-teste-9", caso: "MUR-0001", leitura: leituraA, conferido: true });
+  confere("restrito: só o administrador responde", r.status === 404 && ra.json.ok === true, r.status + " | " + JSON.stringify(ra.json));
+  /* modelo que roda no aparelho, em partes, só para quem tem código */
+  await env.FOTOS.put("modelo/tem_fratura_v2/info", new TextEncoder().encode(JSON.stringify({ partes: 2, bytes: 5, corte_triagem: 0.023 })));
+  await env.FOTOS.put("modelo/tem_fratura_v2/parte1", Uint8Array.from([1, 2, 3]));
+  await env.FOTOS.put("modelo/tem_fratura_v2/parte2", Uint8Array.from([4, 5]));
+  r = await pede("/api/modelo/info", { codigo: "codigo-teste-1", nome: "tem_fratura_v2" });
+  confere("modelo: informações para quem tem código", r.status === 200 && r.json.info.partes === 2 && r.json.info.corte_triagem === 0.023, JSON.stringify(r.json));
+  const parte = async (corpo) => { const x = await worker.fetch(new Request("https://servidor/api/modelo/parte", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }), env); return { status: x.status, tipo: x.headers.get("Content-Type"), bytes: [...new Uint8Array(await x.arrayBuffer())] }; };
+  const p1 = await parte({ codigo: "codigo-teste-1", nome: "tem_fratura_v2", parte: 1 }), p2 = await parte({ codigo: "codigo-teste-1", nome: "tem_fratura_v2", parte: 2 });
+  confere("modelo: as partes chegam em binário, na ordem", p1.status === 200 && p1.tipo === "application/octet-stream" && p1.bytes.join() === "1,2,3" && p2.bytes.join() === "4,5", p1.bytes.join() + "|" + p2.bytes.join());
+  const sem = await parte({ codigo: "errado-123", nome: "tem_fratura_v2", parte: 1 }), p9 = await parte({ codigo: "codigo-teste-1", nome: "tem_fratura_v2", parte: 9 }), pr = await parte({ codigo: "codigo-teste-1", nome: "../x", parte: 1 });
+  r = await pede("/api/modelo/info", { codigo: "codigo-teste-1", nome: "nao_existe" });
+  confere("modelo: sem código, parte inexistente, nome estranho ou modelo inexistente", sem.status === 401 && p9.status === 404 && pr.status === 404 && r.status === 404, [sem.status, p9.status, pr.status, r.status].join(","));
+  // banco criado antes das colunas novas: elas são acrescentadas sozinhas
+  const envVelho = { ...env, DB: d1(), FOTOS: kv() };
+  envVelho.DB.db.exec("CREATE TABLE treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT)");
+  envVelho.DB.db.prepare("INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado) VALUES ('RBF-0001', 'b', '', 1, 1, 'treino/RBF-0001', 'x')").run();
+  r = await pede("/api/treino/lista", { codigo: "codigo-teste-1" }, { env: envVelho });
+  confere("banco antigo: colunas novas acrescentadas, caso antigo continua visível", r.json.ok && r.json.casos.length === 1 && r.json.casos[0].vistas === 1, JSON.stringify(r.json.casos));
   console.log(falhas ? falhas + " FALHAS" : "TUDO OK");
   anthropicDeMentira.close();
   process.exitCode = falhas ? 1 : 0;
