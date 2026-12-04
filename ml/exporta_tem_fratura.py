@@ -33,6 +33,7 @@ from treina_detector_v1 import conjuntos_de_teste
 from treina_fratura import auc
 from treina_tem_fratura_v2 import DESVIO, MEDIA, de_det
 from treina_tem_fratura_v3 import DUAS, corte_triagem, leitura, versao_tela
+from mede_mapa import mapa_exato
 
 REGIOES = ['mao', 'punho', 'antebraco', 'cotovelo', 'umero', 'ombro', 'clavicula', 'pelve', 'femur', 'joelho', 'perna', 'tornozelo', 'pe']
 
@@ -55,15 +56,16 @@ def notas_onnx(sess):
 
 
 class ComMapa(torch.nn.Module):
-    """O modelo com uma segunda saída: o mapa de calor da "fratura" (14x14), a cabeça aplicada em cada posição.
-    Em teste (ml/mede_mapa.py), a fratura cai numa das duas áreas mais quentes em cerca de 85% das vezes."""
+    """O modelo com uma segunda saída: o mapa de calor da "fratura" (14x14), a nota repartida entre as posições
+    (mapa_exato, ml/mede_mapa.py). Em teste, a fratura cai no quadro de 20% em volta do ponto mais quente em 71% a 72%
+    das vezes (o mapa da 0.16 a 0.18, com a norma de cada posição, acertava 56% a 58%)."""
     def __init__(self, m):
         super().__init__()
         self.m = m
 
     def forward(self, x):
         f = self.m.forward_features(x)
-        return self.m.forward_head(f), self.m.head.fc(self.m.head.norm(f).permute(0, 2, 3, 1))[..., 1]
+        return self.m.forward_head(f), mapa_exato(self.m, f)
 
 
 def com_mapa(pesos, info_antigo, saida, modelo, lado):
@@ -90,7 +92,7 @@ def com_mapa(pesos, info_antigo, saida, modelo, lado):
     print('maior diferença de probabilidade contra o modelo anterior: %.2e | mapa %s' % (dif, b[1].shape), flush=True)
     assert dif < 1e-3, 'as notas mudaram'
     info.update({'arquivo': 'modelo_int8.onnx', 'bytes': os.path.getsize(i8), 'sha256': hashlib.sha256(open(i8, 'rb').read()).hexdigest(),
-                 'mapa': {'saida': 'mapa', 'janela': 0.3, 'acerto_1': 0.6, 'acerto_2': 0.85}})
+                 'mapa': {'saida': 'mapa', 'janela': 0.2, 'quadros': 1, 'acerto_1': 0.71}})
     json.dump(info, open(os.path.join(saida, 'info.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('info.json gravado; sha256 %s | %.1f MB' % (info['sha256'][:16], info['bytes'] / 1e6))
 

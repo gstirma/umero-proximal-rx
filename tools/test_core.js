@@ -272,7 +272,7 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('Treino: lote sem classe da base chega sem pré-marcação', semClasse[0].classeBase === null && C.treinoPreenche(semClasse[0].classeBase).fratura === null, JSON.stringify(C.treinoPreenche(null)));
 }
 chk('Treino: código MUR (MURA) também é caso de treino', C.ehTreino({ codigo: 'MUR-0001' }) && !C.ehTreino({ codigo: 'MURA-1' }), 'ok');
-chk('versão do app',C.VERSAO === '0.17', C.VERSAO);
+chk('versão do app',C.VERSAO === '0.19', C.VERSAO);
 
 chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
 console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

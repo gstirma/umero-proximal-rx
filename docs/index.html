@@ -680,7 +680,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.17';
+  var VERSAO = '0.19';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -3048,7 +3048,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return !!i && typeof i === 'object' && Number.isInteger(i.partes) && i.partes >= 1 && i.partes <= 20 && /^[0-9a-f]{64}$/.test(i.sha256 || '') && i.lado === 448 &&
       typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6 &&
       (i.saida_caixa === undefined || (Array.isArray(i.saida_caixa) && i.saida_caixa.length === 4 && i.saida_caixa.every(function (j) { return Number.isInteger(j) && j >= 2 && j < 16; }))) &&
-      (i.mapa === undefined || (!!i.mapa && typeof i.mapa.saida === 'string' && typeof i.mapa.janela === 'number' && i.mapa.janela > 0 && i.mapa.janela < 1 && typeof i.mapa.acerto_1 === 'number' && typeof i.mapa.acerto_2 === 'number')) &&
+      (i.mapa === undefined || (!!i.mapa && typeof i.mapa.saida === 'string' && typeof i.mapa.janela === 'number' && i.mapa.janela > 0 && i.mapa.janela < 1 && typeof i.mapa.acerto_1 === 'number' && (i.mapa.quadros === undefined || i.mapa.quadros === 1 || i.mapa.quadros === 2))) &&
       (i.grade === undefined || (!!i.grade && typeof i.grade.fracao === 'number' && i.grade.fracao > 0.3 && i.grade.fracao < 1 && typeof i.grade.corte === 'number')) &&
       (d === undefined || (!!d && typeof d.limiar_area === 'number' && d.limiar_area > 0 && d.limiar_area <= 1 && typeof d.margem === 'number' && d.margem >= 0 && d.margem <= 0.5 && (d.regra === 'maior' || d.regra === 'recorte')));
   }
@@ -3167,7 +3167,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var n = r.mapa.n, v = r.mapa.v.slice(), L = MOD.info.lado, ret = r.ret, k = L / Math.max(ret.w, ret.h);
     var ox = Math.floor((L - Math.max(1, Math.round(ret.w * k))) / 2), oy = Math.floor((L - Math.max(1, Math.round(ret.h * k))) / 2);
     var lado = MOD.info.mapa.janela * Math.max(ret.w, ret.h), out = [];
-    for (var a = 0; a < 2; a++) {
+    for (var a = 0, nq = MOD.info.mapa.quadros || 2; a < nq; a++) {
       var m = -Infinity, im = -1;
       for (var q = 0; q < v.length; q++) if (v[q] > m) { m = v[q]; im = q; }
       if (im < 0) break;
@@ -3243,7 +3243,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     if (r.recorte) v.appendChild(el('p', { text: 'A radiografia ocupava só parte da foto: o modelo achou onde ela está (tracejado amarelo) e leu também esse recorte.' }));
     var mi = MOD.info.mapa;
-    if (mi && ((r.alerta && r.areas) || (r.grade && r.grade.areas))) v.appendChild(el('p', { text: 'Os quadros 1 e 2 na imagem marcam onde o modelo viu mais sinal' + (r.grade && r.grade.areas && !r.alerta ? ', dentro da parte que deu o alerta (tracejado branco)' : '') + '. Em teste, a fratura estava num deles em cerca de ' + Math.round(mi.acerto_2 * 100) + '% das vezes, e no 1 em cerca de ' + Math.round(mi.acerto_1 * 100) + '%. É aproximado: olhe a radiografia inteira.' }));
+    var dentro = r.grade && r.grade.areas && !r.alerta ? ', dentro da parte que deu o alerta (tracejado branco)' : '';
+    if (mi && ((r.alerta && r.areas) || (r.grade && r.grade.areas))) v.appendChild(el('p', { text: (mi.quadros || 2) === 1
+      ? 'O quadro 1 na imagem marca onde o modelo viu mais sinal' + dentro + '. Em teste, a fratura estava dentro dele em cerca de ' + Math.round(mi.acerto_1 * 100) + '% das vezes: é aproximado, e quando erra a fratura está em outro lugar. Olhe a radiografia inteira.'
+      : 'Os quadros 1 e 2 na imagem marcam onde o modelo viu mais sinal' + dentro + '. Em teste, a fratura estava num deles em cerca de ' + Math.round((mi.acerto_2 || 0) * 100) + '% das vezes, e no 1 em cerca de ' + Math.round(mi.acerto_1 * 100) + '%. É aproximado: olhe a radiografia inteira.' }));
     if (voce) v.appendChild(el('p', { text: 'Você ' + vc[voce] + '.' }));
     v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto (' + MOD.nome.replace('tem_fratura_', '') + '), treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. ' + (MOD.info.mapa ? '' : 'Não aponta a fratura. ') + 'A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
   }

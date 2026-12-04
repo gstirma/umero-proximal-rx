@@ -29,6 +29,16 @@ from treina_tem_fratura_v2 import tensor
 from treina_tem_fratura_v3 import caixa_conteudo
 
 
+def mapa_exato(m, f, saida=1):
+    """A nota de "fratura" repartida entre as posições, sem aproximação: a cabeça é média -> LayerNorm -> fc, e a
+    LayerNorm é linear quando o desvio vem do vetor médio. Por posição: fc_w . (gamma * (f_ij - média dos canais de f_ij)) / desvio(médio).
+    O mapa antigo normalizava cada posição pelo próprio desvio, o que inflava as áreas lisas (diáfise clara, fundo)."""
+    p = f.mean(dim=(2, 3))
+    desvio = torch.sqrt(p.var(dim=1, unbiased=False) + m.head.norm.eps)[:, None, None]
+    w = m.head.fc.weight[saida] * m.head.norm.weight
+    return torch.einsum('c,bchw->bhw', w, f - f.mean(dim=1, keepdim=True)) / desvio
+
+
 def ponto_na_imagem(i, j, n, w, h, lado):
     k = lado / max(w, h)
     ox, oy = (lado - max(1, round(w * k))) // 2, (lado - max(1, round(h * k))) // 2
@@ -48,6 +58,7 @@ def main():
     ap.add_argument('--det', required=True)
     ap.add_argument('--pesos', required=True)
     ap.add_argument('--janela', type=float, default=0.3)
+    ap.add_argument('--mapa', choices=('exato', 'norma_local'), default='exato')
     a = ap.parse_args()
     dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     m = timm.create_model('convnext_tiny.in12k_ft_in1k', pretrained=False, num_classes=6)
@@ -64,7 +75,7 @@ def main():
             h, w = img.shape
             with torch.no_grad():
                 f = m.forward_features(tensor([quadrado(img, 448)]).to(dev)).float()
-                z = m.head.fc(m.head.norm(f).permute(0, 2, 3, 1))[0, :, :, 1].cpu().numpy()
+                z = mapa_exato(m, f)[0].cpu().numpy() if a.mapa == 'exato' else m.head.fc(m.head.norm(f).permute(0, 2, 3, 1))[0, :, :, 1].cpu().numpy()
             i, j = np.unravel_index(int(np.argmax(z)), z.shape)
             x, y = ponto_na_imagem(i, j, z.shape[0], w, h, 448)
             p, jn = acerta(x, y, t['caixas'], w, h, a.janela)

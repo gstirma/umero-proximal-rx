@@ -253,4 +253,8 @@ Também foi treinada uma segunda rodada com a caixa da anatomia em vez do retân
 
 **Onde está a fratura (0.16, 04/12/2026).** O mapa de calor da saída "fratura" (a cabeça aplicada em cada posição do último mapa, 14x14) virou uma segunda saída do ONNX, sem treinar de novo (notas idênticas). `ml/mede_mapa.py`, nas 106 fraturas com caixa do teste da FracAtlas: o ponto mais quente cai sobre a fratura em 53% (acaso: 4% a 8%); uma janela de 30% do lado maior em volta dele contém a fratura em 59% a 61% (acaso: 11% a 17%); com as duas áreas mais quentes, em 84% a 85% (acaso: 27% a 30%). O app mostra os quadros 1 e 2 quando há alerta (e, nas 4 partes, a parte que deu o alerta em tracejado), com esse acerto escrito. Na foto do tornozelo, o quadro 1 caiu sobre a fíbula distal, no traço.
 
+Na 0.18, a pedido do responsável, um quadro só e menor: lado de 20% (acerto do quadro 1: 56% a 58%; com 15%, 51% a 53%; com 25%, 58% a 61%; com 30%, 59% a 61%). Num RX real de perna e tornozelo, o quadro único ficou nas diáfises, acima do traço distal, que antes caía no quadro 2.
+
+**Mapa exato (0.19).** O mapa da 0.16 a 0.18 normalizava cada posição pelo próprio desvio, o que inflava as áreas lisas (a diáfise clara). O mapa exato reparte a nota de verdade (a LayerNorm da cabeça é linear com o desvio do vetor médio): ponto mais quente sobre a fratura em 65% a 70% (antes 52% a 53%), fratura dentro do quadro de 20% em 71% a 72% (antes 56% a 58%). Nos dois tornozelos reais, o quadro passou a cair no traço (tíbia distal num, fíbula distal no outro).
+
 O que falta: fotos reais do serviço, de tela, com e sem fratura, para medir de verdade (a simulação não previu essa foto) e talvez treinar uma saída de localização espacial (mapa), em vez da caixa a partir da média da imagem.
