@@ -666,7 +666,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.16';
+  var VERSAO = '0.17';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -3218,10 +3218,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     v.textContent = ''; v.setAttribute('data-l', r.alerta || alertaGrade ? 'warn' : ''); v.setAttribute('data-p', r.p.toFixed(4)); v.setAttribute('data-recorte', r.recorte ? '1' : '0'); v.setAttribute('data-grade', r.grade ? r.grade.p.toFixed(4) : '');
     v.appendChild(el('span', { 'class': 'lvl', text: 'Alerta do modelo, no aparelho' }));
     v.appendChild(el('h2', { text: r.alerta ? 'O modelo viu sinal de fratura' : (alertaGrade ? 'Em 4 partes, o modelo viu sinal de fratura' : 'Sem alerta do modelo') }));
-    v.appendChild(el('p', { text: r.alerta ? 'Olhe de novo a imagem com atenção e confira a lista abaixo. O alerta não confirma fratura: para quase não deixar fratura passar, o modelo marca como suspeita cerca de ' + fp + ' em cada 10 radiografias normais.'
-      : 'Isso não afasta fratura: o modelo deixa passar cerca de 1 em cada 10, mais ainda quando a radiografia ocupa só parte da foto. Com suspeita clínica, imobilize, peça outras incidências e discuta com o staff.' }));
-    if (r.grade) v.appendChild(el('p', { text: r.grade.alerta ? 'Na leitura em 4 partes, alguma delas teve sinal de fratura. Olhe de novo essa região com atenção: essa leitura é mais sensível e dá mais alarmes falsos.' : 'Nem na leitura em 4 partes o modelo viu sinal de fratura. Isso ainda não afasta fratura.' }));
-    else if (!r.alerta && MOD.info.grade) {
+    var semAlerta = 'Isso não afasta fratura: o modelo deixa passar cerca de 1 em cada 10, mais ainda quando a radiografia ocupa só parte da foto. Com suspeita clínica, imobilize, peça outras incidências e discuta com o staff.';
+    if (r.alerta) v.appendChild(el('p', { text: 'Olhe de novo a imagem com atenção e confira a lista abaixo. O alerta não confirma fratura: para quase não deixar fratura passar, o modelo marca como suspeita cerca de ' + fp + ' em cada 10 radiografias normais.' }));
+    else if (alertaGrade) v.appendChild(el('p', { text: 'Na foto inteira o modelo não deu alerta, mas na leitura em 4 partes uma delas teve sinal de fratura. Olhe de novo essa região com atenção e confira a lista abaixo. O alerta não confirma fratura: a leitura em 4 partes é mais sensível e dá mais alarmes falsos.' }));
+    else v.appendChild(el('p', { text: (r.grade ? 'Nem na foto inteira nem na leitura em 4 partes o modelo viu sinal de fratura. ' : '') + semAlerta }));
+    if (!r.alerta && !r.grade && MOD.info.grade) {
       var bg = el('button', { 'class': 'btn', type: 'button', id: 'trGrade', text: 'Olhar de novo, em 4 partes' }); bg.addEventListener('click', modGrade);
       v.appendChild(el('div', { 'class': 'row' }, bg));
       v.appendChild(el('p', { 'class': 'hint', text: 'Mais sensível para radiografia pequena na foto, com mais alarmes falsos. Se sobrar moldura, abas ou barras, o melhor é "Recortar" a radiografia e ver o alerta de novo.' }));
