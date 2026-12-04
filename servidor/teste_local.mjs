@@ -76,6 +76,16 @@ const imagem2 = "/9j/" + "B".repeat(2400);
 
 if (process.argv.includes("--serve")) {
   const docs = path.join(aqui, "..", "docs");
+  /* como no servidor publicado: SEM_IA=1 tira a chave da IA; MODELO=<pasta com info.json> põe o modelo de verdade no KV, em partes */
+  if (process.env.SEM_IA) env.ANTHROPIC_API_KEY = "";
+  if (process.env.MODELO) {
+    const info = JSON.parse(fs.readFileSync(path.join(process.env.MODELO, "info.json"), "utf8"));
+    const dados = fs.readFileSync(path.join(process.env.MODELO, info.arquivo)), PARTE = 20e6, partes = Math.ceil(dados.length / PARTE);
+    for (let k = 0; k < partes; k++) await env.FOTOS.put(`modelo/${info.nome}/parte${k + 1}`, dados.subarray(k * PARTE, (k + 1) * PARTE));
+    const { resultados, ...infoApp } = info;
+    await env.FOTOS.put(`modelo/${info.nome}/info`, new TextEncoder().encode(JSON.stringify({ ...infoApp, partes })));
+    console.log(`modelo ${info.nome} no KV de teste: ${partes} partes`);
+  }
   const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://localhost:8770");

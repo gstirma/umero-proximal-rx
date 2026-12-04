@@ -605,6 +605,13 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         <div class="card">
           <h2>Tem fratura? Segunda opinião para o residente</h2>
           <p class="hint">Para treinar o olhar e tirar dúvida em qualquer região. Faça a sua leitura antes de ver a da IA. A IA erra, principalmente em fratura sem desvio: radiografia sem fratura visível não exclui fratura. Na dúvida, imobilize, peça outras incidências e discuta com o staff.</p>
+          <div id="trEntrar" hidden>
+            <p class="hint" id="trEntrarMsg" aria-live="polite">Digite o código de acesso que você recebeu do responsável pelo projeto. Com ele, depois da sua leitura, o modelo do projeto dá o alerta de fratura no próprio celular.</p>
+            <div class="row">
+              <input type="text" id="trCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso" aria-label="Código de acesso">
+              <button class="btn primary" id="trCodBtn" type="button">Entrar</button>
+            </div>
+          </div>
           <div class="field">
             <label class="lbl" for="trRegiao">Região</label>
             <select id="trRegiao"></select>
@@ -670,7 +677,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.12';
+  var VERSAO = '0.13';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2300,18 +2307,24 @@ if (typeof module !== 'undefined') module.exports = Core;
       });
     }).then(null, function () {});
   }
-  $('btnIaCod').addEventListener('click', function () {
-    var c = ($('iaCod').value || '').trim().slice(0, 64), msg = $('iaMsg'), b = $('btnIaCod');
+  /* entrada com o código de acesso (telas Úmero proximal, Tem fratura? e Treino): confere no servidor, guarda e reabre o app */
+  function entraComCodigo(campo, aviso, botao, aceito, antesDeReabrir) {
+    var c = ($(campo).value || '').trim().slice(0, 64), msg = $(aviso), b = $(botao);
     if (c.length < 6) { msg.textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
-    b.disabled = true; msg.textContent = 'Conferindo o código\u2026';
+    b.disabled = true; msg.textContent = 'Conferindo o código…';
     pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
       b.disabled = false;
       if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
       try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
-      $('iaCod').value = ''; msg.textContent = 'Código aceito. Abrindo o banco de casos do projeto\u2026';
-      saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
+      $(campo).value = ''; msg.textContent = aceito;
+      saveNow().then(null, function () {}).then(function () { if (antesDeReabrir) try { antesDeReabrir(); } catch (e) {} location.reload(); });
     }, function () { b.disabled = false; });
+  }
+  $('btnIaCod').addEventListener('click', function () {
+    entraComCodigo('iaCod', 'iaMsg', 'btnIaCod', 'Código aceito. Abrindo o banco de casos do projeto…', function () { localStorage.removeItem('uprx-aberto'); });
   });
+  $('trCodBtn').addEventListener('click', function () { entraComCodigo('trCod', 'trEntrarMsg', 'trCodBtn', 'Código aceito. Abrindo de novo a tela…'); });
+  $('trCod').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('trCodBtn').click(); });
   $('btnIaTroca').addEventListener('click', function () {
     saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-ia-codigo'); localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
   });
@@ -2866,6 +2879,17 @@ if (typeof module !== 'undefined') module.exports = Core;
     setRadio('trIdade', (g && typeof g.idade === 'string' && C.TRIAGEM_IDADE[g.idade]) ? g.idade : 'adulto');
   })();
   function iaPronta() { return IA.modo === 'pagina' || (IA.modo === 'servidor' && !!IA.codigo && IA.iaOk); }
+  /* por que não há a leitura da IA (Claude) nesta tela; com o modelo do aparelho pronto, quem fala é ele */
+  function trSemIA() {
+    var lista = ' A lista do que conferir, abaixo, vale sempre.';
+    if (IA.modo !== 'servidor') return 'Neste endereço não há leitura da IA nem alerta do modelo: eles funcionam no endereço do projeto, com o código de acesso.' + lista;
+    if (!IA.codigo) return 'Para ver o alerta do modelo, digite no alto desta tela o código de acesso que você recebeu.' + lista;
+    if (!IA.entrou) return 'Sem conexão com o servidor do projeto agora. O alerta do modelo volta com a internet.' + lista;
+    if (MOD.info) return '';
+    if (MOD.erro === 'nao_encontrado') return 'O alerta do modelo ainda não está neste servidor.' + lista;
+    if (MOD.erro) return 'Não consegui buscar o modelo no servidor do projeto. Confira a internet: ao marcar de novo a sua leitura, tento outra vez.' + lista;
+    return 'Buscando o modelo do projeto…';
+  }
   function trChecklist() {
     var r = C.regiaoTriagem($('trRegiao').value), idade = radio('trIdade') || 'adulto', ul = $('trCheck'), itens = r.conferir.concat(C.TRIAGEM_IDADE[idade] || []);
     $('trRegNome').textContent = r.nome.toLowerCase() + (idade === 'crianca' ? ', criança' : (idade === 'idoso' ? ', idoso' : ''));
@@ -2875,7 +2899,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     var gr = $('trRegras'); gr.textContent = ''; C.TRIAGEM_REGRAS.forEach(function (t) { gr.appendChild(el('li', { text: t })); });
   }
   function trEstado() {
+    modBusca();
     var tem = !!TR.img, voce = radio('trVoce'), msg = $('trIaMsg');
+    $('trEntrar').hidden = !(IA.modo === 'servidor' && !IA.codigo);
     $('trLeitura').hidden = !tem; $('trTarja').hidden = !tem; $('trDesfaz').hidden = !TR.hist.length;
     $('trTarja').setAttribute('aria-pressed', TR.tarja ? 'true' : 'false'); $('trCv').classList.toggle('tarja', TR.tarja);
     $('trIA').disabled = !tem || !voce || !!TR.rodando || !iaPronta();
@@ -2883,12 +2909,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('trIAStop').hidden = !TR.rodando;
     $('trResultado').hidden = !TR.ia;
     if (!TR.rodando && !TR.ia && tem) {
-      if (!iaPronta()) msg.textContent = IA.modo === 'servidor' ? (IA.codigo ? (MOD.info ? '' : 'A leitura da IA está desligada neste servidor. A lista do que conferir, abaixo, vale sempre.')
-        : 'Para ver a leitura da IA e o alerta do modelo, entre com o seu código de acesso na tela "Úmero proximal", logo abaixo da radiografia. A lista do que conferir, abaixo, vale sempre.') : 'A leitura da IA não está disponível neste endereço. A lista do que conferir, abaixo, vale sempre.';
-      else msg.textContent = voce ? '' : 'Marque a sua leitura para liberar a da IA.';
+      msg.textContent = !iaPronta() ? trSemIA() : (voce ? '' : 'Marque a sua leitura para liberar a da IA.');
     }
-    $('trIA').hidden = !iaPronta() && !!MOD.info;   // com o modelo do aparelho e sem a IA do servidor, só o botão do modelo
-    modBusca();
+    $('trIA').hidden = !iaPronta();   // botão que não pode funcionar aqui não aparece: a mensagem diz o porquê
     var mb = $('trModelo'), mm = $('trModeloMsg'), regOk = modRegiaoOk();
     mb.hidden = !MOD.info;
     mb.disabled = !tem || !voce || MOD.rodando || !regOk;
@@ -2918,7 +2941,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (TR.gest) { var a0 = TR.gest.a, b0 = TR.gest.b; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(Math.min(a0.x, b0.x) * k, Math.min(a0.y, b0.y) * k, Math.abs(b0.x - a0.x) * k, Math.abs(b0.y - a0.y) * k); g.setLineDash([]); }
   }
   function trZera() {
-    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null; MOD.res = null; $('trModeloMsg').textContent = '';
+    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null; MOD.res = null; $('trModeloMsg').textContent = ''; modDeNovo();
     Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.checked = false; });
     $('trOnde').value = ''; $('trIaMsg').textContent = '';
   }
@@ -2988,7 +3011,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- alerta do modelo treinado pelo projeto, rodando no aparelho (onnxruntime-web) ---------- */
   /* O modelo vem do servidor do projeto (só com código) e fica guardado no aparelho; a imagem não sai dele. */
-  var MOD = { nome: 'tem_fratura_v2', info: null, tentou: false, sess: null, carga: null, rodando: false, res: null };
+  var MOD = { nome: 'tem_fratura_v2', info: null, tentou: false, erro: null, sess: null, carga: null, rodando: false, res: null };
   var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
   var ORT_SRI = 'sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8';
   function modInfoValida(i) {
@@ -2997,11 +3020,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function modBusca() {
     if (MOD.tentou || !(IA.modo === 'servidor' && IA.entrou)) return;
-    MOD.tentou = true;
+    MOD.tentou = true; MOD.erro = null;
     pedeJson(IA.url + '/api/modelo/info', { codigo: IA.codigo, nome: MOD.nome }, 15000).then(function (j) {
-      if (j && j.ok === true && modInfoValida(j.info)) { MOD.info = j.info; trEstado(); }
-    }, function () {});
+      if (j && j.ok === true && modInfoValida(j.info)) MOD.info = j.info;
+      else MOD.erro = (j && j.erro === 'nao_encontrado') ? 'nao_encontrado' : 'falhou';
+      trEstado();
+    }, function () { MOD.erro = 'falhou'; trEstado(); });
   }
+  function modDeNovo() { if (MOD.erro === 'falhou') MOD.tentou = false; }   // falha de rede: tenta de novo no próximo gesto
   function modRegiaoOk() { return !!MOD.info && MOD.info.regioes.indexOf($('trRegiao').value) >= 0; }
   function modDb() {
     return new Promise(function (ok, no) {
@@ -3127,7 +3153,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('trRegiao').addEventListener('change', function () { trGuarda(); trChecklist(); trEstado(); });
   $('trModelo').addEventListener('click', modRoda);
   Array.prototype.forEach.call(document.querySelectorAll('input[name="trIdade"]'), function (r) { r.addEventListener('change', function () { trGuarda(); trChecklist(); }); });
-  Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.addEventListener('change', function () { if (TR.ia) trDetalhe(); trEstado(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.addEventListener('change', function () { if (TR.ia) trDetalhe(); modDeNovo(); trEstado(); }); });
   function trGuarda() { try { localStorage.setItem('uprx-triagem', JSON.stringify({ regiao: $('trRegiao').value, idade: radio('trIdade') })); } catch (e) {} }
   $('trIA').addEventListener('click', trPede);
   $('trIAStop').addEventListener('click', function () { if (TR.rodando) { try { TR.rodando.abort(); } catch (e) {} } });
@@ -3329,18 +3355,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('tnVistas').addEventListener('click', function (e) { var b = e.target.closest('[data-v]'), it = TN.itens[TN.i]; if (b && it) tnMostraVista(it, +b.getAttribute('data-v')); });
   $('tnAmplia').addEventListener('click', function () { var on = !$('tnVisor').classList.contains('amplo'); $('tnVisor').classList.toggle('amplo', on); $('tnAmplia').setAttribute('aria-pressed', on ? 'true' : 'false'); });
   $('tnAbrir').addEventListener('click', function () { $('tnFile').click(); });
-  $('tnCodBtn').addEventListener('click', function () {
-    var c = ($('tnCod').value || '').trim().slice(0, 64), msg = $('tnMsg'), b = $('tnCodBtn');
-    if (c.length < 6) { msg.textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
-    b.disabled = true; msg.textContent = 'Conferindo o código…';
-    pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
-      b.disabled = false;
-      if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
-      try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
-      $('tnCod').value = ''; msg.textContent = 'Código aceito. Abrindo os casos…';
-      saveNow().then(null, function () {}).then(function () { location.reload(); });
-    }, function () { b.disabled = false; });
-  });
+  $('tnCodBtn').addEventListener('click', function () { entraComCodigo('tnCod', 'tnMsg', 'tnCodBtn', 'Código aceito. Abrindo os casos…'); });
   $('tnFile').addEventListener('change', function (e) {
     var arq = e.target.files && e.target.files[0], msg = $('tnMsg'); e.target.value = ''; if (!arq) return;
     msg.textContent = 'Lendo o arquivo...';

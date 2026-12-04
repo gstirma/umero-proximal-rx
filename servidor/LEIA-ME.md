@@ -60,6 +60,8 @@ A tela Treino não precisa da chave da IA: dá para publicar só com os códigos
     npm run teste                       testes do servidor (casos, IA e tela Treino), com IA, D1 e KV simulados
     node teste_local.mjs --serve        o site e o servidor em http://localhost:8770 (códigos de teste no próprio arquivo)
 
+Para o servidor de teste ficar como o publicado: `SEM_IA=1` tira a chave da IA e `MODELO=<execucoes>/tem_fratura_v2/onnx` põe o modelo de verdade no KV de teste (no PowerShell, `$env:SEM_IA='1'; $env:MODELO='...'; node teste_local.mjs --serve`).
+
 Também foi conferido no simulador oficial da Cloudflare (`npx wrangler dev`) e com `npx wrangler deploy --dry-run`. A tela Treino foi conferida no simulador com os 239 casos carregados pelo `kv bulk put --local` e `d1 execute --local`: entrada com código, resposta, retomada e `base_externa.py baixar --local`.
 
 ## Publicar (uma vez, uns 15 minutos)

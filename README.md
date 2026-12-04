@@ -6,9 +6,10 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.12)
+## O que o app faz hoje (versão 0.13)
 
 - Na tela "Tem fratura?", depois da leitura do residente, o botão "Ver o alerta do modelo" roda no próprio celular o modelo treinado pelo projeto (radiografias públicas, inclusive o MURA): "alerta" ou "sem alerta", nunca afastando fratura. O modelo só é entregue pelo servidor do projeto, a quem tem código, e fica guardado no aparelho; a imagem não sai dele. Treino e resultados em `ml/PLANO.md`.
+- A tela "Tem fratura?" tem o próprio campo para o código de acesso, no alto. Botão que não pode funcionar naquele endereço não aparece: sem a chave da IA no servidor, não há "Ver a leitura da IA"; no site do GitHub, não há IA nem modelo, e a tela diz isso.
 - A tela Treino mostra várias imagens por caso e aceita casos visíveis só para o administrador (o MURA, cujo termo não permite repassar as imagens).
 
 - Tem uma tela "Treino" em que especialistas em ombro classificam, cada um sozinho, os mesmos casos de bases externas (código `RBF-`) para ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Cada leitor informa o nome, e a classificação exportada leva esse nome. Os casos vêm sem pré-marcação. Ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O endereço terminado em `#treino` abre direto nela. No servidor do projeto (Cloudflare), o especialista entra com o código, os casos vêm do servidor e cada resposta é gravada lá; sem servidor, os casos entram por arquivo e as respostas saem por arquivo. Lotes, envio à Cloudflare, respostas e consenso (maioria dos leitores, kappa de Fleiss e de Cohen) com `tools/base_externa.py`; ver `servidor/LEIA-ME.md`.
