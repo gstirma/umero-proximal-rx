@@ -78,6 +78,7 @@ if (process.argv.includes("--serve")) {
   const docs = path.join(aqui, "..", "docs");
   /* como no servidor publicado: SEM_IA=1 tira a chave da IA; MODELO=<pasta com info.json> põe o modelo de verdade no KV, em partes */
   if (process.env.SEM_IA) env.ANTHROPIC_API_KEY = "";
+  if (process.env.MODELO_ABERTO) env.MODELO_ABERTO = process.env.MODELO_ABERTO;
   if (process.env.MODELO) {
     const info = JSON.parse(fs.readFileSync(path.join(process.env.MODELO, "info.json"), "utf8"));
     const dados = fs.readFileSync(path.join(process.env.MODELO, info.arquivo)), PARTE = 20e6, partes = Math.ceil(dados.length / PARTE);
@@ -279,6 +280,15 @@ if (process.argv.includes("--serve")) {
   const sem = await parte({ codigo: "errado-123", nome: "tem_fratura_v2", parte: 1 }), p9 = await parte({ codigo: "codigo-teste-1", nome: "tem_fratura_v2", parte: 9 }), pr = await parte({ codigo: "codigo-teste-1", nome: "../x", parte: 1 });
   r = await pede("/api/modelo/info", { codigo: "codigo-teste-1", nome: "nao_existe" });
   confere("modelo: sem código, parte inexistente, nome estranho ou modelo inexistente", sem.status === 401 && p9.status === 404 && pr.status === 404 && r.status === 404, [sem.status, p9.status, pr.status, r.status].join(","));
+  // MODELO_ABERTO: só o modelo sai sem código; o resto continua fechado
+  const envAberto = { ...env, MODELO_ABERTO: "sim" };
+  const e0 = await pede("/api/estado"), e1 = await pede("/api/estado", undefined, { env: envAberto });
+  const iA = await pede("/api/modelo/info", { codigo: "", nome: "tem_fratura_v2" }, { env: envAberto });
+  const pA = await worker.fetch(new Request("https://servidor/api/modelo/parte", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: "tem_fratura_v2", parte: 1 }) }), envAberto);
+  const tA = await pede("/api/treino/lista", { codigo: "" }, { env: envAberto }), cA = await pede("/api/casos/listar", { codigo: "errado-123" }, { env: envAberto });
+  confere("modelo aberto: estado avisa, modelo sai sem código, treino e casos seguem fechados",
+    e0.json.modelo_aberto === false && e1.json.modelo_aberto === true && iA.status === 200 && iA.json.info.partes === 2 && pA.status === 200 && tA.status === 401 && cA.status === 401,
+    [e0.json.modelo_aberto, e1.json.modelo_aberto, iA.status, pA.status, tA.status, cA.status].join(","));
   // banco criado antes das colunas novas: elas são acrescentadas sozinhas
   const envVelho = { ...env, DB: d1(), FOTOS: kv() };
   envVelho.DB.db.exec("CREATE TABLE treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT)");

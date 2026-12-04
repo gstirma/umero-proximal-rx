@@ -379,13 +379,16 @@ async function sugestao(env, p) {
 }
 
 /* ---------- entrada ---------- */
+/* MODELO_ABERTO = "sim" no wrangler.toml: o modelo do aparelho sai sem código (só ele; o resto continua pedindo código) */
+const modeloAberto = (env) => /^(1|sim|true)$/i.test(String(env.MODELO_ABERTO || "").trim());
+
 export default {
   async fetch(req, env) {
     const rota = new URL(req.url).pathname.replace(/\/+$/, "");
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cabecalhos(req, env) });
     const temBanco = Boolean(env.DB && env.FOTOS);
     if (rota === "/api/estado" && req.method === "GET") {
-      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco });
+      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco, modelo_aberto: modeloAberto(env) });
     }
     if (!rota.startsWith("/api/") && rota !== "/sugestao") {
       return env.ASSETS ? env.ASSETS.fetch(req) : responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
@@ -402,7 +405,8 @@ export default {
     }
     if (!p || typeof p !== "object") return responde(req, env, 400, { ok: false, erro: "pedido_invalido" });
     const q = await quem(env, p.codigo);
-    if (!q) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
+    const livre = (rota === "/api/modelo/info" || rota === "/api/modelo/parte") && modeloAberto(env);
+    if (!q && !livre) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
 
     if (rota === "/api/modelo/parte") {   // resposta binária: o pedaço do arquivo do modelo
       try {

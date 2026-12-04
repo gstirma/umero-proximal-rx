@@ -29,3 +29,6 @@ id = "21bedf4535614fa2b3ef23e0dd9f7114"   # criado no primeiro deploy, 30/11/202
 ORIGENS = "https://gstirma.github.io"
 # Quanto a IA se esforça em cada pedido: low, medium ou high. Mais esforço custa mais e demora mais.
 ESFORCO = "medium"
+# "sim": o alerta do modelo na tela "Tem fratura?" funciona sem código (para testar). "nao": só com código.
+# O modelo foi treinado com o MURA (uso só em pesquisa): feche quando acabar o teste.
+MODELO_ABERTO = "sim"

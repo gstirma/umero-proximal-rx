@@ -677,7 +677,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.13';
+  var VERSAO = '0.14';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2259,7 +2259,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('semId').addEventListener('change', function () { refresh(); });
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
-  var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
+  var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false, modeloAberto: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
   function iaBotoes() {
     var im = I(), serv = IA.modo === 'servidor', semCodigo = serv && !IA.codigo, msg = $('iaMsg');
     $('iaRow').hidden = !IA.modo; msg.hidden = !IA.modo;
@@ -2297,7 +2297,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     } else base = new URL('.', location.href).href.replace(/\/+$/, '');
     return pedeJson(base + '/api/estado', null, 6000).then(function (j) {
       if (!j || j.servico !== 'umero-proximal-rx') return;
-      IA.modo = 'servidor'; IA.url = base; IA.iaOk = j.ia === true; IA.banco = j.banco === true;
+      IA.modo = 'servidor'; IA.url = base; IA.iaOk = j.ia === true; IA.banco = j.banco === true; IA.modeloAberto = j.modelo_aberto === true;
       var c = ''; try { c = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
       if (!c) return;
       return pedeJson(base + '/api/entrar', { codigo: c }, 10000).then(function (r) {
@@ -2883,8 +2883,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function trSemIA() {
     var lista = ' A lista do que conferir, abaixo, vale sempre.';
     if (IA.modo !== 'servidor') return 'Neste endereço não há leitura da IA nem alerta do modelo: eles funcionam no endereço do projeto, com o código de acesso.' + lista;
-    if (!IA.codigo) return 'Para ver o alerta do modelo, digite no alto desta tela o código de acesso que você recebeu.' + lista;
-    if (!IA.entrou) return 'Sem conexão com o servidor do projeto agora. O alerta do modelo volta com a internet.' + lista;
+    if (!IA.entrou && !IA.modeloAberto) return IA.codigo ? 'Sem conexão com o servidor do projeto agora. O alerta do modelo volta com a internet.' + lista
+      : 'Para ver o alerta do modelo, digite no alto desta tela o código de acesso que você recebeu.' + lista;
     if (MOD.info) return '';
     if (MOD.erro === 'nao_encontrado') return 'O alerta do modelo ainda não está neste servidor.' + lista;
     if (MOD.erro) return 'Não consegui buscar o modelo no servidor do projeto. Confira a internet: ao marcar de novo a sua leitura, tento outra vez.' + lista;
@@ -2901,7 +2901,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function trEstado() {
     modBusca();
     var tem = !!TR.img, voce = radio('trVoce'), msg = $('trIaMsg');
-    $('trEntrar').hidden = !(IA.modo === 'servidor' && !IA.codigo);
+    $('trEntrar').hidden = !(IA.modo === 'servidor' && !IA.codigo && !IA.modeloAberto);   // com o modelo aberto, esta tela não pede código
     $('trLeitura').hidden = !tem; $('trTarja').hidden = !tem; $('trDesfaz').hidden = !TR.hist.length;
     $('trTarja').setAttribute('aria-pressed', TR.tarja ? 'true' : 'false'); $('trCv').classList.toggle('tarja', TR.tarja);
     $('trIA').disabled = !tem || !voce || !!TR.rodando || !iaPronta();
@@ -3019,7 +3019,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6;
   }
   function modBusca() {
-    if (MOD.tentou || !(IA.modo === 'servidor' && IA.entrou)) return;
+    if (MOD.tentou || !(IA.modo === 'servidor' && (IA.entrou || IA.modeloAberto))) return;
     MOD.tentou = true; MOD.erro = null;
     pedeJson(IA.url + '/api/modelo/info', { codigo: IA.codigo, nome: MOD.nome }, 15000).then(function (j) {
       if (j && j.ok === true && modInfoValida(j.info)) MOD.info = j.info;

@@ -6,7 +6,7 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.13)
+## O que o app faz hoje (versão 0.14)
 
 - Na tela "Tem fratura?", depois da leitura do residente, o botão "Ver o alerta do modelo" roda no próprio celular o modelo treinado pelo projeto (radiografias públicas, inclusive o MURA): "alerta" ou "sem alerta", nunca afastando fratura. O modelo só é entregue pelo servidor do projeto, a quem tem código, e fica guardado no aparelho; a imagem não sai dele. Treino e resultados em `ml/PLANO.md`.
 - A tela "Tem fratura?" tem o próprio campo para o código de acesso, no alto. Botão que não pode funcionar naquele endereço não aparece: sem a chave da IA no servidor, não há "Ver a leitura da IA"; no site do GitHub, não há IA nem modelo, e a tela diz isso.
