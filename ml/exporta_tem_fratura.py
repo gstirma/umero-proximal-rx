@@ -1,17 +1,21 @@
-"""Exporta o modelo "Tem fratura?" v2 para ONNX, comprime (int8) e confere que os acertos não mudaram.
+"""Exporta o modelo "Tem fratura?" para ONNX, comprime (int8) e confere que os acertos não mudaram.
 
 Gera em <saida>: modelo.onnx (float32), modelo_int8.onnx (comprimido) e info.json, com o corte de triagem
 recalculado no modelo comprimido (90% das fraturas na validação da FracAtlas), igual ao que o app vai usar.
-A entrada é a do app: um lote de imagens 448x448, cinza repetido em 3 canais, normalizado; o app roda a imagem
-e o espelho e tira a média da probabilidade de "fratura" (saída 1).
+A entrada é a do app: um lote de 2 (a imagem e o espelho), 448x448, cinza repetido em 3 canais, normalizado;
+o app tira a média da probabilidade de "fratura" (saída 1).
+
+v2 (2 saídas): corte na validação limpa.
+v3 (6 saídas, --versao 3): a saída 2 a 5 é a caixa da radiografia; o app lê em duas etapas (foto inteira e
+recorte), e o corte sai da validação limpa + como foto de tela, lida do mesmo jeito (ml/treina_tem_fratura_v3.py).
 
 Uso:
   python ml/exporta_tem_fratura.py --pesos <execucoes>/tem_fratura_v2/melhor.pt --det D:/UmeroProximalRX/trabalho/det_v1 --saida <execucoes>/tem_fratura_v2/onnx
+  python ml/exporta_tem_fratura.py --versao 3 --pesos <execucoes>/tem_fratura_v3/melhor.pt --det D:/UmeroProximalRX/trabalho/det_v1 --saida <execucoes>/tem_fratura_v3/onnx
 """
 import argparse
 import hashlib
 import json
-import math
 import os
 import sys
 import time
@@ -26,27 +30,28 @@ from onnxruntime.quantization import QuantType, quantize_dynamic
 
 from treina_detector import le_itens
 from treina_detector_v1 import conjuntos_de_teste
-from treina_fratura import auc, quadrado
+from treina_fratura import auc
 from treina_tem_fratura_v2 import DESVIO, MEDIA, de_det
+from treina_tem_fratura_v3 import DUAS, corte_triagem, leitura, versao_tela
 
-import cv2
-
-
-def entrada(itens, lado):
-    for t in itens:
-        img = cv2.imdecode(t['bytes'], cv2.IMREAD_GRAYSCALE)
-        x = (quadrado(img, lado).astype(np.float32) / 255.0 - MEDIA) / DESVIO
-        x = np.repeat(x[None, None], 3, axis=1)
-        yield np.concatenate([x, x[:, :, :, ::-1]], axis=0).astype(np.float32)   # a imagem e o espelho, num lote de 2
+REGIOES = ['mao', 'punho', 'antebraco', 'cotovelo', 'umero', 'ombro', 'clavicula', 'pelve', 'femur', 'joelho', 'perna', 'tornozelo', 'pe']
 
 
-def prob(sess, itens, lado):
+def notas_onnx(sess):
+    """Como o app: cada imagem num lote de 2 (ela e o espelho); fratura = média; caixa = só da imagem."""
     nome = sess.get_inputs()[0].name
-    out = []
-    for x in entrada(itens, lado):
-        lg = sess.run(None, {nome: x})[0]
-        out.append(float((1 / (1 + np.exp(-lg[:, 1]))).mean()))
-    return np.array(out)
+
+    def f(quads):
+        pa, pf, cx = [], [], []
+        for q in quads:
+            x = (q.astype(np.float32) / 255.0 - MEDIA) / DESVIO
+            x = np.repeat(x[None, None], 3, axis=1)
+            lg = sess.run(None, {nome: np.concatenate([x, x[:, :, :, ::-1]], axis=0).astype(np.float32)})[0]
+            p = 1 / (1 + np.exp(-lg))
+            pa.append(p[:, 0].mean()); pf.append(p[:, 1].mean())
+            cx.append(p[0, 2:6] if lg.shape[1] >= 6 else None)
+        return np.array(pa), np.array(pf), (np.stack(cx) if cx and cx[0] is not None else None)
+    return f
 
 
 def main():
@@ -54,11 +59,13 @@ def main():
     ap.add_argument('--pesos', required=True)
     ap.add_argument('--det', required=True)
     ap.add_argument('--saida', required=True)
+    ap.add_argument('--versao', type=int, default=2, choices=(2, 3))
     ap.add_argument('--modelo', default='convnext_tiny.in12k_ft_in1k')
     ap.add_argument('--lado', type=int, default=448)
     a = ap.parse_args()
     os.makedirs(a.saida, exist_ok=True)
-    m = timm.create_model(a.modelo, pretrained=False, num_classes=2)
+    n_saidas = 6 if a.versao == 3 else 2
+    m = timm.create_model(a.modelo, pretrained=False, num_classes=n_saidas)
     m.load_state_dict(torch.load(a.pesos, map_location='cpu', weights_only=True))
     m.eval()
     f32, i8 = os.path.join(a.saida, 'modelo.onnx'), os.path.join(a.saida, 'modelo_int8.onnx')
@@ -67,34 +74,45 @@ def main():
     quantize_dynamic(f32, i8, weight_type=QuantType.QInt8)
     print('tamanhos: float32 %.1f MB | int8 %.1f MB' % (os.path.getsize(f32) / 1e6, os.path.getsize(i8) / 1e6), flush=True)
 
+    regra = 'inteira'
+    if a.versao == 3:
+        met = json.load(open(os.path.join(os.path.dirname(os.path.abspath(a.pesos)), 'metricas.json'), encoding='utf-8'))
+        regra = met['resultados']['regra_app']
     itens = le_itens(a.det)
     va = de_det([t for t in itens if t['divisao'] == 'validacao' and t['base'] == 'FracAtlas'])
+    if a.versao == 3:
+        va = va + versao_tela(va, 4242)
+    yv = np.array([t['fratura'] for t in va])
     cj = conjuntos_de_teste(itens)
+    testes = {n: de_det(cj[n]) for n in ('teste_FracAtlas', 'teste_FracAtlas_ombro', 'teste_FracAtlas_foto_celular', 'externo_OrthoFrac-XR')}
+    if a.versao == 3:
+        testes['teste_FracAtlas_foto_de_tela'] = versao_tela(testes['teste_FracAtlas'], 777)
+        testes['externo_OrthoFrac-XR_foto_de_tela'] = versao_tela(testes['externo_OrthoFrac-XR'], 778)
     so = ort.SessionOptions(); so.intra_op_num_threads = 8
+    duas = DUAS if a.versao == 3 else None
     res = {}
     for nome, arq in (('float32', f32), ('int8', i8)):
         s = ort.InferenceSession(arq, so, providers=['CPUExecutionProvider'])
         t0 = time.time()
-        pv = prob(s, va, a.lado)
-        yv = np.array([t['fratura'] for t in va])
-        pos = np.sort(pv[yv == 1])
-        corte = float(pos[int(math.floor(0.10 * len(pos)))])
-        r = {'corte_triagem': corte, 'auc_validacao': auc(yv, pv), 'tempo_por_imagem_s': (time.time() - t0) / len(va), 'conjuntos': {}}
-        for cn in ('teste_FracAtlas', 'teste_FracAtlas_ombro', 'teste_FracAtlas_foto_celular', 'externo_OrthoFrac-XR'):
-            c = de_det(cj[cn])
-            p = prob(s, c, a.lado)
+        pv = leitura(notas_onnx(s), va, a.lado, duas=duas)[regra]
+        corte = corte_triagem(yv, pv)
+        espec_val = float((pv[yv == 0] < corte).mean())
+        r = {'corte_triagem': corte, 'auc_validacao': auc(yv, pv), 'espec_validacao': espec_val, 'tempo_por_imagem_s': (time.time() - t0) / len(va), 'conjuntos': {}}
+        for cn, c in (testes.items() if nome == 'int8' else ()):   # o float32 só na validação, para conferir que a compressão não mudou a AUC
+            p = leitura(notas_onnx(s), c, a.lado, duas=duas)[regra]
             y = np.array([t['fratura'] for t in c])
             r['conjuntos'][cn] = {'auc': auc(y, p), 'sens': float((p[y == 1] >= corte).mean()), 'espec': float((p[y == 0] < corte).mean())}
         res[nome] = r
-        print('%s | corte %.4f | AUC validação %.3f | %.2f s por imagem (CPU, imagem + espelho)' % (nome, corte, r['auc_validacao'], r['tempo_por_imagem_s']), flush=True)
+        print('%s | corte %.4f | AUC validação %.3f, espec. %.3f | %.2f s por imagem (CPU)' % (nome, corte, r['auc_validacao'], espec_val, r['tempo_por_imagem_s']), flush=True)
         for cn, x in r['conjuntos'].items():
-            print('   %-30s AUC %.3f | sens %.3f espec %.3f' % (cn, x['auc'], x['sens'], x['espec']), flush=True)
+            print('   %-36s AUC %.3f | sens %.3f espec %.3f' % (cn, x['auc'], x['sens'], x['espec']), flush=True)
 
     h = hashlib.sha256(open(i8, 'rb').read()).hexdigest()
-    info = {'nome': 'tem_fratura_v2', 'arquivo': 'modelo_int8.onnx', 'bytes': os.path.getsize(i8), 'sha256': h, 'lado': a.lado, 'media': MEDIA, 'desvio': DESVIO,
-            'saida_fratura': 1, 'espelho': True, 'corte_triagem': res['int8']['corte_triagem'],
-            'regioes': ['mao', 'punho', 'antebraco', 'cotovelo', 'umero', 'ombro', 'clavicula', 'pelve', 'femur', 'joelho', 'perna', 'tornozelo', 'pe'],
-            'resultados': res}
+    info = {'nome': 'tem_fratura_v%d' % a.versao, 'arquivo': 'modelo_int8.onnx', 'bytes': os.path.getsize(i8), 'sha256': h, 'lado': a.lado, 'media': MEDIA, 'desvio': DESVIO,
+            'saida_fratura': 1, 'espelho': True, 'corte_triagem': res['int8']['corte_triagem'], 'espec_triagem': res['int8']['espec_validacao'], 'regioes': REGIOES, 'resultados': res}
+    if a.versao == 3:
+        info['saida_caixa'] = [2, 3, 4, 5]
+        info['duas_etapas'] = {'limiar_area': DUAS['limiar_area'], 'margem': DUAS['margem'], 'regra': regra}
     json.dump(info, open(os.path.join(a.saida, 'info.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('info.json gravado; sha256 %s' % h[:16])
 

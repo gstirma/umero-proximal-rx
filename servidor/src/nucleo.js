@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.14';
+  var VERSAO = '0.15';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },

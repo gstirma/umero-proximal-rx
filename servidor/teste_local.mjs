@@ -90,6 +90,12 @@ if (process.argv.includes("--serve")) {
   const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://localhost:8770");
+    // FOTO_TESTE=<arquivo>: uma foto de fora do repositório, servida só aqui, para testar a tela "Tem fratura?" com ela
+    if (u.pathname === "/_foto_teste.jpg" && process.env.FOTO_TESTE) {
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
+      fs.createReadStream(process.env.FOTO_TESTE).pipe(res);
+      return;
+    }
     if (u.pathname.startsWith("/api/")) {
       const partes = [];
       for await (const c of req) partes.push(c);

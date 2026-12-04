@@ -211,3 +211,44 @@ Leitura: a v2 é a melhor até agora na foto de celular (0,904, contra 0,857 e 0
 - `tools/envia_modelo.py` grava o modelo no KV em 2 partes (`modelo/tem_fratura_v2/...`); o servidor só entrega com código (`/api/modelo/info` e `/api/modelo/parte`). Não vai para o GitHub nem fica público.
 - Na tela "Tem fratura?", depois da leitura do residente, o botão "Ver o alerta do modelo" baixa o modelo uma vez (28 MB, mais uns 15 MB do onnxruntime-web 1.31.1, do jsDelivr com SRI), confere o SHA-256, guarda no aparelho e roda ali mesmo, com a imagem e o espelho. Mostra "alerta" ou "sem alerta", sem número e sem local. Só nas regiões treinadas (mão, punho, antebraço, cotovelo, úmero, ombro, clavícula, pelve, fêmur, joelho, perna, tornozelo e pé).
 - Conferido no simulador: mesma probabilidade do Python (0,986 e 0,986 numa fratura de ombro; 0,002 e 0,003 num ombro normal), cerca de 2 s num computador, com um processador.
+
+## "Tem fratura?" v3, para foto da tela (03/12/2026)
+
+**O problema.** Numa foto real de celular (tornozelo, fratura oblíqua da fíbula distal, radiografia aberta no navegador), a v2 não deu alerta: nota 0,0005 na foto inteira, contra 0,56 no recorte da perna e 0,99 no do tornozelo. A radiografia ocupava pouco da foto (moldura do monitor, abas, barra de tarefas, fundo preto), e a simulação de foto da v2 deixava a radiografia quase do tamanho da foto. Nas fotos de tela simuladas, a AUC da v2 cai de 0,92 para 0,64 (OrthoFrac: de 0,87 para 0,57).
+
+**O que mudou.**
+- `ml/tela.py` simula a foto da tela: parede, moldura, abas e endereço do navegador, barra de ferramentas do visor, miniaturas, textos claros sobre o fundo preto, barra de tarefas, e também o filme no negatoscópio. A radiografia fica de 55% a 100% do visor, fora do centro. Depois vem a `foto()` de antes (perspectiva, moiré, reflexo, foco, compressão).
+- `ml/treina_tem_fratura_v3.py`: parte da v2 e ganha 4 saídas com a caixa da radiografia na foto. 40% das imagens viram foto de tela, 20% só `foto()`, 40% ficam limpas. 8 épocas de 24.000 imagens, 32 minutos.
+- Leitura em duas etapas (igual no app e no Python): roda na foto inteira; se a caixa, com 6% de margem, cobre menos de 75% da foto, roda de novo no recorte, e vale a maior nota. A regra "maior" foi escolhida na validação, contra "só o recorte".
+- Corte de triagem: 90% das fraturas na validação da FracAtlas, limpa e como foto de tela juntas.
+
+**Resultados** (mesmos testes; as fotos de tela do teste são fixas pela semente e não entraram no treino):
+
+| Conjunto | AUC v2 | AUC v3 | Triagem v3: sens / espec |
+|---|---|---|---|
+| Teste FracAtlas (603, 106 fraturas) | 0,921 | **0,930** | 91% / 78% |
+| Só ombro (51, 9 fraturas) | 0,897 | 0,873 | 7 de 9 / 86% |
+| Como foto de celular (simulação antiga) | 0,904 | 0,916 | 88% / 75% |
+| OrthoFrac-XR, outro hospital (149) | 0,871 | 0,863 | 88% / 68% |
+| **FracAtlas como foto de tela** | 0,642 | **0,900** | 94% / 44% |
+| **OrthoFrac-XR como foto de tela** | 0,566 | **0,828** | 89% / 55% |
+
+A caixa achou a radiografia em 99% das fotos de tela do teste da FracAtlas (94% na OrthoFrac). Saída "anormal" no MURA de validação: 0,880 (v2: 0,861).
+
+Leitura: a v3 resolve a foto da tela simulada sem perder na radiografia limpa. No ombro do teste perdeu 2 de 9 fraturas no corte de triagem; a amostra é pequena, mas o ombro é o foco do projeto e precisa de mais casos.
+
+**Mas não resolveu a foto real.** Na foto do tornozelo, a caixa da v3 cobriu 92% da foto (não recortou) e a nota ficou em 0,014 (corte 0,029): sem alerta. No caso real de ombro (FUP-0001), AP e perfil deram alerta com v2 e v3. O que foi tentado depois, medido em `ml/compara_leituras.py` (mesmos testes, corte de cada jeito na validação):
+
+| Jeito de ler | Tornozelo real | Teste FracAtlas AUC / espec. | OrthoFrac AUC / espec. | Foto de tela simulada AUC |
+|---|---|---|---|---|
+| Foto inteira | sem alerta | 0,930 / 70% | 0,863 / 68% | 0,857 |
+| Inteira + recorte da caixa (no app) | sem alerta | 0,930 / 75% | 0,863 / 68% | 0,883 |
+| Inteira + 4 partes (2x2, 60%) | **alerta (0,97)** | 0,914 / 66% | 0,679 / 14% | 0,840 |
+| Inteira + janela no ponto mais suspeito do mapa do modelo | alerta fraco ou nenhum | 0,895-0,920 | 0,670-0,766 | 0,860-0,879 |
+| Recorte sem aprendizado (visor escuro, `ml/recorte_tela.py`) | não achou a radiografia | - | - | errou metade das fotos simuladas |
+
+Também foi treinada uma segunda rodada com a caixa da anatomia em vez do retângulo da radiografia (`--caixa anatomia`, 5 épocas a partir da v3): não acertou o tornozelo e ficou pior no OrthoFrac (0,837). Ficou de fora; a v3 do app é a primeira rodada (`execucoes/tem_fratura_v3_tentativa1`).
+
+**No app (0.15, publicado em 03/12/2026):** a v3 com a leitura "inteira + recorte da caixa" (corte 0,0295, int8 igual ao float32). Quando não há alerta, o botão "Olhar de novo, em 4 partes" faz a leitura em grade, com corte próprio (0,182), avisando que é mais sensível e dá mais alarmes falsos; e o botão "Recortar" deixa o residente ficar só com a radiografia. Na foto do tornozelo, no app: primeira leitura sem alerta (0,022), 4 partes com alerta (0,978), recorte manual da perna com alerta (0,218).
+
+O que falta: fotos reais do serviço, de tela, com e sem fratura, para medir de verdade (a simulação não previu essa foto) e talvez treinar uma saída de localização espacial (mapa), em vez da caixa a partir da média da imagem.

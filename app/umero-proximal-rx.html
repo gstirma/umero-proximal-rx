@@ -159,7 +159,7 @@ details[open]>summary{margin-bottom:8px}
 @media (max-width:520px){.modo button{padding:10px 10px;font-size:13px}}
 .trvisor{background:var(--viewer);border-radius:var(--r);overflow:hidden}
 .trvisor canvas{display:block;margin:0 auto;max-width:100%;touch-action:pan-y pinch-zoom}
-.trvisor canvas.tarja{touch-action:none;cursor:crosshair}
+.trvisor canvas.ferr{touch-action:none;cursor:crosshair}
 .lista{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:68ch}
 .achado b{font-family:var(--font-num);margin-right:6px}
 .regbar .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}
@@ -612,12 +612,15 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           <div class="row">
             <button class="btn primary" id="trCam" type="button">Fotografar RX</button>
             <button class="btn" id="trPick" type="button">Escolher imagem</button>
+            <button class="btn" id="trRecorta" type="button" aria-pressed="false" hidden>Recortar</button>
             <button class="btn" id="trTarja" type="button" aria-pressed="false" hidden>Cobrir nome</button>
-            <button class="btn small" id="trDesfaz" type="button" hidden>Desfazer tarja</button>
+            <button class="btn small" id="trDesfaz" type="button" hidden>Desfazer</button>
             <input type="file" id="trFileCam" accept="image/*" capture="environment" hidden>
             <input type="file" id="trFilePick" accept="image/*" hidden>
           </div>
           <p class="msg" id="trMsg" role="alert" hidden></p>
+          <p class="hint">Fotografe de perto, com a radiografia ocupando a foto quase toda. Se sobrar moldura do monitor, abas ou barras, toque em "Recortar" e arraste em volta da radiografia.</p>
+          <p class="hint" id="trFerrMsg" aria-live="polite"></p>
         </div>
         <div class="trvisor" id="trVisor" hidden><canvas id="trCv" aria-label="Radiografia e o que a IA marcou"></canvas></div>
         <p class="quality" id="trQual" hidden><span class="dot" id="trQualDot"></span><span id="trQualTxt"></span></p>
@@ -663,7 +666,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.14';
+  var VERSAO = '0.15';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2854,7 +2857,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   });
 
   /* ---------- "Tem fratura?": segunda opinião para o residente ---------- */
-  var TR = { img: null, w: 0, h: 0, q: null, ia: null, tarja: false, hist: [], gest: null, rodando: null };
+  var TR = { img: null, w: 0, h: 0, q: null, ia: null, ferr: null, hist: [], gest: null, rodando: null };   /* ferr: 'tarja' ou 'recorte' enquanto o dedo desenha */
   var TR_COR = { fratura: '#ff6b5e', luxacao: '#f0b755', sinal_indireto: '#5ad1e6', outro: '#e6edf3' };
   var TR_TIPO = { fratura: 'Fratura', luxacao: 'Luxação', sinal_indireto: 'Sinal indireto', outro: 'Outro achado' };
   (function () {
@@ -2888,8 +2891,13 @@ if (typeof module !== 'undefined') module.exports = Core;
     modBusca();
     var tem = !!TR.img, voce = radio('trVoce'), msg = $('trIaMsg');
     $('trEntrar').hidden = !(IA.modo === 'servidor' && !IA.codigo && !IA.modeloAberto);   // com o modelo aberto, esta tela não pede código
-    $('trLeitura').hidden = !tem; $('trTarja').hidden = !tem; $('trDesfaz').hidden = !TR.hist.length;
-    $('trTarja').setAttribute('aria-pressed', TR.tarja ? 'true' : 'false'); $('trCv').classList.toggle('tarja', TR.tarja);
+    var ult = TR.hist[TR.hist.length - 1];
+    $('trLeitura').hidden = !tem; $('trTarja').hidden = !tem; $('trRecorta').hidden = !tem; $('trDesfaz').hidden = !TR.hist.length;
+    $('trDesfaz').textContent = ult && ult.tipo === 'recorte' ? 'Desfazer recorte' : 'Desfazer tarja';
+    $('trTarja').setAttribute('aria-pressed', TR.ferr === 'tarja' ? 'true' : 'false'); $('trRecorta').setAttribute('aria-pressed', TR.ferr === 'recorte' ? 'true' : 'false');
+    $('trCv').classList.toggle('ferr', !!TR.ferr);
+    $('trFerrMsg').textContent = !tem ? '' : (TR.ferr === 'recorte' ? 'Arraste um retângulo em volta da radiografia, ou da região que interessa. Fica só o que estiver dentro.'
+      : (TR.ferr === 'tarja' ? 'Arraste sobre o nome ou o registro para cobrir com uma tarja preta.' : ''));
     $('trIA').disabled = !tem || !voce || !!TR.rodando || !iaPronta();
     $('trIA').textContent = TR.rodando ? 'A IA está olhando\u2026' : (TR.ia ? 'Pedir de novo à IA' : 'Ver a leitura da IA');
     $('trIAStop').hidden = !TR.rodando;
@@ -2924,10 +2932,20 @@ if (typeof module !== 'undefined') module.exports = Core;
       g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
       g.fillStyle = '#05070a'; g.font = '700 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5);
     });
-    if (TR.gest) { var a0 = TR.gest.a, b0 = TR.gest.b; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(Math.min(a0.x, b0.x) * k, Math.min(a0.y, b0.y) * k, Math.abs(b0.x - a0.x) * k, Math.abs(b0.y - a0.y) * k); g.setLineDash([]); }
+    var rc = MOD.res && MOD.res.recorte;   // a área que o modelo achou e leu de novo
+    if (rc) {
+      g.setLineDash([8, 5]); g.lineWidth = 3.5; g.strokeStyle = 'rgba(5,7,9,.8)'; g.strokeRect(rc.x * k, rc.y * k, rc.w * k, rc.h * k);
+      g.lineWidth = 2; g.strokeStyle = '#ffd166'; g.strokeRect(rc.x * k, rc.y * k, rc.w * k, rc.h * k); g.setLineDash([]);
+    }
+    if (TR.gest) { var a0 = TR.gest.a, b0 = TR.gest.b; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = TR.ferr === 'recorte' ? '#ffd166' : '#fff'; g.strokeRect(Math.min(a0.x, b0.x) * k, Math.min(a0.y, b0.y) * k, Math.abs(b0.x - a0.x) * k, Math.abs(b0.y - a0.y) * k); g.setLineDash([]); }
+  }
+  /* a imagem mudou (recorte ou desfazer): leituras anteriores não valem mais */
+  function trImagemMudou() {
+    TR.ia = null; MOD.res = null; $('trModeloMsg').textContent = ''; $('trIaMsg').textContent = '';
+    TR.q = quality(TR.img, Math.min(TR.w, TR.h));
   }
   function trZera() {
-    TR.ia = null; TR.hist = []; TR.tarja = false; TR.gest = null; MOD.res = null; $('trModeloMsg').textContent = ''; modDeNovo();
+    TR.ia = null; TR.hist = []; TR.ferr = null; TR.gest = null; MOD.res = null; $('trModeloMsg').textContent = ''; modDeNovo();
     Array.prototype.forEach.call(document.querySelectorAll('input[name="trVoce"]'), function (r) { r.checked = false; });
     $('trOnde').value = ''; $('trIaMsg').textContent = '';
   }
@@ -2976,7 +2994,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function trPede() {
     if (!TR.img || TR.rodando || !iaPronta() || !radio('trVoce')) return;
     var ctl = new AbortController(), regiao = $('trRegiao').value, idade = radio('trIdade') || 'adulto', img = TR.img, msg = $('trIaMsg');
-    TR.rodando = ctl; TR.tarja = false; trEstado(); msg.textContent = 'A IA está olhando a radiografia. Pode levar um minuto.';
+    TR.rodando = ctl; TR.ferr = null; trEstado(); msg.textContent = 'A IA está olhando a radiografia. Pode levar um minuto.';
     iaBlob(img, 0, 0, TR.w, TR.h, 1280).then(function (b) {
       if (IA.modo === 'pagina') {
         var opt = { images: [b], signal: ctl.signal, cache: false };
@@ -2997,21 +3015,28 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- alerta do modelo treinado pelo projeto, rodando no aparelho (onnxruntime-web) ---------- */
   /* O modelo vem do servidor do projeto (só com código) e fica guardado no aparelho; a imagem não sai dele. */
-  var MOD = { nome: 'tem_fratura_v2', info: null, tentou: false, erro: null, sess: null, carga: null, rodando: false, res: null };
+  var MOD = { nomes: ['tem_fratura_v3', 'tem_fratura_v2'], nome: null, info: null, tentou: false, erro: null, sess: null, carga: null, rodando: false, res: null };
   var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
   var ORT_SRI = 'sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8';
   function modInfoValida(i) {
+    var d = i && i.duas_etapas;
     return !!i && typeof i === 'object' && Number.isInteger(i.partes) && i.partes >= 1 && i.partes <= 20 && /^[0-9a-f]{64}$/.test(i.sha256 || '') && i.lado === 448 &&
-      typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6;
+      typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6 &&
+      (i.saida_caixa === undefined || (Array.isArray(i.saida_caixa) && i.saida_caixa.length === 4 && i.saida_caixa.every(function (j) { return Number.isInteger(j) && j >= 2 && j < 16; }))) &&
+      (i.grade === undefined || (!!i.grade && typeof i.grade.fracao === 'number' && i.grade.fracao > 0.3 && i.grade.fracao < 1 && typeof i.grade.corte === 'number')) &&
+      (d === undefined || (!!d && typeof d.limiar_area === 'number' && d.limiar_area > 0 && d.limiar_area <= 1 && typeof d.margem === 'number' && d.margem >= 0 && d.margem <= 0.5 && (d.regra === 'maior' || d.regra === 'recorte')));
   }
   function modBusca() {
     if (MOD.tentou || !(IA.modo === 'servidor' && (IA.entrou || IA.modeloAberto))) return;
     MOD.tentou = true; MOD.erro = null;
-    pedeJson(IA.url + '/api/modelo/info', { codigo: IA.codigo, nome: MOD.nome }, 15000).then(function (j) {
-      if (j && j.ok === true && modInfoValida(j.info)) MOD.info = j.info;
-      else MOD.erro = (j && j.erro === 'nao_encontrado') ? 'nao_encontrado' : 'falhou';
-      trEstado();
-    }, function () { MOD.erro = 'falhou'; trEstado(); });
+    function tenta(k) {
+      return pedeJson(IA.url + '/api/modelo/info', { codigo: IA.codigo, nome: MOD.nomes[k] }, 15000).then(function (j) {
+        if (j && j.ok === true && modInfoValida(j.info)) { MOD.info = j.info; MOD.nome = MOD.nomes[k]; return; }
+        if (j && j.erro === 'nao_encontrado' && k + 1 < MOD.nomes.length) return tenta(k + 1);
+        MOD.erro = (j && j.erro === 'nao_encontrado') ? 'nao_encontrado' : 'falhou';
+      });
+    }
+    tenta(0).then(function () { trEstado(); }, function () { MOD.erro = 'falhou'; trEstado(); });
   }
   function modDeNovo() { if (MOD.erro === 'falhou') MOD.tentou = false; }   // falha de rede: tenta de novo no próximo gesto
   function modRegiaoOk() { return !!MOD.info && MOD.info.regioes.indexOf($('trRegiao').value) >= 0; }
@@ -3070,12 +3095,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     }).then(function (s) { MOD.sess = s; MOD.carga = null; return s; }, function (e) { MOD.carga = null; throw e; });
     return MOD.carga;
   }
-  /* mesma entrada do treino: cinza, centralizado num quadrado preto de 448 px, normalizado; a imagem e o espelho num lote de 2 */
-  function modEntrada(o, img) {
+  /* mesma entrada do treino: cinza, centralizado num quadrado preto de 448 px, normalizado; a imagem e o espelho num lote de 2.
+     ret: o pedaço da imagem que entra (x, y, w, h); sem ret, a imagem inteira. */
+  function modEntrada(o, img, ret) {
+    ret = ret || { x: 0, y: 0, w: img.width, h: img.height };
     var L = MOD.info.lado, c = document.createElement('canvas'); c.width = L; c.height = L;
-    var g = c.getContext('2d'), k = L / Math.max(img.width, img.height), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    var g = c.getContext('2d'), k = L / Math.max(ret.w, ret.h), w = Math.max(1, Math.round(ret.w * k)), h = Math.max(1, Math.round(ret.h * k));
     g.fillStyle = '#000'; g.fillRect(0, 0, L, L); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(img, Math.floor((L - w) / 2), Math.floor((L - h) / 2), w, h);
+    g.drawImage(img, ret.x, ret.y, ret.w, ret.h, Math.floor((L - w) / 2), Math.floor((L - h) / 2), w, h);
     var px = g.getImageData(0, 0, L, L).data, n = L * L, x = new Float32Array(6 * n), m = MOD.info.media, d = MOD.info.desvio;
     for (var yy = 0; yy < L; yy++) for (var xx = 0; xx < L; xx++) {
       var i = (yy * L + xx) * 4, v = ((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255 - m) / d, j = yy * L + xx, jf = yy * L + (L - 1 - xx);
@@ -3084,21 +3111,49 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     return new o.Tensor('float32', x, [2, 3, L, L]);
   }
+  function sigm(v) { return 1 / (1 + Math.exp(-v)); }
+  /* uma leitura: probabilidade de fratura (média da imagem e do espelho) e, na v3, a caixa da radiografia (só da imagem) */
+  function modNotas(s, img, ret) {
+    return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () {
+      var f = {}; f[s.inputNames[0]] = modEntrada(window.ort, img, ret); return s.run(f);
+    }).then(function (out) {
+      var t = out[s.outputNames[0]] || out[Object.keys(out)[0]], lg = t.data, n = t.dims[1] || 2, i = MOD.info.saida_fratura;
+      var p = (sigm(lg[i]) + sigm(lg[n + i])) / 2;
+      return { p: p, caixa: MOD.info.saida_caixa ? MOD.info.saida_caixa.map(function (j) { return sigm(lg[j]); }) : null };
+    });
+  }
+  /* caixa no quadrado de entrada (0 a 1) -> retângulo no pedaço ret da imagem, com margem (a mesma conta do treino, ml/treina_tem_fratura_v3.py) */
+  function modRecorte(cx, ret, margem) {
+    var L = MOD.info.lado, k = L / Math.max(ret.w, ret.h), ox = Math.floor((L - Math.max(1, Math.round(ret.w * k))) / 2), oy = Math.floor((L - Math.max(1, Math.round(ret.h * k))) / 2);
+    var x1 = (cx[0] * L - ox) / k, x2 = (cx[2] * L - ox) / k, y1 = (cx[1] * L - oy) / k, y2 = (cx[3] * L - oy) / k, t;
+    if (x2 < x1) { t = x1; x1 = x2; x2 = t; }
+    if (y2 < y1) { t = y1; y1 = y2; y2 = t; }
+    var m = margem * Math.max(x2 - x1, y2 - y1);
+    x1 = Math.max(0, x1 - m); y1 = Math.max(0, y1 - m); x2 = Math.min(ret.w, x2 + m); y2 = Math.min(ret.h, y2 + m);
+    return { x: ret.x + x1, y: ret.y + y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1), area: Math.max(0, (x2 - x1) * (y2 - y1)) / (ret.w * ret.h) };
+  }
+  /* duas etapas: a foto inteira; se a radiografia ocupa pouco dela, o recorte também */
+  function modLe(s, img, msg) {
+    var inteira = { x: 0, y: 0, w: img.width, h: img.height }, d = MOD.info.duas_etapas;
+    return modNotas(s, img, inteira).then(function (r1) {
+      var rc = (d && r1.caixa) ? modRecorte(r1.caixa, inteira, d.margem) : null;
+      if (!rc || rc.area >= d.limiar_area || rc.w < 16 || rc.h < 16) return { p: r1.p, recorte: null };
+      msg.textContent = 'O modelo achou a radiografia na foto e está lendo o recorte…';
+      return modNotas(s, img, rc).then(function (r2) { return { p: d.regra === 'recorte' ? r2.p : Math.max(r1.p, r2.p), recorte: rc }; });
+    });
+  }
   function modRoda() {
     if (!TR.img || MOD.rodando || !MOD.info || !radio('trVoce') || !modRegiaoOk()) return;
     var msg = $('trModeloMsg'), img = TR.img, t0 = Date.now();
     MOD.rodando = true; trEstado();
     modSessao(msg).then(function (s) {
       msg.textContent = 'O modelo está olhando a radiografia, no próprio aparelho…';
-      return new Promise(function (ok) { setTimeout(ok, 30); }).then(function () { var f = {}; f[s.inputNames[0]] = modEntrada(window.ort, img); return s.run(f); });
-    }).then(function (out) {
-      var lg = out[Object.keys(out)[0]].data, p = 0;
-      for (var b = 0; b < 2; b++) p += 1 / (1 + Math.exp(-lg[b * 2 + MOD.info.saida_fratura]));
-      p /= 2;
+      return modLe(s, img, msg);
+    }).then(function (r) {
       MOD.rodando = false;
       if (TR.img !== img) { trEstado(); return; }
-      MOD.res = { alerta: p >= MOD.info.corte_triagem, p: p, segundos: (Date.now() - t0) / 1000 };
-      msg.textContent = ''; modMostra(); trEstado();
+      MOD.res = { alerta: r.p >= MOD.info.corte_triagem, p: r.p, recorte: r.recorte, segundos: (Date.now() - t0) / 1000 };
+      msg.textContent = ''; modMostra(); trEstado(); trDesenha();
       $('trModeloRes').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }).then(null, function (e) {
       MOD.rodando = false;
@@ -3106,33 +3161,72 @@ if (typeof module !== 'undefined') module.exports = Core;
       trEstado();
     });
   }
+  /* segunda olhada, a pedido: a foto em 4 pedaços sobrepostos (2x2), vale a maior nota, com corte próprio (ml/compara_leituras.py).
+     Mais sensível para radiografia pequena na foto, com mais alarmes falsos. */
+  function modGrade() {
+    if (!MOD.res || MOD.rodando || !MOD.sess || !MOD.info.grade) return;
+    var img = TR.img, g = MOD.info.grade, w = img.width, h = img.height, pw = Math.round(w * g.fracao), ph = Math.round(h * g.fracao), msg = $('trModeloMsg');
+    var rets = [[0, 0], [w - pw, 0], [0, h - ph], [w - pw, h - ph]].map(function (o) { return { x: o[0], y: o[1], w: pw, h: ph }; });
+    MOD.rodando = true; trEstado(); msg.textContent = 'O modelo está olhando a foto em 4 partes…';
+    var seq = Promise.resolve(0);
+    rets.forEach(function (r) { seq = seq.then(function (m) { return modNotas(MOD.sess, img, r).then(function (x) { return Math.max(m, x.p); }); }); });
+    seq.then(function (p) {
+      MOD.rodando = false;
+      if (TR.img !== img || !MOD.res) { trEstado(); return; }
+      MOD.res.grade = { p: p, alerta: p >= g.corte }; msg.textContent = ''; modMostra(); trEstado();
+    }, function () { MOD.rodando = false; msg.textContent = 'Não consegui olhar em partes neste aparelho. Tente de novo.'; trEstado(); });
+  }
   function modMostra() {
     var v = $('trModeloVeredito'), r = MOD.res, voce = radio('trVoce'), vc = { sim: 'vê fratura', nao: 'não vê fratura', duvida: 'ficou em dúvida' };
-    v.textContent = ''; v.setAttribute('data-l', r.alerta ? 'warn' : ''); v.setAttribute('data-p', r.p.toFixed(4));
+    var fp = typeof MOD.info.espec_triagem === 'number' ? Math.max(1, Math.round((1 - MOD.info.espec_triagem) * 10)) : 5;
+    var alertaGrade = !!(r.grade && r.grade.alerta);
+    v.textContent = ''; v.setAttribute('data-l', r.alerta || alertaGrade ? 'warn' : ''); v.setAttribute('data-p', r.p.toFixed(4)); v.setAttribute('data-recorte', r.recorte ? '1' : '0'); v.setAttribute('data-grade', r.grade ? r.grade.p.toFixed(4) : '');
     v.appendChild(el('span', { 'class': 'lvl', text: 'Alerta do modelo, no aparelho' }));
-    v.appendChild(el('h2', { text: r.alerta ? 'O modelo viu sinal de fratura' : 'Sem alerta do modelo' }));
-    v.appendChild(el('p', { text: r.alerta ? 'Olhe de novo a imagem com atenção e confira a lista abaixo. O alerta não confirma fratura: para quase não deixar fratura passar, o modelo marca como suspeita cerca de metade das radiografias normais.'
-      : 'Isso não afasta fratura: o modelo deixa passar cerca de 1 em cada 10. Com suspeita clínica, imobilize, peça outras incidências e discuta com o staff.' }));
+    v.appendChild(el('h2', { text: r.alerta ? 'O modelo viu sinal de fratura' : (alertaGrade ? 'Em 4 partes, o modelo viu sinal de fratura' : 'Sem alerta do modelo') }));
+    v.appendChild(el('p', { text: r.alerta ? 'Olhe de novo a imagem com atenção e confira a lista abaixo. O alerta não confirma fratura: para quase não deixar fratura passar, o modelo marca como suspeita cerca de ' + fp + ' em cada 10 radiografias normais.'
+      : 'Isso não afasta fratura: o modelo deixa passar cerca de 1 em cada 10, mais ainda quando a radiografia ocupa só parte da foto. Com suspeita clínica, imobilize, peça outras incidências e discuta com o staff.' }));
+    if (r.grade) v.appendChild(el('p', { text: r.grade.alerta ? 'Na leitura em 4 partes, alguma delas teve sinal de fratura. Olhe de novo essa região com atenção: essa leitura é mais sensível e dá mais alarmes falsos.' : 'Nem na leitura em 4 partes o modelo viu sinal de fratura. Isso ainda não afasta fratura.' }));
+    else if (!r.alerta && MOD.info.grade) {
+      var bg = el('button', { 'class': 'btn', type: 'button', id: 'trGrade', text: 'Olhar de novo, em 4 partes' }); bg.addEventListener('click', modGrade);
+      v.appendChild(el('div', { 'class': 'row' }, bg));
+      v.appendChild(el('p', { 'class': 'hint', text: 'Mais sensível para radiografia pequena na foto, com mais alarmes falsos. Se sobrar moldura, abas ou barras, o melhor é "Recortar" a radiografia e ver o alerta de novo.' }));
+    }
+    if (r.recorte) v.appendChild(el('p', { text: 'A radiografia ocupava só parte da foto: o modelo achou onde ela está (tracejado amarelo) e leu também esse recorte.' }));
     if (voce) v.appendChild(el('p', { text: 'Você ' + vc[voce] + '.' }));
-    v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto, treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. Não aponta o local. A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
+    v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto (' + MOD.nome.replace('tem_fratura_', '') + '), treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. Não aponta a fratura. A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
   }
   /* tarja para cobrir nome ou registro */
   function trPonto(e) { var r = $('trCv').getBoundingClientRect(); return { x: Math.max(0, Math.min(TR.w, (e.clientX - r.left) / r.width * TR.w)), y: Math.max(0, Math.min(TR.h, (e.clientY - r.top) / r.height * TR.h)) }; }
-  $('trCv').addEventListener('pointerdown', function (e) { if (!TR.tarja || !TR.img) return; e.preventDefault(); try { $('trCv').setPointerCapture(e.pointerId); } catch (x) {} var p = trPonto(e); TR.gest = { a: p, b: p }; trDesenha(); });
+  $('trCv').addEventListener('pointerdown', function (e) { if (!TR.ferr || !TR.img) return; e.preventDefault(); try { $('trCv').setPointerCapture(e.pointerId); } catch (x) {} var p = trPonto(e); TR.gest = { a: p, b: p }; trDesenha(); });
   $('trCv').addEventListener('pointermove', function (e) { if (!TR.gest) return; TR.gest.b = trPonto(e); trDesenha(); });
   function trSolta(e, cancela) {
     var gs = TR.gest; TR.gest = null; if (!gs) return;
     var r = C.normRegiao(gs.a, gs.b, TR.w, TR.h);
     if (!cancela && r) {
-      var x = Math.floor(r.x1), y = Math.floor(r.y1), w = Math.ceil(r.x2) - x, h = Math.ceil(r.y2) - y, g = TR.img.getContext('2d');
-      try { TR.hist.push({ x: x, y: y, data: g.getImageData(x, y, w, h) }); g.fillStyle = '#000'; g.fillRect(x, y, w, h); } catch (x2) {}
+      var x = Math.floor(r.x1), y = Math.floor(r.y1), w = Math.min(TR.w, Math.ceil(r.x2)) - x, h = Math.min(TR.h, Math.ceil(r.y2)) - y;
+      if (TR.ferr === 'recorte') {
+        if (w >= 32 && h >= 32) {   // fica só o que está dentro; a imagem anterior vai para o "desfazer"
+          var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(TR.img, x, y, w, h, 0, 0, w, h);
+          TR.hist.push({ tipo: 'recorte', img: TR.img, w: TR.w, h: TR.h });
+          TR.img = c; TR.w = w; TR.h = h; TR.ferr = null; trImagemMudou();
+        }
+      } else {
+        var g = TR.img.getContext('2d');
+        try { TR.hist.push({ tipo: 'tarja', x: x, y: y, data: g.getImageData(x, y, w, h) }); g.fillStyle = '#000'; g.fillRect(x, y, w, h); } catch (x2) {}
+      }
     }
     trEstado(); trDesenha();
   }
   $('trCv').addEventListener('pointerup', function (e) { trSolta(e, false); });
   $('trCv').addEventListener('pointercancel', function (e) { trSolta(e, true); });
-  $('trTarja').addEventListener('click', function () { TR.tarja = !TR.tarja; trEstado(); });
-  $('trDesfaz').addEventListener('click', function () { var t = TR.hist.pop(); if (t) { try { TR.img.getContext('2d').putImageData(t.data, t.x, t.y); } catch (e) {} } trEstado(); trDesenha(); });
+  $('trTarja').addEventListener('click', function () { TR.ferr = TR.ferr === 'tarja' ? null : 'tarja'; trEstado(); });
+  $('trRecorta').addEventListener('click', function () { TR.ferr = TR.ferr === 'recorte' ? null : 'recorte'; trEstado(); });
+  $('trDesfaz').addEventListener('click', function () {
+    var t = TR.hist.pop();
+    if (t && t.tipo === 'recorte') { TR.img = t.img; TR.w = t.w; TR.h = t.h; trImagemMudou(); }
+    else if (t) { try { TR.img.getContext('2d').putImageData(t.data, t.x, t.y); } catch (e) {} }
+    trEstado(); trDesenha();
+  });
   $('trCam').addEventListener('click', function () { $('trFileCam').click(); });
   $('trPick').addEventListener('click', function () { $('trFilePick').click(); });
   ['trFileCam', 'trFilePick'].forEach(function (id) { $(id).addEventListener('change', function (e) { var a = e.target.files && e.target.files[0]; e.target.value = ''; if (a) trCarrega(a); }); });
