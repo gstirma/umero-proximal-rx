@@ -680,7 +680,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.15';
+  var VERSAO = '0.16';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2946,6 +2946,17 @@ if (typeof module !== 'undefined') module.exports = Core;
       g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
       g.fillStyle = '#05070a'; g.font = '700 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5);
     });
+    var gp = MOD.res && MOD.res.grade && MOD.res.grade.parte;   // a parte das 4 que deu o alerta
+    if (gp) { g.setLineDash([10, 6]); g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeRect(gp.x * k, gp.y * k, gp.w * k, gp.h * k); g.setLineDash([]); }
+    [MOD.res && MOD.res.areas, MOD.res && MOD.res.grade && MOD.res.grade.areas].forEach(function (ar) {   // onde o modelo viu mais sinal: 1 e 2
+      if (!ar) return;
+      ar.forEach(function (a, i) {
+        var x = a.x * k, y = a.y * k, cor = i === 0 ? '#ff5d5d' : '#ff9f43';
+        g.lineWidth = 4.5; g.strokeStyle = 'rgba(5,7,9,.8)'; g.strokeRect(x, y, a.w * k, a.h * k); g.lineWidth = 2.5; g.strokeStyle = cor; g.strokeRect(x, y, a.w * k, a.h * k);
+        g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
+        g.fillStyle = '#05070a'; g.font = '700 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5);
+      });
+    });
     var rc = MOD.res && MOD.res.recorte;   // a área que o modelo achou e leu de novo
     if (rc) {
       g.setLineDash([8, 5]); g.lineWidth = 3.5; g.strokeStyle = 'rgba(5,7,9,.8)'; g.strokeRect(rc.x * k, rc.y * k, rc.w * k, rc.h * k);
@@ -3037,6 +3048,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return !!i && typeof i === 'object' && Number.isInteger(i.partes) && i.partes >= 1 && i.partes <= 20 && /^[0-9a-f]{64}$/.test(i.sha256 || '') && i.lado === 448 &&
       typeof i.media === 'number' && typeof i.desvio === 'number' && typeof i.corte_triagem === 'number' && Array.isArray(i.regioes) && i.saida_fratura === 1 && i.bytes > 0 && i.bytes < 60e6 &&
       (i.saida_caixa === undefined || (Array.isArray(i.saida_caixa) && i.saida_caixa.length === 4 && i.saida_caixa.every(function (j) { return Number.isInteger(j) && j >= 2 && j < 16; }))) &&
+      (i.mapa === undefined || (!!i.mapa && typeof i.mapa.saida === 'string' && typeof i.mapa.janela === 'number' && i.mapa.janela > 0 && i.mapa.janela < 1 && typeof i.mapa.acerto_1 === 'number' && typeof i.mapa.acerto_2 === 'number')) &&
       (i.grade === undefined || (!!i.grade && typeof i.grade.fracao === 'number' && i.grade.fracao > 0.3 && i.grade.fracao < 1 && typeof i.grade.corte === 'number')) &&
       (d === undefined || (!!d && typeof d.limiar_area === 'number' && d.limiar_area > 0 && d.limiar_area <= 1 && typeof d.margem === 'number' && d.margem >= 0 && d.margem <= 0.5 && (d.regra === 'maior' || d.regra === 'recorte')));
   }
@@ -3133,7 +3145,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     }).then(function (out) {
       var t = out[s.outputNames[0]] || out[Object.keys(out)[0]], lg = t.data, n = t.dims[1] || 2, i = MOD.info.saida_fratura;
       var p = (sigm(lg[i]) + sigm(lg[n + i])) / 2;
-      return { p: p, caixa: MOD.info.saida_caixa ? MOD.info.saida_caixa.map(function (j) { return sigm(lg[j]); }) : null };
+      var nm = MOD.info.mapa && MOD.info.mapa.saida, mp = null;
+      if (nm && out[nm] && out[nm].dims.length === 3) { var md = out[nm].dims; mp = { n: md[1], v: Array.prototype.slice.call(out[nm].data, 0, md[1] * md[2]) }; }   // só da imagem, sem o espelho
+      return { p: p, caixa: MOD.info.saida_caixa ? MOD.info.saida_caixa.map(function (j) { return sigm(lg[j]); }) : null, mapa: mp, ret: ret || { x: 0, y: 0, w: img.width, h: img.height } };
     });
   }
   /* caixa no quadrado de entrada (0 a 1) -> retângulo no pedaço ret da imagem, com margem (a mesma conta do treino, ml/treina_tem_fratura_v3.py) */
@@ -3146,14 +3160,33 @@ if (typeof module !== 'undefined') module.exports = Core;
     x1 = Math.max(0, x1 - m); y1 = Math.max(0, y1 - m); x2 = Math.min(ret.w, x2 + m); y2 = Math.min(ret.h, y2 + m);
     return { x: ret.x + x1, y: ret.y + y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1), area: Math.max(0, (x2 - x1) * (y2 - y1)) / (ret.w * ret.h) };
   }
+  /* as duas áreas mais quentes do mapa (a segunda longe da primeira), como janelas de lado `janela` do pedaço lido.
+     Mesma conta de ml/mede_mapa.py: em teste, a fratura caiu numa delas em cerca de 85% das vezes, e na primeira em 60%. */
+  function modAreas(r) {
+    if (!r || !r.mapa || !MOD.info.mapa) return null;
+    var n = r.mapa.n, v = r.mapa.v.slice(), L = MOD.info.lado, ret = r.ret, k = L / Math.max(ret.w, ret.h);
+    var ox = Math.floor((L - Math.max(1, Math.round(ret.w * k))) / 2), oy = Math.floor((L - Math.max(1, Math.round(ret.h * k))) / 2);
+    var lado = MOD.info.mapa.janela * Math.max(ret.w, ret.h), out = [];
+    for (var a = 0; a < 2; a++) {
+      var m = -Infinity, im = -1;
+      for (var q = 0; q < v.length; q++) if (v[q] > m) { m = v[q]; im = q; }
+      if (im < 0) break;
+      var i = Math.floor(im / n), j = im % n, cx = ((j + 0.5) * L / n - ox) / k, cy = ((i + 0.5) * L / n - oy) / k;
+      var w = Math.min(lado, ret.w), h = Math.min(lado, ret.h);
+      out.push({ x: ret.x + Math.min(Math.max(0, cx - w / 2), ret.w - w), y: ret.y + Math.min(Math.max(0, cy - h / 2), ret.h - h), w: w, h: h });
+      for (var di = -2; di <= 2; di++) for (var dj = -2; dj <= 2; dj++) { var ii = i + di, jj = j + dj; if (ii >= 0 && ii < n && jj >= 0 && jj < n) v[ii * n + jj] = -Infinity; }
+    }
+    return out;
+  }
   /* duas etapas: a foto inteira; se a radiografia ocupa pouco dela, o recorte também */
   function modLe(s, img, msg) {
     var inteira = { x: 0, y: 0, w: img.width, h: img.height }, d = MOD.info.duas_etapas;
     return modNotas(s, img, inteira).then(function (r1) {
+      if (!d) return { p: r1.p, recorte: null, leitura: r1 };
       var rc = (d && r1.caixa) ? modRecorte(r1.caixa, inteira, d.margem) : null;
-      if (!rc || rc.area >= d.limiar_area || rc.w < 16 || rc.h < 16) return { p: r1.p, recorte: null };
+      if (!rc || rc.area >= d.limiar_area || rc.w < 16 || rc.h < 16) return { p: r1.p, recorte: null, leitura: r1 };
       msg.textContent = 'O modelo achou a radiografia na foto e está lendo o recorte…';
-      return modNotas(s, img, rc).then(function (r2) { return { p: d.regra === 'recorte' ? r2.p : Math.max(r1.p, r2.p), recorte: rc }; });
+      return modNotas(s, img, rc).then(function (r2) { var usa = (d.regra === 'recorte' || r2.p >= r1.p) ? r2 : r1; return { p: usa.p, recorte: rc, leitura: usa }; });
     });
   }
   function modRoda() {
@@ -3166,7 +3199,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     }).then(function (r) {
       MOD.rodando = false;
       if (TR.img !== img) { trEstado(); return; }
-      MOD.res = { alerta: r.p >= MOD.info.corte_triagem, p: r.p, recorte: r.recorte, segundos: (Date.now() - t0) / 1000 };
+      var al = r.p >= MOD.info.corte_triagem;
+      MOD.res = { alerta: al, p: r.p, recorte: r.recorte, areas: al ? modAreas(r.leitura) : null, segundos: (Date.now() - t0) / 1000 };
       msg.textContent = ''; modMostra(); trEstado(); trDesenha();
       $('trModeloRes').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }).then(null, function (e) {
@@ -3182,12 +3216,13 @@ if (typeof module !== 'undefined') module.exports = Core;
     var img = TR.img, g = MOD.info.grade, w = img.width, h = img.height, pw = Math.round(w * g.fracao), ph = Math.round(h * g.fracao), msg = $('trModeloMsg');
     var rets = [[0, 0], [w - pw, 0], [0, h - ph], [w - pw, h - ph]].map(function (o) { return { x: o[0], y: o[1], w: pw, h: ph }; });
     MOD.rodando = true; trEstado(); msg.textContent = 'O modelo está olhando a foto em 4 partes…';
-    var seq = Promise.resolve(0);
-    rets.forEach(function (r) { seq = seq.then(function (m) { return modNotas(MOD.sess, img, r).then(function (x) { return Math.max(m, x.p); }); }); });
-    seq.then(function (p) {
+    var seq = Promise.resolve(null);
+    rets.forEach(function (r) { seq = seq.then(function (m) { return modNotas(MOD.sess, img, r).then(function (x) { return (!m || x.p > m.p) ? x : m; }); }); });
+    seq.then(function (melhor) {
+      var p = melhor.p, al = p >= g.corte;
       MOD.rodando = false;
       if (TR.img !== img || !MOD.res) { trEstado(); return; }
-      MOD.res.grade = { p: p, alerta: p >= g.corte }; msg.textContent = ''; modMostra(); trEstado();
+      MOD.res.grade = { p: p, alerta: al, parte: al ? melhor.ret : null, areas: al ? modAreas(melhor) : null }; msg.textContent = ''; modMostra(); trEstado(); trDesenha();
     }, function () { MOD.rodando = false; msg.textContent = 'Não consegui olhar em partes neste aparelho. Tente de novo.'; trEstado(); });
   }
   function modMostra() {
@@ -3206,8 +3241,10 @@ if (typeof module !== 'undefined') module.exports = Core;
       v.appendChild(el('p', { 'class': 'hint', text: 'Mais sensível para radiografia pequena na foto, com mais alarmes falsos. Se sobrar moldura, abas ou barras, o melhor é "Recortar" a radiografia e ver o alerta de novo.' }));
     }
     if (r.recorte) v.appendChild(el('p', { text: 'A radiografia ocupava só parte da foto: o modelo achou onde ela está (tracejado amarelo) e leu também esse recorte.' }));
+    var mi = MOD.info.mapa;
+    if (mi && ((r.alerta && r.areas) || (r.grade && r.grade.areas))) v.appendChild(el('p', { text: 'Os quadros 1 e 2 na imagem marcam onde o modelo viu mais sinal' + (r.grade && r.grade.areas && !r.alerta ? ', dentro da parte que deu o alerta (tracejado branco)' : '') + '. Em teste, a fratura estava num deles em cerca de ' + Math.round(mi.acerto_2 * 100) + '% das vezes, e no 1 em cerca de ' + Math.round(mi.acerto_1 * 100) + '%. É aproximado: olhe a radiografia inteira.' }));
     if (voce) v.appendChild(el('p', { text: 'Você ' + vc[voce] + '.' }));
-    v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto (' + MOD.nome.replace('tem_fratura_', '') + '), treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. Não aponta a fratura. A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
+    v.appendChild(el('p', { 'class': 'hint', text: 'Modelo de pesquisa do projeto (' + MOD.nome.replace('tem_fratura_', '') + '), treinado em radiografias públicas (MURA, FracAtlas e outras) e ainda não validado em fotos do serviço. ' + (MOD.info.mapa ? '' : 'Não aponta a fratura. ') + 'A imagem não sai do aparelho (' + r.segundos.toFixed(1) + ' s).' }));
   }
   /* tarja para cobrir nome ou registro */
   function trPonto(e) { var r = $('trCv').getBoundingClientRect(); return { x: Math.max(0, Math.min(TR.w, (e.clientX - r.left) / r.width * TR.w)), y: Math.max(0, Math.min(TR.h, (e.clientY - r.top) / r.height * TR.h)) }; }

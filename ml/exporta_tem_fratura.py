@@ -54,8 +54,50 @@ def notas_onnx(sess):
     return f
 
 
+class ComMapa(torch.nn.Module):
+    """O modelo com uma segunda saída: o mapa de calor da "fratura" (14x14), a cabeça aplicada em cada posição.
+    Em teste (ml/mede_mapa.py), a fratura cai numa das duas áreas mais quentes em cerca de 85% das vezes."""
+    def __init__(self, m):
+        super().__init__()
+        self.m = m
+
+    def forward(self, x):
+        f = self.m.forward_features(x)
+        return self.m.forward_head(f), self.m.head.fc(self.m.head.norm(f).permute(0, 2, 3, 1))[..., 1]
+
+
+def com_mapa(pesos, info_antigo, saida, modelo, lado):
+    """Exporta de novo com o mapa, sem refazer a avaliação: confere que as notas do int8 novo são as do int8 anterior
+    (mesmos pesos) e copia o info.json antigo com o arquivo novo."""
+    import cv2
+    m = timm.create_model(modelo, pretrained=False, num_classes=6)
+    m.load_state_dict(torch.load(pesos, map_location='cpu', weights_only=True))
+    w = ComMapa(m).eval()
+    os.makedirs(saida, exist_ok=True)
+    f32, i8 = os.path.join(saida, 'modelo.onnx'), os.path.join(saida, 'modelo_int8.onnx')
+    torch.onnx.export(w, torch.zeros(2, 3, lado, lado), f32, input_names=['imagem'], output_names=['logits', 'mapa'],
+                      dynamic_axes={'imagem': {0: 'lote'}, 'logits': {0: 'lote'}, 'mapa': {0: 'lote'}}, opset_version=17, dynamo=False)
+    quantize_dynamic(f32, i8, weight_type=QuantType.QInt8)
+    info = json.load(open(info_antigo, encoding='utf-8'))
+    velho = ort.InferenceSession(os.path.join(os.path.dirname(info_antigo), info['arquivo']), providers=['CPUExecutionProvider'])
+    novo = ort.InferenceSession(i8, providers=['CPUExecutionProvider'])
+    rng = np.random.default_rng(0)
+    dif = 0.0
+    for _ in range(8):
+        x = rng.normal(0, 1, (2, 3, lado, lado)).astype(np.float32)
+        a, b = velho.run(None, {'imagem': x})[0], novo.run(None, {'imagem': x})
+        dif = max(dif, float(np.abs(1 / (1 + np.exp(-a)) - 1 / (1 + np.exp(-b[0]))).max()))
+    print('maior diferença de probabilidade contra o modelo anterior: %.2e | mapa %s' % (dif, b[1].shape), flush=True)
+    assert dif < 1e-3, 'as notas mudaram'
+    info.update({'arquivo': 'modelo_int8.onnx', 'bytes': os.path.getsize(i8), 'sha256': hashlib.sha256(open(i8, 'rb').read()).hexdigest(),
+                 'mapa': {'saida': 'mapa', 'janela': 0.3, 'acerto_1': 0.6, 'acerto_2': 0.85}})
+    json.dump(info, open(os.path.join(saida, 'info.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('info.json gravado; sha256 %s | %.1f MB' % (info['sha256'][:16], info['bytes'] / 1e6))
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--com-mapa', metavar='INFO_ANTIGO', help='exporta de novo com o mapa de calor e copia este info.json (v3)')
     ap.add_argument('--pesos', required=True)
     ap.add_argument('--det', required=True)
     ap.add_argument('--saida', required=True)
@@ -63,6 +105,8 @@ def main():
     ap.add_argument('--modelo', default='convnext_tiny.in12k_ft_in1k')
     ap.add_argument('--lado', type=int, default=448)
     a = ap.parse_args()
+    if a.com_mapa:
+        return com_mapa(a.pesos, a.com_mapa, a.saida, a.modelo, a.lado)
     os.makedirs(a.saida, exist_ok=True)
     n_saidas = 6 if a.versao == 3 else 2
     m = timm.create_model(a.modelo, pretrained=False, num_classes=n_saidas)
