@@ -22,6 +22,7 @@ Uso:
   python ml/treina_tem_fratura_v3.py --mura D:/UmeroProximalRX/trabalho/mura --det D:/UmeroProximalRX/trabalho/det_v1 --v2 <execucoes>/tem_fratura_v2/melhor.pt --saida <execucoes>/tem_fratura_v3
 """
 import argparse
+import csv
 import collections
 import json
 import math
@@ -235,6 +236,22 @@ def mede(y, p, corte):
     return r
 
 
+COTAS_MI = {'MURA': 0.38, 'FracAtlas': 0.22, 'BoneFract': 0.18, 'GRAZPEDWRI': 0.10, 'PediaSHF': 0.04, 'Anatomia': 0.03, 'TibiaSL': 0.05}
+
+
+def le_extra(arq, amostra=0):
+    """Bases extras em CSV (ml/prepara_membro_inferior.py): arquivo, base, divisao, fratura, anormal (vazio = sem rótulo)."""
+    pasta, out = os.path.dirname(os.path.abspath(arq)), []
+    conta = collections.Counter()
+    for l in csv.DictReader(open(arq, encoding='utf-8')):
+        conta[(l['base'], l['divisao'], l['fratura'], l['anormal'])] += 1
+        if amostra and conta[(l['base'], l['divisao'], l['fratura'], l['anormal'])] > amostra:
+            continue
+        out.append({'bytes': np.fromfile(os.path.join(pasta, l['arquivo']), np.uint8), 'base': l['base'], 'divisao': l['divisao'], 'regiao': '',
+                    'fratura': float(l['fratura']) if l['fratura'] != '' else float('nan'), 'anormal': float(l['anormal']) if l['anormal'] != '' else float('nan')})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mura', required=True)
@@ -254,6 +271,8 @@ def main():
     ap.add_argument('--caixa', choices=('radiografia', 'anatomia'), default='radiografia', help='o que a caixa aprende (a versão do app usa radiografia)')
     ap.add_argument('--amostra', type=int, default=0)
     ap.add_argument('--semente', type=int, default=0)
+    ap.add_argument('--comparar', help='pesos do modelo de antes para a comparação final (padrão: --v2)')
+    ap.add_argument('--extra', help='CSV de bases extras (membro inferior); usa as cotas COTAS_MI')
     a = ap.parse_args()
     torch.manual_seed(a.semente)
     os.makedirs(a.saida, exist_ok=True)
@@ -262,7 +281,8 @@ def main():
     itens_det = le_itens(a.det, a.amostra, a.semente)
     det = de_det(itens_det)
     mura = le_mura(a.mura, a.amostra)
-    tr = [t for t in det + mura if t['divisao'] == 'treino']
+    extra = le_extra(a.extra, a.amostra) if a.extra else []
+    tr = [t for t in det + mura + extra if t['divisao'] == 'treino']
     va = [t for t in det if t['divisao'] == 'validacao' and t['base'] == 'FracAtlas']
     va_tela = versao_tela(va, 4242)
     yv = np.array([t['fratura'] for t in va] + [t['fratura'] for t in va_tela])
@@ -272,7 +292,7 @@ def main():
     por = collections.defaultdict(list)
     for i, t in enumerate(tr):
         por[t['base']].append(i)
-    cotas = {b: COTAS.get(b, 0.05) for b in por}
+    cotas = {b: (COTAS_MI if extra else COTAS).get(b, 0.05) for b in por}
     soma = sum(cotas.values())
     n_ep = min(a.por_epoca, len(tr) * 2)
 
@@ -334,11 +354,12 @@ def main():
 
     # ---------- comparação final: v2 (foto inteira) e v3 (inteira, duas etapas "maior" e "recorte") ----------
     modelo.load_state_dict(torch.load(os.path.join(a.saida, 'melhor.pt'), map_location=dev, weights_only=True))
-    v2 = timm.create_model(a.modelo, pretrained=False, num_classes=2)
-    v2.load_state_dict(torch.load(a.v2, map_location='cpu', weights_only=True))
+    sd_ant = torch.load(a.comparar or a.v2, map_location='cpu', weights_only=True)   # o modelo de antes (v2, ou a v3 do app com --comparar)
+    v2 = timm.create_model(a.modelo, pretrained=False, num_classes=sd_ant['head.fc.weight'].shape[0])
+    v2.load_state_dict(sd_ant)
     v2 = v2.to(dev).to(memory_format=torch.channels_last)
     leitores = {'v2': notas_torch(v2, dev), 'v3': notas_torch(modelo, dev)}
-    caminhos = {'v2': ('v2', 'inteira'), 'v3_inteira': ('v3', 'inteira'), 'v3_maior': ('v3', 'maior'), 'v3_recorte': ('v3', 'recorte')}
+    caminhos = {'v2': ('v2', 'inteira'), 'antes_maior': ('v2', 'maior'), 'v3_inteira': ('v3', 'inteira'), 'v3_maior': ('v3', 'maior'), 'v3_recorte': ('v3', 'recorte')}
 
     val = {m: (leitura(leitores[m], va, a.lado), leitura(leitores[m], va_tela, a.lado)) for m in leitores}
     cortes = {}
@@ -353,6 +374,9 @@ def main():
         if cj.get(nome):
             testes[nome] = de_det(cj[nome])
     testes['teste_FracAtlas_foto_de_tela'] = versao_tela(testes['teste_FracAtlas'], 777)
+    if extra:   # membro inferior: tíbia com fratura marcada; BoneFract alterado contra sem fratura (aproximação: "alterado" não é só fratura)
+        testes['teste_TibiaSL'] = [t for t in extra if t['base'] == 'TibiaSL' and t['divisao'] == 'teste']
+        testes['teste_BoneFract_alterado_vs_sem_fratura'] = [dict(t, fratura=1.0 if t['anormal'] == 1 else 0.0) for t in extra if t['base'] == 'BoneFract' and t['divisao'] == 'teste']
     if testes.get('externo_OrthoFrac-XR'):
         testes['externo_OrthoFrac-XR_foto_de_tela'] = versao_tela(testes['externo_OrthoFrac-XR'], 778)
     res = {'cortes': cortes, 'regra_app': regra_app, 'duas_etapas': DUAS, 'fratura': {}, 'anormal_mura_por_estudo': {}}

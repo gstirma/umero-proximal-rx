@@ -666,7 +666,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.19';
+  var VERSAO = '0.20';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -3026,7 +3026,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- alerta do modelo treinado pelo projeto, rodando no aparelho (onnxruntime-web) ---------- */
   /* O modelo vem do servidor do projeto (só com código) e fica guardado no aparelho; a imagem não sai dele. */
-  var MOD = { nomes: ['tem_fratura_v3', 'tem_fratura_v2'], nome: null, info: null, tentou: false, erro: null, sess: null, carga: null, rodando: false, res: null };
+  var MOD = { nomes: ['tem_fratura_v4', 'tem_fratura_v3', 'tem_fratura_v2'], nome: null, info: null, tentou: false, erro: null, sess: null, carga: null, rodando: false, res: null };
   var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
   var ORT_SRI = 'sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8';
   function modInfoValida(i) {

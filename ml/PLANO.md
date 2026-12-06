@@ -257,4 +257,26 @@ Na 0.18, a pedido do responsável, um quadro só e menor: lado de 20% (acerto do
 
 **Mapa exato (0.19).** O mapa da 0.16 a 0.18 normalizava cada posição pelo próprio desvio, o que inflava as áreas lisas (a diáfise clara). O mapa exato reparte a nota de verdade (a LayerNorm da cabeça é linear com o desvio do vetor médio): ponto mais quente sobre a fratura em 65% a 70% (antes 52% a 53%), fratura dentro do quadro de 20% em 71% a 72% (antes 56% a 58%). Nos dois tornozelos reais, o quadro passou a cair no traço (tíbia distal num, fíbula distal no outro).
 
+## "Tem fratura?" v4, com membro inferior (06/12/2026, app 0.20)
+
+O MURA não tem membro inferior; quase tudo de perna, tornozelo e quadril vinha da FracAtlas, e os erros nos RX reais do responsável foram todos de membro inferior. Bases novas (`ml/prepara_membro_inferior.py`, em `D:\UmeroProximalRX\trabalho\membro_inferior`):
+- **BoneFract** (Mendeley 4cr7f2359x, CC BY 4.0, 47.931 imagens, Paquistão). Auditoria: "Positive" mistura fratura com material de síntese, prótese e pós-operatório, e as pastas de região erram (cotovelo em "Thigh", abdome em "pelvis"). Entra só como "anormal" (positivos) e "sem fratura" (negativos), sem região. Não é cópia do MURA (dhash). 46.711 imagens usadas.
+- **Tíbia Sri Lanka** (Mendeley wnj7cydgtd, CC BY 4.0, 497 imagens, algumas fotografadas com celular): fratura sim/não; 1 paciente em 5 para teste (o Metadata punha todas as fraturas em treino).
+- O HD do projeto é FAT32 (até ~65 mil entradas por pasta): as imagens ficam em subpastas com nomes curtos.
+
+Treino: a partir da v3, 6 épocas, cotas MURA 38%, FracAtlas 22%, BoneFract 18%, GRAZPEDWRI 10%, Tíbia 5%, outras 7%. Comparação com a v3 do app (inteira + caixa), mesmos testes:
+
+| Conjunto | v3 (app) | v4 |
+|---|---|---|
+| OrthoFrac-XR, outro hospital | 0,863 | **0,913** |
+| OrthoFrac-XR como foto de tela | 0,839 | **0,864** |
+| FracAtlas ombro | 0,873 | **0,950** |
+| FracAtlas | 0,930 | 0,922 |
+| FracAtlas perna | 0,925 | 0,910 |
+| FracAtlas como foto de tela | 0,887 | 0,859 |
+| Tíbia Sri Lanka (mesma base do treino) | 0,722 | 0,986 |
+| Normais do BoneFract com alerta (mesma base) | 70% | 7% |
+
+Nos 4 RX reais do responsável: o tornozelo da foto de tela, que a v3 só pegava em 4 partes, passou a dar alerta na foto inteira; o RX de perna e tornozelo subiu de 0,20 para 0,66; o RX normal ficou mais longe do corte (0,009, corte 0,031), mas a leitura em 4 partes ainda dá alarme falso nele. Quadro de 20% com o mapa exato: fratura dentro dele em 75% (FracAtlas) e 67% (como foto). Int8 igual ao float32. No KV como `tem_fratura_v4`; o app procura v4, depois v3, depois v2.
+
 O que falta: fotos reais do serviço, de tela, com e sem fratura, para medir de verdade (a simulação não previu essa foto) e talvez treinar uma saída de localização espacial (mapa), em vez da caixa a partir da média da imagem.
