@@ -42,7 +42,7 @@ As respostas voltam para o HD, e o consenso sai por maioria:
 
 A tela Treino não precisa da chave da IA: dá para publicar só com os códigos.
 
-**Modelo no aparelho (tela "Tem fratura?").** O modelo do projeto fica no KV em partes e só sai para quem tem código: `python tools/envia_modelo.py <execucoes>/tem_fratura_v3/onnx` (o app procura a v3 e, se não houver, usa a v2; a v2 continua no KV) (ou `--local --persist-to <pasta>` no simulador). O app baixa uma vez, confere o SHA-256 e roda no celular; a imagem não sai do aparelho. Para testar sem código, `MODELO_ABERTO = "sim"` no `wrangler.toml` e `npx wrangler deploy`: só o modelo sai sem código (Treino e casos continuam pedindo), e a tela "Tem fratura?" deixa de pedir o código. Para fechar, `"nao"` e deploy de novo. Aberto desde 03/12/2026, a pedido do responsável, para teste; o modelo foi treinado com o MURA, de uso só em pesquisa.
+**Tem fratura?** A triagem "Tem fratura?" (segunda opinião para o residente, em qualquer região, com o modelo do projeto no aparelho) virou um app separado e saiu deste. Este servidor não entrega mais modelo (`/api/modelo/*` responde 404) e recusa o pedido de triagem à IA.
 
 **Casos só do administrador (MURA).** O termo do MURA não deixa repassar as imagens, então os estudos do MURA entram com `--restrito`: só o código de administrador os lista, abre e responde; para os leitores eles não existem. Cada estudo tem várias imagens (AP, perfil, axilar), guardadas juntas num valor só do KV (uma gravação por caso, por causa do limite diário de gravações do plano gratuito); o app mostra os botões "Imagem 1", "Imagem 2"... Lotes com `ml/lote_mura_leitura.py` (300 estudos por vez, na ordem da nota do detector) e envio com `base_externa.py para-cloudflare <lote> --nome "MURA (Stanford)" --restrito`. Lote 1 (MUR-0001 a MUR-0300, 779 imagens) enviado em 01/12/2026.
 
@@ -60,7 +60,7 @@ A tela Treino não precisa da chave da IA: dá para publicar só com os códigos
     npm run teste                       testes do servidor (casos, IA e tela Treino), com IA, D1 e KV simulados
     node teste_local.mjs --serve        o site e o servidor em http://localhost:8770 (códigos de teste no próprio arquivo)
 
-Para o servidor de teste ficar como o publicado: `SEM_IA=1` tira a chave da IA e `MODELO=<execucoes>/tem_fratura_v2/onnx` põe o modelo de verdade no KV de teste (no PowerShell, `$env:SEM_IA='1'; $env:MODELO='...'; node teste_local.mjs --serve`).
+Para o servidor de teste ficar como o publicado: `SEM_IA=1` tira a chave da IA (no PowerShell, `$env:SEM_IA='1'; node teste_local.mjs --serve`).
 
 Também foi conferido no simulador oficial da Cloudflare (`npx wrangler dev`) e com `npx wrangler deploy --dry-run`. A tela Treino foi conferida no simulador com os 239 casos carregados pelo `kv bulk put --local` e `d1 execute --local`: entrada com código, resposta, retomada e `base_externa.py baixar --local`.
 

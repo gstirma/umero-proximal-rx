@@ -3,19 +3,19 @@
 // O site (pasta docs/) é servido como arquivos estáticos. Este código atende só os endereços /api/:
 //   GET  /api/estado          o que este servidor oferece (sem código)
 //   POST /api/entrar          confere o código de acesso
-//   POST /api/sugestao        foto + etapa -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app);
-//                             com tipo "triagem", região e idade: a leitura da tela "Tem fratura?"
+//   POST /api/sugestao        foto + etapa + semIdentificacao: true -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app);
+//                             sem a declaração de que a foto não identifica o paciente: 400 "sem_declaracao", e nada vai à IA;
+//                             pedido com "tipo" (o antigo "triagem" da tela "Tem fratura?"): 400, e nada vai à IA
 //   POST /api/casos/salvar    grava um caso: dados no D1, imagens no KV
 //   POST /api/casos/listar    casos de quem pediu (o administrador vê todos)
 //   POST /api/casos/abrir     um caso com as imagens
 //   POST /api/casos/apagar
 //   POST /api/casos/marcar    marca casos como exportados para o banco do HD
-//   POST /api/treino/lista    casos de treino (bases externas) e as respostas de quem pediu
+//   POST /api/treino/lista    casos de treino (bases externas), na ordem sorteada para quem pediu, e as respostas dele
 //   POST /api/treino/imagem   a imagem de um caso de treino
-//   POST /api/treino/responder grava a classificação de quem pediu para um caso de treino
+//   POST /api/treino/responder grava a classificação de quem pediu para um caso de treino; a resposta anterior fica no histórico
 //   POST /api/treino/respostas todas as respostas (administrador) ou as suas, no formato da tela Treino
-//   POST /api/modelo/info      dados do modelo que roda no aparelho (tamanho, partes, corte)
-//   POST /api/modelo/parte     um pedaço do arquivo do modelo (resposta binária)
+// A triagem "Tem fratura?" virou um app separado: este servidor não entrega mais modelo (/api/modelo/* responde 404).
 // O código de acesso vai sempre no corpo do pedido, nunca no endereço.
 // Os casos de treino entram pelo wrangler (tools/base_externa.py para-cloudflare), não por este código.
 //
@@ -25,12 +25,11 @@
 // Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2, iaPerguntaTriagem, TRIAGEM_REGIOES, VERSAO, treinoLeitura, treinoFalta } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
 const ESFORCOS = ["low", "medium", "high"];
-const IDADES = ["crianca", "adulto", "idoso"];
 const MAX_IMAGEM = 4_000_000; // caracteres de base64, cerca de 3 MB de JPEG
 const MAX_PEDIDO = 25_000_000;
 const RE_ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -40,6 +39,11 @@ const RE_TREINO = /^[A-Z]{2,5}-\d{4}$/;
 // tabelas dos casos de treino; as mesmas vão no começo do .sql de tools/base_externa.py para-cloudflare
 // vistas: quantas imagens o caso tem; pacote = 1: as imagens vão juntas num valor só do KV (ver desempacota);
 // restrito = 1: só o administrador vê (por exemplo, o MURA, cujo termo não deixa repassar as imagens)
+// Esquema 2 da leitura (app 0.21), sem mudar as tabelas: a coluna leitura (JSON) guarda a resposta que vale, com "esquema", "rodada" e
+// "segundos", e dentro dela "historico", a lista das respostas anteriores do mesmo leitor para o mesmo caso (nada é apagado).
+// Respostas do esquema 1 continuam legíveis e ficam como foram gravadas. Lote cego: obs começa com "[cego]" (ver treinoLista).
+const MARCA_CEGO = "[cego]";
+const MAX_HISTORICO = 20;
 const SQL_TREINO = [
   "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT, " +
     "vistas INTEGER NOT NULL DEFAULT 1, pacote INTEGER NOT NULL DEFAULT 0, restrito INTEGER NOT NULL DEFAULT 0)",
@@ -89,7 +93,9 @@ async function quem(env, codigo) {
 }
 
 /* ---------- utilidades ---------- */
+// base64 -> bytes pelo decodificador nativo, que lança erro em caractere inválido
 function deBase64(b64) {
+  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(b64);
   const s = atob(b64);
   const a = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
@@ -98,6 +104,7 @@ function deBase64(b64) {
 
 function paraBase64(buf) {
   const a = new Uint8Array(buf);
+  if (typeof a.toBase64 === "function") return a.toBase64();
   let s = "";
   for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
   return btoa(s);
@@ -114,6 +121,18 @@ function lerJson(t, padrao) {
 
 function imagemValida(b) {
   return typeof b === "string" && b.length > 1000 && b.length <= MAX_IMAGEM && RE_JPEG64.test(b);
+}
+
+// Imagem de um caso: confere o tamanho e o começo ("/9j/"), decodifica e confere os 3 primeiros bytes do JPEG. Devolve os bytes, ou null.
+// Não passa expressão regular pela imagem inteira (era a maior parte do tempo de CPU do salvar); caractere inválido quem recusa é o decodificador.
+function jpegDoPedido(b) {
+  if (typeof b !== "string" || b.length <= 1000 || b.length > MAX_IMAGEM || !b.startsWith("/9j/")) return null;
+  try {
+    const a = deBase64(b);
+    return a.length > 3 && a[0] === 0xff && a[1] === 0xd8 && a[2] === 0xff ? a : null;
+  } catch {
+    return null;
+  }
 }
 
 function texto(x, n) {
@@ -167,20 +186,25 @@ async function salvar(env, q, p) {
   const dados = JSON.stringify(c.dados);
   if (dados.length > 1_000_000) return [413, { ok: false, erro: "grande_demais" }];
   const novas = p.imagens && typeof p.imagens === "object" ? p.imagens : {};
-  for (const v of VISTAS) if (novas[v] != null && !imagemValida(novas[v])) return [400, { ok: false, erro: "pedido_invalido" }];
+  const bytes = {};   // tudo é decodificado e conferido antes de qualquer gravação
+  for (const v of VISTAS) {
+    if (novas[v] == null) continue;
+    bytes[v] = jpegDoPedido(novas[v]);
+    if (!bytes[v]) return [400, { ok: false, erro: "pedido_invalido" }];
+  }
   const mini = typeof c.mini === "string" && c.mini.startsWith("data:image/jpeg;base64,") && c.mini.length <= 80_000 ? c.mini : null;
 
   await preparaBanco(env);
   const atual = await env.DB.prepare("SELECT dono, imagens FROM casos WHERE id = ?").bind(c.id).first();
   if (atual && atual.dono !== q.nome && !q.admin) return [403, { ok: false, erro: "proibido" }];
-  if (!atual && !VISTAS.some((v) => novas[v])) return [400, { ok: false, erro: "sem_imagem" }];
+  if (!atual && !VISTAS.some((v) => bytes[v])) return [400, { ok: false, erro: "sem_imagem" }];
 
   const imagens = atual ? lerJson(atual.imagens, {}) : {};
   const velhas = [];
   for (const v of VISTAS) {
-    if (!novas[v]) continue;
+    if (!bytes[v]) continue;
     const chave = `img/${c.id}/${v}/${crypto.randomUUID()}`;
-    await env.FOTOS.put(chave, deBase64(novas[v]));
+    await env.FOTOS.put(chave, bytes[v]);
     if (imagens[v]) velhas.push(imagens[v]);
     imagens[v] = chave;
   }
@@ -243,14 +267,33 @@ async function marcar(env, q, p) {
 }
 
 /* ---------- casos de treino: cada leitor classifica os mesmos casos ---------- */
+// respostas anteriores guardadas dentro da coluna leitura
+function historicoDe(o) {
+  return (o && Array.isArray(o.historico) ? o.historico : []).filter((h) => h && typeof h === "object" && h.leitura && typeof h.leitura === "object")
+    .slice(-MAX_HISTORICO).map((h) => ({ leitura: treinoLeitura(h.leitura), alterado: texto(h.alterado, 40) }));
+}
+
+// duas leituras iguais, sem contar o tempo gasto
+function mesmaLeitura(a, b) {
+  return JSON.stringify({ ...a, segundos: null }) === JSON.stringify({ ...b, segundos: null });
+}
+
 async function treinoLista(env, q) {
   await preparaBanco(env);
   const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura, vistas FROM treino_casos WHERE restrito = 0 OR ? = 1 ORDER BY codigo LIMIT 5000").bind(q.admin ? 1 : 0).all();
   const r = await env.DB.prepare("SELECT caso, leitura, conferido, alterado FROM treino_respostas WHERE leitor = ?").bind(q.nome).all();
+  // Ordem sorteada para cada leitor (semente: leitor, base e código), a mesma conta do app: a ordem dos códigos deixava ver a classe da base.
+  // Lote cego: a observação (que pode trazer o rótulo da origem ou a nota do modelo) e o nome da base não saem do servidor.
+  const casos = treinoOrdem(c.results || [], q.nome).map((x) => {
+    const cego = String(x.obs || "").startsWith(MARCA_CEGO);
+    return { codigo: x.codigo, base: cego ? "" : x.base || "", obs: cego ? "" : x.obs || "", largura: x.largura || 0, altura: x.altura || 0, vistas: Math.max(1, x.vistas || 1), cego };
+  });
   return [200, {
-    ok: true, leitor: q.nome,
-    casos: (c.results || []).map((x) => ({ codigo: x.codigo, base: x.base || "", obs: x.obs || "", largura: x.largura || 0, altura: x.altura || 0, vistas: Math.max(1, x.vistas || 1) })),
-    respostas: (r.results || []).map((x) => ({ caso: x.caso, leitura: treinoLeitura(lerJson(x.leitura, {})), conferido: x.conferido === 1, alterado: x.alterado || null })),
+    ok: true, leitor: q.nome, casos,
+    respostas: (r.results || []).map((x) => {
+      const o = lerJson(x.leitura, {});
+      return { caso: x.caso, leitura: treinoLeitura(o), conferido: x.conferido === 1, alterado: x.alterado || null, historico: historicoDe(o) };
+    }),
   }];
 }
 
@@ -297,12 +340,21 @@ async function treinoResponder(env, q, p) {
   if (conferido && treinoFalta(l).length) return [400, { ok: false, erro: "incompleto" }];
   const x = await casoTreino(env, q, p.caso);
   if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  // A resposta nova não apaga a antiga: a que já valia (conferida) e é diferente vai para o histórico, dentro da mesma coluna.
+  const atual = await env.DB.prepare("SELECT leitura, conferido, alterado FROM treino_respostas WHERE caso = ? AND leitor = ?").bind(p.caso, q.nome).first();
+  let historico = [];
+  if (atual) {
+    const o = lerJson(atual.leitura, {});
+    const velha = treinoLeitura(o);
+    historico = historicoDe(o);
+    if (atual.conferido === 1 && !mesmaLeitura(velha, l)) historico.push({ leitura: velha, alterado: atual.alterado || null });
+  }
   const agora = new Date().toISOString();
   await env.DB.prepare(
     "INSERT INTO treino_respostas (caso, leitor, leitura, conferido, alterado) VALUES (?, ?, ?, ?, ?) " +
     "ON CONFLICT (caso, leitor) DO UPDATE SET leitura = excluded.leitura, conferido = excluded.conferido, alterado = excluded.alterado",
-  ).bind(p.caso, q.nome, JSON.stringify(l), conferido ? 1 : 0, agora).run();
-  return [200, { ok: true, alterado: agora }];
+  ).bind(p.caso, q.nome, JSON.stringify({ ...l, historico: historico.slice(-MAX_HISTORICO) }), conferido ? 1 : 0, agora).run();
+  return [200, { ok: true, alterado: agora, anteriores: historico.length }];
 }
 
 async function treinoRespostas(env, q) {
@@ -313,40 +365,23 @@ async function treinoRespostas(env, q) {
   const r = await (q.admin ? st : st.bind(q.nome)).all();
   return [200, {
     ok: true, app: "umero-proximal-rx", tipo: "treino", versao: VERSAO, exportado: new Date().toISOString(),
-    itens: (r.results || []).map((x) => ({ codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(lerJson(x.leitura, {})) })),
+    itens: (r.results || []).map((x) => {
+      const o = lerJson(x.leitura, {});
+      return { codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(o), historico: historicoDe(o) };
+    }),
   }];
-}
-
-/* ---------- modelos que rodam no aparelho (tela "Tem fratura?") ---------- */
-// O arquivo do modelo fica no KV em partes (o KV aceita até 25 MiB por valor): modelo/<nome>/info e modelo/<nome>/parte1, parte2...
-// Só sai para quem tem código: o modelo foi treinado com bases que não permitem distribuição livre.
-const RE_MODELO = /^[a-z0-9_]{1,40}$/;
-
-async function modeloInfo(env, p) {
-  const nome = typeof p.nome === "string" ? p.nome : "";
-  if (!RE_MODELO.test(nome)) return [400, { ok: false, erro: "pedido_invalido" }];
-  const info = lerJson(await env.FOTOS.get(`modelo/${nome}/info`), null);
-  if (!info || typeof info !== "object") return [404, { ok: false, erro: "nao_encontrado" }];
-  return [200, { ok: true, info }];
-}
-
-async function modeloParte(env, p) {
-  const nome = typeof p.nome === "string" ? p.nome : "";
-  if (!RE_MODELO.test(nome) || !Number.isInteger(p.parte) || p.parte < 1 || p.parte > 20) return null;
-  return env.FOTOS.get(`modelo/${nome}/parte${p.parte}`, { type: "arrayBuffer" });
 }
 
 /* ---------- sugestão da IA ---------- */
 async function sugestao(env, p) {
+  // Só há a pergunta do úmero proximal. Pedido com "tipo" (o "triagem" da tela "Tem fratura?", que virou app separado) é recusado sem chamar a IA.
+  if (p.tipo !== undefined) return [400, { ok: false, erro: "pedido_invalido" }];
   if (!env.ANTHROPIC_API_KEY) return [503, { ok: false, erro: "indisponivel" }];
-  let pergunta;
-  if (p.tipo === "triagem") {
-    if (!TRIAGEM_REGIOES.includes(p.regiao) || !IDADES.includes(p.idade) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
-    pergunta = iaPerguntaTriagem(p.regiao, p.idade);
-  } else {
-    if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
-    pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
-  }
+  // A foto só segue para a IA com a declaração de que não identifica o paciente. Falha fechada, sem
+  // janela para o app antigo: sem a declaração, nada é enviado à IA.
+  if (p.semIdentificacao !== true) return [400, { ok: false, erro: "sem_declaracao", mensagem: "Atualize o app (feche e abra de novo) e marque que as imagens não mostram nome, registro nem data de nascimento do paciente antes de pedir a sugestão da IA." }];
+  if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
+  const pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
   try {
     // Se o modelo principal recusar o pedido, a própria API tenta de novo num modelo substituto (fallbacks).
@@ -379,21 +414,19 @@ async function sugestao(env, p) {
 }
 
 /* ---------- entrada ---------- */
-/* MODELO_ABERTO = "sim" no wrangler.toml: o modelo do aparelho sai sem código (só ele; o resto continua pedindo código) */
-const modeloAberto = (env) => /^(1|sim|true)$/i.test(String(env.MODELO_ABERTO || "").trim());
-
 export default {
   async fetch(req, env) {
     const rota = new URL(req.url).pathname.replace(/\/+$/, "");
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cabecalhos(req, env) });
     const temBanco = Boolean(env.DB && env.FOTOS);
     if (rota === "/api/estado" && req.method === "GET") {
-      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco, modelo_aberto: modeloAberto(env) });
+      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco });
     }
     if (!rota.startsWith("/api/") && rota !== "/sugestao") {
       return env.ASSETS ? env.ASSETS.fetch(req) : responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
     }
-    if (req.method !== "POST") return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+    // /api/modelo/*: o modelo do "Tem fratura?" saiu deste servidor (virou app separado); 404 com ou sem código
+    if (req.method !== "POST" || rota.startsWith("/api/modelo/")) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
     if (Number(req.headers.get("Content-Length") || 0) > MAX_PEDIDO) return responde(req, env, 413, { ok: false, erro: "grande_demais" });
     if (!entradas(env.CODIGOS).length && !entradas(env.CODIGO_ADMIN).length) return responde(req, env, 503, { ok: false, erro: "indisponivel" });
 
@@ -405,24 +438,11 @@ export default {
     }
     if (!p || typeof p !== "object") return responde(req, env, 400, { ok: false, erro: "pedido_invalido" });
     const q = await quem(env, p.codigo);
-    const livre = (rota === "/api/modelo/info" || rota === "/api/modelo/parte") && modeloAberto(env);
-    if (!q && !livre) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
+    if (!q) return responde(req, env, 401, { ok: false, erro: "codigo_invalido" });
 
-    if (rota === "/api/modelo/parte") {   // resposta binária: o pedaço do arquivo do modelo
-      try {
-        const b = temBanco ? await modeloParte(env, p) : null;
-        if (!b) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
-        const h = cabecalhos(req, env);
-        h["Content-Type"] = "application/octet-stream";
-        return new Response(b, { status: 200, headers: h });
-      } catch {
-        return responde(req, env, 500, { ok: false, erro: "indisponivel" });
-      }
-    }
     let r;
     try {
       if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
-      else if (rota === "/api/modelo/info") r = temBanco ? await modeloInfo(env, p) : [503, { ok: false, erro: "indisponivel" }];
       else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p);
       else if ((rota.startsWith("/api/casos/") || rota.startsWith("/api/treino/")) && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
       else if (rota === "/api/treino/lista") r = await treinoLista(env, q);

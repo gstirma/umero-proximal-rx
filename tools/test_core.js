@@ -28,12 +28,16 @@ chk('perfil angulação ~30, ápice anterior', near(ms.pfAng, 30, 0.2) && ms.pfA
 chk('perfil translação ~17,7%', near(ms.pfTranslPct, 17.7, 0.3), ms.pfTranslPct.toFixed(2));
 
 // --- AP construído, direito e esquerdo
-function buildAP(theta, mirror) {
-  const t = theta * Math.PI / 180, sx = mirror ? -1 : 1;
-  const h = { x: Math.sin(t) * sx, y: Math.cos(t) }, n = { x: -h.y * sx, y: h.x * sx };
-  const N = { x: 500 + 20 * sx, y: 400 }, a = 140;
-  return { H1: { x: N.x - n.x * a * sx, y: N.y - n.y * a * sx }, H2: { x: N.x + n.x * a * sx, y: N.y + n.y * a * sx }, H3: { x: N.x + h.x * 100, y: N.y + h.y * 100 },
-    P1: { x: 500 - 70 * sx, y: 700 }, P2: { x: 500 + 70 * sx, y: 700 }, X1: { x: 500 - 68 * sx, y: 1000 }, X2: { x: 500 - 48 * sx, y: 1000 }, X3: { x: 500 + 48 * sx, y: 1000 }, X4: { x: 500 + 68 * sx, y: 1000 } };
+// O espelhado é o mesmo desenho refletido em x = 500 (ombro esquerdo). Até a 0.20 este construtor trocava H1 e H2 no espelhado,
+// o que o ângulo sem sinal não percebia; a 0.21 recusa essa troca (teste mais abaixo).
+function buildAP(theta, mirror, flecha) {
+  const t = theta * Math.PI / 180;
+  const h = { x: Math.sin(t), y: Math.cos(t) }, n = { x: -h.y, y: h.x };   // h: da corda H1-H2 para o ápice; n: de H1 (superior) para H2 (inferior)
+  const N = { x: 520, y: 400 }, a = 140;
+  const p = { H1: { x: N.x - n.x * a, y: N.y - n.y * a }, H2: { x: N.x + n.x * a, y: N.y + n.y * a }, H3: { x: N.x + h.x * (flecha || 100), y: N.y + h.y * (flecha || 100) },
+    P1: { x: 430, y: 700 }, P2: { x: 570, y: 700 }, X1: { x: 432, y: 1000 }, X2: { x: 452, y: 1000 }, X3: { x: 548, y: 1000 }, X4: { x: 568, y: 1000 } };
+  if (mirror) for (const k in p) p[k] = { x: 1000 - p[k].x, y: p[k].y };
+  return p;
 }
 for (const [th, mir] of [[135, false], [135, true], [95, false], [160, true], [80, false]]) {
   const r = C.computeMeasures(buildAP(th, mir), {});
@@ -73,7 +77,7 @@ r = ev(Object.assign({}, ms, { pfTranslPct: 120 }), {}, { idade: 70 });
 chk('70 anos, sem contato só no perfil -> exceção', r.level === 'warn' && r.fired.includes('R05') && r.fired.includes('R19'), r.title);
 r = ev({ nsa: 134, translPct: 5, pfAng: 52 }, { fx_tm: false }, { idade: 45 });
 chk('45 anos, só angulação no perfil 52° -> discutir cirurgia', r.level === 'warn' && r.desvio.join() === 'angulação no perfil' && r.fired.includes('R23'), r.title + ' | ' + r.desvio.join(','));
-r = ev({ nsa: 134, translPct: 5, pfAng: 20 }, { fx_tm: false }, { idade: 45 });
+r = ev({ nsa: 134, translPct: 5, pfAng: 20 }, { fx_tm: false, rot: 'neutra' }, { idade: 45 });   // AP em neutro: sem a posição informada, 134° não exclui varo (WP3)
 chk('45 anos sem desvio -> não operatório', r.level === 'ok' && r.fired.includes('R13c') && r.fired.includes('R20'), r.level);
 r = ev(ms, { v_y: false }, { idade: 72 });
 chk('só AP -> pede perfil ou axilar', r.fired.includes('R04') && !r.fired.includes('R04c'), r.fired.filter(x => x.startsWith('R04')).join(','));
@@ -237,15 +241,20 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   const rg = C.regioesSaida([{ v: 'ap', t: 'cc', x1: 1, y1: 2, x2: 30, y2: 40, sug: true }, { v: 'ap', t: 'tm', x1: 1, y1: 2, x2: 30, y2: 40 }]), volta = C.regioesEntrada(rg);
   chk('caixa: a sugerida pela IA leva a marca de origem, ida e volta', rg[0].origem === 'ia' && rg[1].origem === undefined && volta[0].sug === true && volta[1].sug === false, JSON.stringify(rg.map(r => r.origem || '-')));
 }
-// --- tela "Tem fratura?"
+// --- a triagem "Tem fratura?" virou app separado: nada dela fica neste app
 {
-  const p = C.iaPerguntaTriagem('punho', 'crianca'), q = C.iaPerguntaTriagem('xx', 'yy');
-  chk('Tem fratura?: a pergunta leva a região, a idade e o que passa despercebido', p.includes('Região informada: Punho') && p.includes('Escafoide') && p.includes('Fise') && p.includes('"fratura": "sim" | "nao" | "duvida"'), p.length + ' caracteres');
-  chk('Tem fratura?: região ou idade desconhecida vira "outra região" e adulto', q.includes('Região informada: Outra região') && q.includes('Paciente: adulto'), 'ok');
-  chk('Tem fratura?: toda região tem nome e lista', C.TRIAGEM_REGIOES.length === 16 && C.TRIAGEM_REGIOES.every(r => r.id && r.nome && Array.isArray(r.conferir)) && C.TRIAGEM_REGRAS.length === 5, C.TRIAGEM_REGIOES.map(r => r.id).join(','));
-  const l = C.iaLeTriagem({ fratura: 'sim', qualidade: 'otima', achados: [{ tipo: 'fratura', descricao: ' traço  no escafoide ', caixa: [100, 100, 300, 300], confianca: 1.7 }, { tipo: 'x', descricao: '', caixa: [1, 2] }, { descricao: 'derrame' }, 'lixo'], conferir: ['a', '', 3, 'b', 'c', 'd', 'e'], incidencias_a_mais: 'x' }, 1000, 2000);
-  chk('Tem fratura?: leitura da resposta em pixels, com limpeza', l.fratura === 'sim' && l.qualidade === null && l.achados.length === 2 && l.achados[0].descricao === 'traço no escafoide' && l.achados[0].caixa.y2 === 600 && l.achados[0].conf === 1 && l.achados[1].tipo === 'outro' && l.achados[1].caixa === null && l.conferir.length === 4 && l.incidencias.length === 0, JSON.stringify(l.achados[0]));
-  chk('Tem fratura?: resposta que não é radiografia', C.iaLeTriagem({ radiografia: false }, 10, 10).radiografia === false && C.iaLeTriagem(null, 10, 10).radiografia === true, 'ok');
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const core = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
+  chk('sem "Tem fratura?": nem a seção, nem o botão, nem o código de acesso próprio, nem a lista por região',
+    !/id="p-triagem"/.test(html) && !/id="mdTriagem"/.test(html) && !/id="trCod"/.test(html) && !/id="trCheck"/.test(html) && !/data-tab="triagem"/.test(html) && !/O que mais passa despercebido/.test(html), 'seção removida');
+  chk('sem "Tem fratura?": nada de onnxruntime, jsDelivr, modelo baixado em partes ou /api/modelo',
+    !/onnxruntime|jsdelivr|ort\.wasm|InferenceSession|\/api\/modelo|modelo_aberto|modeloAberto|indexedDB\.open\('uprx-modelos'/i.test(html), 'sem modelo');
+  chk('sem "Tem fratura?": nenhuma função tr*, nenhum TR/MOD e nenhum pedido "triagem" à IA',
+    !/\bfunction tr[A-Z]|\bvar (TR|MOD|TR_COR|TR_TIPO)\b|\$\('tr[A-Z]|tipo: 'triagem'|go\('triagem'\)/.test(ui) && !/TRIAGEM|iaPerguntaTriagem|iaLeTriagem|regiaoTriagem/.test(core) && C.iaPerguntaTriagem === undefined && C.TRIAGEM_REGIOES === undefined, 'sem tr*');
+  chk('#fratura não é mais tela: cai na Imagem do úmero proximal, com a linha avisando que virou app separado (sem endereço)',
+    C.abaDoEndereco('#fratura', null) === 'pontos' && C.abaEndereco('triagem') === '' && /<p class="hint" id="avisoFratura" role="status" hidden>A triagem "Tem fratura\?" virou um app separado\.<\/p>/.test(html) &&
+    !/avisoFratura"[^>]*>[^<]*(https?:|www\.|\.io|\.dev)/.test(html) && ui.includes("function avisoFratura() { $('avisoFratura').hidden = false; go('pontos', true); }") && ui.includes("if (location.hash === '#fratura') avisoFratura();"), C.abaDoEndereco('#fratura', null));
+  chk('sem "Tem fratura?": o que ela guardava no aparelho é apagado', ui.includes("localStorage.removeItem('uprx-triagem')") && ui.includes("indexedDB.deleteDatabase('uprx-modelos')"), 'limpeza');
 }
 // --- tela Treino: base externa separada do banco do serviço
 {
@@ -272,8 +281,595 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('Treino: lote sem classe da base chega sem pré-marcação', semClasse[0].classeBase === null && C.treinoPreenche(semClasse[0].classeBase).fratura === null, JSON.stringify(C.treinoPreenche(null)));
 }
 chk('Treino: código MUR (MURA) também é caso de treino', C.ehTreino({ codigo: 'MUR-0001' }) && !C.ehTreino({ codigo: 'MURA-1' }), 'ok');
-chk('versão do app',C.VERSAO === '0.20', C.VERSAO);
 
-chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
-console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
-if (fail) process.exitCode = 1;
+// --- 0.21 (WP5): formulário da tela Treino no esquema 2, ordem sorteada por leitor, lote cego, releitura e histórico
+try {
+  const cods = [];
+  for (let i = 1; i <= 239; i++) cods.push({ codigo: 'RBF-' + String(i).padStart(4, '0') });
+  for (let i = 1; i <= 20; i++) cods.push({ codigo: 'MUR-' + String(i).padStart(4, '0') });
+  const o1 = C.treinoOrdem(cods, 'leitor01').map(x => x.codigo), o1b = C.treinoOrdem(cods.slice().reverse(), 'leitor01').map(x => x.codigo), o2 = C.treinoOrdem(cods, 'leitor02').map(x => x.codigo);
+  const rbf = o1.filter(c => c.startsWith('RBF')), nosPrimeiros = rbf.slice(0, 104).filter(c => +c.slice(4) <= 104).length;
+  chk('Treino 0.21: a ordem é sorteada (os 104 primeiros códigos não ficam juntos no começo da fila)', o1.length === 259 && rbf.join() !== rbf.slice().sort().join() && nosPrimeiros > 25 && nosPrimeiros < 65, nosPrimeiros + ' dos 104 primeiros códigos nas 104 primeiras posições');
+  chk('Treino 0.21: a ordem é a mesma para o mesmo leitor (releitura comparável) e outra para outro leitor', o1.join() === o1b.join() && o1.join() !== o2.join() && o1.slice().sort().join() === o2.slice().sort().join(), o1.slice(20, 24).join(',') + ' | ' + o2.slice(20, 24).join(','));
+  chk('Treino 0.21: MURA e RBF em filas separadas', o1.slice(0, 20).every(c => c.startsWith('MUR')) && o1.slice(20).every(c => c.startsWith('RBF')), o1.slice(18, 22).join(','));
+  const comLote = C.treinoOrdem(cods.map(c => ({ codigo: c.codigo, lote: 'RBF-lote2' })), 'leitor01').map(x => x.codigo);
+  chk('Treino 0.21: o lote entra na semente da ordem', comLote.join() !== o1.join() && comLote.slice().sort().join() === o1.slice().sort().join(), comLote.slice(20, 23).join(','));
+  chk('Treino 0.21: semente estável (o mesmo número em qualquer aparelho)', C.treinoHash('leitor01|RBF|RBF-0001') === C.treinoHash('leitor01|RBF|RBF-0001') && C.treinoHash('a') !== C.treinoHash('b') && C.treinoHash('') === (C.treinoHash('') >>> 0), C.treinoHash('leitor01|RBF|RBF-0001'));
+
+  const E = C.TREINO_ESQUEMA;
+  const a = C.treinoLeitura({ esquema: E, fratura: 'sim', tracos: ['tm', 'zz'], cominuicao: true, lux: 'nao_avaliavel', antiga: true, foraUP: 'sim', incid: ['ap', 'xx', 'axilar'], segundos: 41.4, rodada: 2 });
+  chk('Treino 0.21: leitura no esquema 2, com a versão do esquema gravada', E === 2 && a.esquema === 2 && a.fratura === 'sim' && a.tracos.join() === 'tm' && a.cominuicao === true && a.lux === 'nao_avaliavel' && a.antiga === true && a.foraUP === false && a.sintese === false && a.incid.join('|') === 'ap||axilar' && a.segundos === 41 && a.rodada === 2 && a.partes === null && a.descartar === false, JSON.stringify(a));
+  chk('Treino 0.21: luxação "não avaliável" existe e completa a leitura; Neer é opcional', C.TREINO_LUX.some(x => x.id === 'nao_avaliavel' && /Não avaliável nestas incidências/.test(x.nome)) && C.treinoFalta({ esquema: E, fratura: 'sim', tracos: ['cc'], lux: 'nao_avaliavel' }).length === 0 && C.treinoFalta({ esquema: E, fratura: 'nao', lux: 'nao' }).length === 0, C.treinoFalta({ esquema: E, fratura: 'sim', tracos: ['cc'], lux: 'nao_avaliavel' }).join('|') || 'completa');
+  chk('Treino 0.21: "dúvida" na fratura é aceita, com ou sem traço', C.treinoLeitura({ esquema: E, fratura: 'duvida', tracos: ['cc'], partes: '2' }).tracos.join() === 'cc' && C.treinoLeitura({ esquema: E, fratura: 'duvida', partes: '2' }).partes === null && C.treinoFalta({ esquema: E, fratura: 'duvida', lux: 'nao' }).length === 0, 'duvida');
+  chk('Treino 0.21: sem fratura, sem traço e sem luxação continuam faltando', C.treinoFalta({ esquema: E }).join('|') === 'se há fratura|a luxação' && C.treinoFalta({ esquema: E, fratura: 'sim', lux: 'nao' }).join('|') === 'quais partes estão fraturadas', C.treinoFalta({ esquema: E }).join(' | '));
+  const m = C.treinoLeitura({ esquema: E, motivo: 'sintese', fratura: 'sim', tracos: ['cc'], lux: 'nao' });
+  chk('Treino 0.21: o motivo que exclui não apaga o resto da leitura e guarda o material de síntese', m.descartar === true && m.motivo === 'sintese' && m.sintese === true && m.fratura === 'sim' && m.tracos.join() === 'cc' && C.treinoFalta({ esquema: E, motivo: 'ilegivel' }).length === 0, JSON.stringify(m));
+  chk('Treino 0.21: cinco motivos; quatro excluem e "outra doença" é negativo que vale', C.TREINO_MOTIVOS.map(x => x.id).join() === 'sintese,crianca,nao_ombro,ilegivel,outra_doenca' && C.TREINO_MOTIVOS.filter(x => x.exclui).length === 4 && !C.treinoExclui('outra_doenca') && C.treinoExclui('crianca') && C.treinoLeitura({ esquema: E, motivo: 'outra_doenca', fratura: 'nao', lux: 'nao' }).descartar === false && C.treinoFalta({ esquema: E, motivo: 'outra_doenca', fratura: 'nao', lux: 'nao' }).length === 0, C.TREINO_MOTIVOS.map(x => x.nome).join(' | '));
+  chk('Treino 0.21: "outra doença, sem fratura" com fratura marcada pede revisão', C.treinoFalta({ esquema: E, motivo: 'outra_doenca', fratura: 'sim', tracos: ['cc'], lux: 'nao' }).length === 1, C.treinoFalta({ esquema: E, motivo: 'outra_doenca', fratura: 'sim', tracos: ['cc'], lux: 'nao' }).join('|'));
+  const v1 = C.treinoLeitura({ fratura: 'sim', partes: '3', tracos: ['cc'], lux: 'nao', descartar: false });
+  const f1 = C.treinoForm(v1), fd = C.treinoForm({ descartar: true });
+  chk('Treino 0.21: resposta do esquema 1 continua legível e fica como foi gravada', v1.esquema === 1 && v1.partes === '3' && !('motivo' in v1) && C.treinoFalta(v1).length === 0 && C.treinoFalta({ fratura: 'sim', tracos: ['cc'], lux: 'nao' }).join() === 'as partes de Neer', JSON.stringify(v1));
+  chk('Treino 0.21: resposta antiga abre no formulário novo; o "não serve" antigo pede o motivo', f1.esquema === 2 && f1.antigo === true && f1.fratura === 'sim' && f1.partes === '3' && f1.tracos.join() === 'cc' && f1.lux === 'nao' && fd.antigoDescartar === true && fd.motivo === null, JSON.stringify(fd));
+  chk('Treino 0.21: ponto de partida já sai no esquema 2', C.treinoPreenche('2').esquema === 2 && C.treinoPreenche(null).fratura === null && C.treinoPreenche(null).rodada === 1, JSON.stringify(C.treinoPreenche(null)));
+  chk('Treino 0.21: leituras iguais, sem contar o tempo', C.treinoIgual({ esquema: E, fratura: 'nao', lux: 'nao', segundos: 10 }, { esquema: E, fratura: 'nao', lux: 'nao', segundos: 90 }) && !C.treinoIgual({ esquema: E, fratura: 'nao', lux: 'nao' }, { esquema: E, fratura: 'nao', lux: 'anterior' }) && !C.treinoIgual({ fratura: 'nao', lux: 'nao' }, { esquema: E, fratura: 'nao', lux: 'nao' }), 'ok');
+  const h = C.treinoHistorico([{ leitura: { fratura: 'nao', lux: 'nao' }, alterado: '2026-11-01T00:00:00Z' }, null, { x: 1 }, { leitura: { esquema: E, fratura: 'sim', tracos: ['cc'], lux: 'nao' }, alterado: 5 }]);
+  chk('Treino 0.21: histórico guarda as respostas anteriores, limpas', h.length === 2 && h[0].leitura.esquema === 1 && h[0].alterado === '2026-11-01T00:00:00Z' && h[1].leitura.esquema === 2 && h[1].alterado === null && C.treinoHistorico(null).length === 0, JSON.stringify(h[0]));
+  const s2 = C.treinoSaida([{ codigo: 'RBF-0001', lote: 'RBF-lote1', conferido: true, alterado: '2026-12-20T00:00:00Z', leitura: { esquema: E, fratura: 'nao', lux: 'nao', rodada: 2 }, historico: [{ leitura: { esquema: E, fratura: 'sim', tracos: ['cc'], lux: 'nao' }, alterado: '2026-12-01T00:00:00Z' }], reler: false, rascunho: {}, img: 'x' }], '2026-12-20T00:00:00Z', 'leitor03');
+  chk('Treino 0.21: a exportação leva a versão do esquema, a rodada, o lote e as respostas anteriores', s2.esquema === 2 && s2.itens[0].leitura.esquema === 2 && s2.itens[0].leitura.rodada === 2 && s2.itens[0].lote === 'RBF-lote1' && s2.itens[0].historico.length === 1 && s2.itens[0].historico[0].leitura.fratura === 'sim' && !('rascunho' in s2.itens[0]) && !('img' in s2.itens[0]), JSON.stringify(s2.itens[0]).slice(0, 160));
+
+  const dia = 864e5, agora = Date.parse('2026-12-31T12:00:00Z');
+  const lidos = cods.slice(0, 239).map(c => ({ codigo: c.codigo, conferido: true, alterado: new Date(agora - 20 * dia).toISOString(), leitura: { esquema: E, fratura: 'nao', lux: 'nao' } }));
+  const rel = C.treinoReler(lidos, 'leitor01', agora), relB = C.treinoReler(lidos, 'leitor01', agora), relOutro = C.treinoReler(lidos, 'leitor02', agora);
+  chk('Treino 0.21: releitura cega de cerca de 1 em cada 10 casos, sorteada pela semente do leitor', C.TREINO_RELER.dias === 14 && C.TREINO_RELER.umEm === 10 && rel.length >= 12 && rel.length <= 38 && rel.join() === relB.join() && rel.join() !== relOutro.join(), rel.length + ' de 239');
+  const cedo = lidos.map(x => Object.assign({}, x, { alterado: new Date(agora - 13 * dia).toISOString() }));
+  const segunda = lidos.map(x => Object.assign({}, x, { leitura: { esquema: E, fratura: 'nao', lux: 'nao', rodada: 2 } }));
+  const naoConf = lidos.map(x => Object.assign({}, x, { conferido: false }));
+  chk('Treino 0.21: releitura só depois de 14 dias, só do que já foi classificado, e uma vez só', C.treinoReler(cedo, 'leitor01', agora).length === 0 && C.treinoReler(segunda, 'leitor01', agora).length === 0 && C.treinoReler(naoConf, 'leitor01', agora).length === 0 && C.treinoReler(lidos.map(x => Object.assign({}, x, { leitura: { fratura: 'nao', lux: 'nao' } })), 'leitor01', agora).join() === rel.join(), '0, 0, 0');
+
+  const img = 'data:image/jpeg;base64,/9j/AAAA';
+  const ce = C.treinoEntrada({ app: 'umero-proximal-rx', casos: [
+    { codigo: 'MUR-0001', dados: { treino: { base: 'MURA', classeBase: '2', obs: 'MURA, exame de ombro marcado como anormal por Stanford; nota 0,93', cego: true, lote: 'MUR-lote1' } }, imagens: { ap: img } },
+    { codigo: 'MUR-0002', dados: { treino: { base: 'MURA', classeBase: '2', obs: 'marcado como anormal', lote: 'MUR-lote1' } }, imagens: { ap: img } }] });
+  chk('Treino 0.21: lote cego não traz classe, observação nem base; o lote comum continua trazendo', ce[0].cego === true && ce[0].nota === '' && ce[0].classeBase === null && ce[0].base === '' && ce[0].lote === 'MUR-lote1' && !JSON.stringify(Object.assign({}, ce[0], { img: '' })).includes('Stanford') && ce[1].cego === false && ce[1].nota === 'marcado como anormal' && ce[1].classeBase === '2', JSON.stringify(Object.assign({}, ce[0], { img: '' })));
+  chk('Treino 0.21: leitores do modo arquivo em lista fechada, a mesma do servidor', C.TREINO_LEITORES.length === 10 && C.TREINO_LEITORES[0] === 'leitor01' && C.TREINO_LEITORES[9] === 'leitor10', C.TREINO_LEITORES.join(','));
+
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const tela = html.slice(html.indexOf('<div id="p-treino"'), html.indexOf('</section>', html.indexOf('<div id="p-treino"')));
+  chk('tela Treino: leitor em lista fechada; sem a caixa única "não serve"', /<select id="tnLeitor" class="toque">/.test(tela) && !/id="tnDescarta"/.test(html) && !ui.includes('tnDescarta') && ui.includes("C.TREINO_LEITORES.forEach(function (n) { $('tnLeitor').appendChild(el('option', { value: n, text: n })); });") && ui.includes("C.TREINO_LEITORES.indexOf($('tnLeitor').value) >= 0"), 'select');
+  chk('tela Treino: motivo, dúvida, luxação não avaliável, Neer opcional, campos novos e incidência', /name="tnMotivo" id="tnm_serve" value="serve" checked/.test(tela) && /id="tnfx_d" value="duvida"/.test(tela) && /Partes de Neer \(opcional\)/.test(tela) && /id="tnp_0" value=""/.test(tela) && /id="tnSintese"/.test(tela) && /id="tnAntiga"/.test(tela) && /id="tnFora"/.test(tela) && /Incidência desta imagem \(opcional\)/.test(tela) && ui.includes("'tnCom'") && ui.includes('C.TREINO_MOTIVOS.forEach') && ui.includes('C.TREINO_LUX.forEach') && ui.includes('C.TREINO_INCID.forEach'), 'formulário');
+  chk('tela Treino: controles do formulário com toque de 44 px', (tela.match(/class="seg toque"/g) || []).length === 5 && (tela.match(/class="checks toque"/g) || []).length === 2 && !/class="seg"/.test(tela) && html.includes('.checks.toque label{min-height:44px;align-items:center}') && html.includes('input.toque,select.toque{min-height:44px}'), (tela.match(/class="seg toque"/g) || []).length + ' grupos');
+  chk('tela Treino: a fila segue a ordem sorteada do leitor e não abre sem leitor escolhido', ui.includes('l = C.treinoOrdem(l, quem);') && ui.includes("if (l.length && !quem) {") && ui.includes("'Escolha quem está lendo para abrir os casos: a ordem é sorteada para cada leitor.'"), 'treinoOrdem');
+  chk('tela Treino: lote cego não mostra nada da origem do caso', ui.includes("(it.cego ? 'Lote cego: a leitura é sua, sem informação da origem do caso.'") && ui.includes("cego = c.cego === true || /^\\[cego\\]/.test(String(c.obs || ''))") && ui.includes("base: cego ? '' : String(c.base || '').slice(0, 80), nota: cego ? '' : String(c.obs || '').slice(0, 160)"), 'cego');
+  chk('tela Treino: a releitura abre em branco, e a resposta nova não apaga a antiga', ui.includes('var parte = it.reler ? (it.rascunho || C.treinoPreenche(null)) : it.leitura') && ui.includes('rel = C.treinoReler(l, quem, Date.now());') && ui.includes("it.historico = C.treinoHistorico((it.historico || []).concat([{ leitura: it.leitura, alterado: it.alterado }]))") && ui.includes('tnGuardaAntiga(it);\n    it.leitura = tnLe();'), 'releitura');
+  chk('tela Treino: grava os segundos por caso e a incidência de cada imagem', ui.includes('l.segundos = Math.min(7200, TN.seg0 + tnTempo());') && ui.includes("if (e.target && e.target.name === 'tnInc') TN.inc[TN.v] = radio('tnInc');") && ui.includes("TN.v = v; setRadio('tnInc', TN.inc[v] || null);"), 'segundos e incidência');
+  chk('tela Treino: continua sem innerHTML', !/innerHTML/.test(html), 'sem innerHTML');
+} catch (e) { chk('Treino 0.21: os testes do formulário novo rodam', false, e && e.message); }
+// --- 0.21: travas da caixa de conduta (auditoria de 06/12/2026, AC-1)
+{
+  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false };
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FX, f), c: Object.assign({ idade: null }, c) });
+  const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title;
+  let x = cx({ nsa: 130, translPct: 10 }, { lux: 'nao_avaliavel' }, { idade: 70 });
+  chk('caixa: 70 anos, luxação não avaliável -> falta excluir luxação, sem sugestão', x.estado === 'falta_luxacao' && x.level !== 'ok' && x.faltaLux.some(t => t.includes('axilar, Velpeau ou TC')), diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { v_y: false }, { idade: 70 });
+  chk('caixa: 70 anos, só o AP e "luxação: não" -> falta excluir luxação', x.estado === 'falta_luxacao' && x.level !== 'ok' && x.faltaLux.some(t => t.startsWith('Só com o AP')), diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { mec: true }, { idade: 70 });
+  chk('caixa: 70 anos, convulsão sem axilar -> falta excluir luxação', x.estado === 'falta_luxacao' && x.faltaLux.some(t => t.startsWith('Convulsão')), diz(x));
+  x = cx({ nsa: 130 }, { mec: true, v_y: false }, { idade: 30 });
+  chk('caixa: 30 anos, convulsão, só o AP -> falta excluir luxação, com os dois motivos', x.estado === 'falta_luxacao' && x.faltaLux.length === 2, diz(x) + ' | ' + x.faltaLux.length);
+  x = cx({ nsa: 130, translPct: 10 }, { mec: true, v_ax: true }, { idade: 70 });
+  chk('caixa: convulsão com axilar feito -> a trava sai', x.estado === 'padrao' && x.level === 'ok', diz(x));
+  x = cx({ nsa: 130, translPct: 10, axCentro: 128 }, { v_ax: true }, { idade: 70 });
+  chk('caixa: axilar com o centro a 128% e "luxação: não" -> falta excluir luxação', x.estado === 'falta_luxacao' && x.fired.includes('R40') && x.faltaLux.some(t => t.includes('128%')), diz(x));
+  x = cx({ nsa: 130, translPct: 10, axCentro: -12 }, { v_ax: true }, { idade: 45 });
+  chk('caixa: axilar com o centro antes do rebordo anterior -> falta excluir luxação', x.estado === 'falta_luxacao', diz(x));
+  x = cx({ nsa: 88, translPct: 60 }, {}, { idade: 62 });
+  chk('caixa: 62 anos, 88° e 60% (pseudartrose de 83,7%) -> âmbar, não verde', x.estado === 'alerta' && x.level === 'warn' && x.title === 'Padrão não operatório, com alerta' && x.alertas.length === 1 && x.alertas[0].includes('83,7%'), diz(x));
+  x = cx({ nsa: 88, translPct: 60 }, {}, { idade: 59 });
+  chk('caixa: mesmo caso aos 59 anos -> discutir cirurgia (regra dos consensos, não o alerta)', x.estado === 'discutir_cirurgia', diz(x));
+  x = cx({ nsa: 132 }, { partes: '3' }, { idade: 45 });
+  chk('caixa: 45 anos, 3 partes, só o ângulo medido -> faltam medidas, sem R13c', x.estado === 'sem_medidas' && x.level === 'na' && x.lead.includes('translação no AP') && !x.fired.includes('R13c'), diz(x));
+  x = cx({ nsa: 132, translPct: 8 }, { partes: '3' }, { idade: 45 });
+  chk('caixa: 45 anos, 3 partes, medidas sem desvio -> achados e medidas não batem', x.estado === 'nao_bate' && x.level === 'warn' && x.title.startsWith('Achados e medidas não batem') && !x.fired.includes('R13c'), diz(x));
+  x = cx({ nsa: 132, translPct: 8 }, { fx_tm: true }, { idade: 45 });
+  chk('caixa: 45 anos, tuberosidade maior marcada e não medida -> faltam medidas', x.estado === 'sem_medidas' && x.lead.includes('tuberosidade maior'), diz(x));
+  x = cx({ nsa: 132, translPct: 8, gtMm: 2 }, { fx_tm: true, partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3)
+  chk('caixa: 45 anos, conjunto mínimo medido, uma parte, sem desvio -> verde', x.estado === 'padrao' && x.level === 'ok' && x.fired.includes('R13c'), diz(x));
+  const m7 = { nsa: 100, translPct: 60, pfAng: 50, dti: 1.2 }, f7 = Object.assign({}, FX, { partes: '3', impac: 'nao' }), c7 = { idade: 70, demanda: 'alta', indep: 'independente' };
+  x = cx(m7, f7, c7);
+  const s7 = C.sga2019(m7, f7, c7), l7 = C.sgaLinha(x, s7);
+  chk('caixa: 70 anos ativa, desvio grave do DelPhi -> âmbar com o texto do ensaio', x.estado === 'alerta' && x.alertas.some(t => t.includes('DelPhi') && t.includes('8,5 pontos')), diz(x));
+  chk('St. Gallen: linha fixa com a conduta e a via', l7.linha === 'St. Gallen 2019 indicaria: artroplastia reversa (via 14).', l7.linha);
+  chk('St. Gallen: caixa não operatória com o algoritmo indicando operar -> frase de divergência', l7.diverge === true && l7.frase.includes('ensaios randomizados') && l7.frase.includes('nível III') && l7.frase.includes('43%'), l7.frase);
+  x = cx({ nsa: 100, translPct: 60 }, {}, { idade: 90 });
+  chk('caixa: desvio do DelPhi fora de 65 a 85 anos não acende o alerta', x.estado === 'padrao', diz(x));
+  let a = cx({ nsa: 112, translPct: 55 }, {}, { idade: 59 }), b = cx({ nsa: 112, translPct: 55 }, {}, { idade: 60 }), c0 = cx({ nsa: 112, translPct: 55 }, {}, { idade: 54 }), d0 = cx({ nsa: 112, translPct: 8 }, {}, { idade: 66 });
+  chk('idade no limite: 59 e 60 anos mantêm a regra dos 60 e ganham o aviso', a.estado === 'discutir_cirurgia' && b.estado === 'padrao' && a.avisoIdade.startsWith('Idade no limite das populações dos ensaios') && b.avisoIdade === a.avisoIdade && a.fired.includes('R43') && b.fired.includes('R43'), a.estado + ' / ' + b.estado);
+  chk('idade no limite: fora de 55 a 65 anos não há aviso', c0.avisoIdade === '' && d0.avisoIdade === '' && !c0.fired.includes('R43') && !d0.fired.includes('R43'), 'ok');
+  x = cx({ nsa: 130, translPct: 120 }, { v_y: false }, { idade: 70 });
+  chk('precedência: falta excluir luxação vem antes do critério de cirurgia', x.estado === 'falta_luxacao' && x.fired.includes('R05'), diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { v_y: false, lux: 'posterior' }, { idade: 70 });
+  chk('precedência: urgência vem antes de tudo', x.estado === 'urgente' && x.level === 'crit', diz(x));
+  x = cx({ nsa: 85, translPct: 120 }, {}, { idade: 70 });
+  chk('precedência: critério de cirurgia vem antes do alerta', x.estado === 'excecao_cirurgia' && x.alertas.length === 0, diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { v_ap: false, v_y: false }, { idade: 70 });
+  chk('caixa: sem incidência informada -> pede as incidências, sem sugestão', x.estado === 'sem_incidencias' && x.level === 'na', diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { confirmar: ['lux'] }, { idade: 70 });
+  chk('caixa: luxação de caso antigo ainda não confirmada pelo médico -> não sugere', x.estado === 'sem_resposta' && x.level === 'na' && x.title.startsWith('Confirme'), diz(x));
+  x = cx({ nsa: 130, translPct: 10 }, { confirmar: [] }, { idade: 70 });
+  chk('caixa: depois da confirmação, a sugestão volta', x.estado === 'padrao', diz(x));
+  const verde = cx({ nsa: 130, translPct: 10 }, {}, { idade: 70 }), cir = cx({ nsa: 130, translPct: 120 }, {}, { idade: 70 });
+  const naoOp = { via: '8', conduta: 'Não operatório' }, opera = { via: '9', conduta: 'Osteossíntese com placa bloqueada' };
+  chk('St. Gallen: caixa e algoritmo do mesmo lado -> sem frase', C.sgaLinha(verde, naoOp).diverge === false && C.sgaLinha(verde, naoOp).frase === '' && C.sgaLinha(cir, opera).diverge === false, C.sgaLinha(verde, naoOp).linha);
+  chk('St. Gallen: caixa de cirurgia com o algoritmo indicando não operar -> frase de divergência', C.sgaLinha(cir, naoOp).diverge === true && C.sgaLinha(cir, naoOp).frase.includes('43%'), C.sgaLinha(cir, naoOp).frase);
+  chk('St. Gallen: sem dados para a árvore, a linha diz o que falta', C.sgaLinha(verde, { falta: ['DTI'] }).linha.includes('faltam dados') && C.sgaLinha(verde, { falta: ['DTI'] }).linha.includes('DTI') && C.sgaLinha(verde, { falta: ['DTI'] }).diverge === false, C.sgaLinha(verde, { falta: ['DTI'] }).linha);
+  const j45 = cx({ nsa: 132, translPct: 8 }, { partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3)
+  chk('St. Gallen: verde abaixo de 60 anos com o algoritmo indicando operar -> frase própria, sem citar ensaio', C.sgaLinha(j45, opera).diverge === true && C.sgaLinha(j45, opera).frase.includes('sem ensaio randomizado') && !C.sgaLinha(j45, opera).frase.includes('nesta idade;'), C.sgaLinha(j45, opera).frase);
+}
+// --- 0.21: a IA não responde luxação nem head-split (AC-faltou-1)
+{
+  const l1 = C.iaLe1({ radiografia_de_ombro: true, fratura_umero_proximal: 'sim', lado: 'direito', partes_neer: '3', impaccao: 'varo', luxacao: 'nao', cominuicao_medial: true,
+    tracos: [{ traco: 'colo_cirurgico', caixa: [200, 400, 500, 600], confianca: 0.8 }, { traco: 'head_split', caixa: [300, 300, 500, 500], confianca: 0.9 }, { traco: 'tuberosidade_maior', caixa: [100, 100, 300, 300], confianca: 0.4 }] }, 1000, 1000);
+  let p = C.iaPreenche({}, l1);
+  chk('IA: nunca preenche luxação nem head-split, só sugere', !('lux' in p.preenche) && !('headsplit' in p.preenche) && !('hs' in p.preenche) && p.sugere.lux === 'nao' && p.sugere.headsplit === 'suspeita', JSON.stringify(p));
+  chk('IA: preenche os achados vazios e os traços com confiança de 0,5 ou mais', p.preenche.lado === 'direito' && p.preenche.partes === '3' && p.preenche.impac === 'varo' && p.preenche.com_med === true && p.preenche.fx_cc === true && !('fx_tm' in p.preenche), Object.keys(p.preenche).join(','));
+  p = C.iaPreenche({ lado: 'esquerdo', partes: '2', impac: 'nao', com_med: true, fx_cc: true, lux: null, headsplit: null }, l1);
+  chk('IA: campo que o médico já respondeu fica como está', Object.keys(p.preenche).length === 0 && p.sugere.lux === 'nao', JSON.stringify(p.preenche));
+  p = C.iaPreenche({}, C.iaLe1({ luxacao: 'posterior', tracos: [] }, 100, 100));
+  chk('IA: luxação posterior vista pela IA vira sugestão, não resposta', p.sugere.lux === 'posterior' && p.sugere.headsplit === null && Object.keys(p.preenche).length === 0, JSON.stringify(p));
+  chk('IA: resposta vazia ou fora do formato não preenche nada', Object.keys(C.iaPreenche(null, null).preenche).length === 0 && C.iaPreenche({}, { lux: 'talvez' }).sugere.lux === null, 'ok');
+  chk('IA: os campos que podem levar a marca de origem não incluem luxação nem head-split', C.IA_CAMPOS.length === 8 && !C.IA_CAMPOS.includes('lux') && !C.IA_CAMPOS.includes('headsplit') && Object.keys(C.iaPreenche({}, l1).preenche).every(k => C.IA_CAMPOS.includes(k)), C.IA_CAMPOS.join(','));
+  const ia = { ap: { luxacao: 'nao', regioes: [{ traco: 'hs', confianca: 0.7 }, { traco: 'cc', confianca: 0.9 }] }, pf: { luxacao: 'posterior', regioes: [{ traco: 'hs', confianca: 0.2 }] }, ax: null };
+  const sg = C.iaSugere(ia);
+  chk('IA: sugestões guardadas no caso, por incidência', sg.lux.map(q => q.v + ':' + q.valor).join(',') === 'ap:nao,pf:posterior' && sg.headsplit.length === 1 && sg.headsplit[0].v === 'ap' && C.iaSugere(null).lux.length === 0, JSON.stringify(sg));
+  chk('versões: 0.20 e 0.9 são anteriores à 0.21; 0.21 e 1.0 não; ilegível conta como antiga', C.versaoAntes('0.20', '0.21') && C.versaoAntes('0.9', '0.21') && !C.versaoAntes('0.21', '0.21') && !C.versaoAntes('1.0', '0.21') && C.versaoAntes(undefined, '0.21'), 'ok');
+  const antigo = { versao: '0.20', achados: { lux: 'nao', headsplit: 'suspeita' }, sugestaoIA: ia };
+  chk('caso da 0.20 com luxação e head-split iguais à sugestão da IA -> pede confirmação dos dois', C.iaConfirmar(antigo).join(',') === 'lux,headsplit', C.iaConfirmar(antigo).join(','));
+  chk('caso da 0.20 sem IA, ou com resposta diferente da IA -> não pede', C.iaConfirmar({ versao: '0.20', achados: { lux: 'nao', headsplit: 'nao' } }).length === 0 && C.iaConfirmar({ versao: '0.20', achados: { lux: 'anterior', headsplit: 'nao' }, sugestaoIA: ia }).length === 0, 'ok');
+  chk('caso da 0.21 não pede por coincidência, mas guarda a pendência que veio no arquivo', C.iaConfirmar(Object.assign({}, antigo, { versao: '0.21' })).length === 0 && C.iaConfirmar({ versao: '0.21', achados: { lux: 'nao', confirmar: ['lux', 'lux', 'xx'] } }).join(',') === 'lux', 'ok');
+}
+// --- 0.21: interface, só o que dá para conferir no texto (SRV-1 no app e AC-faltou-1)
+{
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  chk('tela: a declaração e "Cobrir nome" vêm antes do botão da IA', html.indexOf('id="btnTarja"') > 0 && html.indexOf('id="btnTarja"') < html.indexOf('id="btnIA"') && html.indexOf('id="semId"') < html.indexOf('id="btnIA"') && html.split('id="semId"').length === 2 && html.split('id="btnTarja"').length === 2, 'ordem no HTML');
+  chk('tela: o botão da IA fica desabilitado sem a declaração', /\$\('btnIA'\)\.disabled = [^;]*!\$\('semId'\)\.checked/.test(ui), 'btnIA.disabled');
+  chk('tela: a função que envia a foto à IA confere a declaração, nos dois caminhos', /function iaPede\(v, etapa, blob, opt\) \{\s*if \(!\$\('semId'\)\.checked\) return Promise\.reject\(\{ code: 'sem_declaracao' \}\);/.test(ui) && /function sugere\(\) \{[^}]*!\$\('semId'\)\.checked\) return;/.test(ui) && ui.includes('semIdentificacao: $(\'semId\').checked === true'), 'iaPede e sugere');
+  chk('tela: a IA não escreve nos campos de luxação e head-split', !ui.includes("setSel('lux', l1") && !ui.includes("setRadio('hs', 'suspeita'); });\n    if (l1.lado") && ui.includes('C.iaPreenche(readF(), l1)'), 'aplicaIA');
+  chk('tela: o arquivo do caso leva a origem dos achados e o estado da caixa', ui.includes('achadosIA: Object.keys(S.iaCampos).sort()') && ui.includes('estadoCaixa: res.estado'), 'exportData');
+  chk('tela: nada de innerHTML', !html.includes('innerHTML'), 'ok');
+}
+// --- 0.21: varredura de coerência entre a caixa, a tabela de medidas e o St. Gallen (AC-faltou-3)
+{
+  const t0 = Date.now();
+  const IDADES = [30, 59, 60, 62, 70, 90], NSA = [undefined, 135, 112, 100, 85, 160, 185], TR = [undefined, 10, 55, 110], PF = [undefined, 20, 50], GT = [undefined, 3, 7, 12];
+  const AX = [{}, { axCentro: 50 }, { axCentro: 128 }, { axCentro: 50, ltMm: 8 }], LUX = ['nao', 'nao_avaliavel'], VISTAS = [[false, false], [true, false], [true, true]], MEC = [false, true], PARTES = [null, '1', '3'], FXTM = [false, true], IMPAC = ['nao', 'valgo'], ROTS = ['neutra', 'interna'];   // posição do braço no AP (WP3)
+  const DIM = [IDADES, NSA, TR, PF, GT, AX, LUX, VISTAS, MEC, PARTES, FXTM, IMPAC, ROTS].map(l => l.length), TOTAL = DIM.reduce((p, q) => p * q, 1);
+  const PASSO = []; { let k = 1; for (let d = DIM.length - 1; d >= 0; d--) { PASSO[d] = k; k *= DIM[d]; } }
+  const ORDEM = { urgente: 4, falta_luxacao: 3, excecao_cirurgia: 2, discutir_cirurgia: 2, alerta: 1, nao_bate: 1, varo_nao_excluido: 1, padrao: 0 };   // sem_*: sem sugestão, fora da comparação
+  const nota = new Int8Array(TOTAL).fill(-2);   // -2: combinação fora da grade; -1: sem sugestão por falta de dado
+  const viol = { lux: 0, soAP: 0, mec: 0, fora: 0, r30: 0, sga: 0, mono: 0, varo: 0, r33: 0, valgo: 0 }, pend = { verdes: 0, vermelha: 0, tubMenor: 0, semMedida60: 0, amarela: 0 }, estados = {};
+  let primeiro = '', feitos = 0;
+  const falha = (qual, txt) => { viol[qual]++; if (!primeiro) primeiro = qual + ': ' + txt; };
+  const ix = new Array(DIM.length).fill(0);
+  for (let n = 0; n < TOTAL; n++) {
+    let r = n; for (let d = 0; d < DIM.length; d++) { ix[d] = Math.floor(r / PASSO[d]); r %= PASSO[d]; }
+    const idade = IDADES[ix[0]], ax = AX[ix[5]], vs = VISTAS[ix[7]];
+    if (ax.axCentro !== undefined && !vs[1]) continue;   // medida do axilar só com axilar disponível
+    const m = Object.assign({ nsa: NSA[ix[1]], translPct: TR[ix[2]], pfAng: PF[ix[3]], gtMm: GT[ix[4]], dti: 1.2 }, ax);
+    const f = { v_ap: true, v_y: vs[0], v_ax: vs[1], lux: LUX[ix[6]], headsplit: 'nao', mec: MEC[ix[8]], partes: PARTES[ix[9]], fx_tm: FXTM[ix[10]], impac: IMPAC[ix[11]], rot: ROTS[ix[12]] };
+    const c = { idade, demanda: 'alta', indep: 'independente' };
+    const res = C.evaluate({ m, f, c }); feitos++;
+    estados[res.estado] = (estados[res.estado] || 0) + 1;
+    nota[n] = res.estado in ORDEM ? ORDEM[res.estado] : -1;
+    if ((res.level === 'ok') !== (res.estado === 'padrao')) falha('mono', 'nível e estado da caixa não batem: ' + res.estado + ' ' + res.level);
+    if (res.fired.includes('R33') && f.rot !== 'interna') falha('r33', JSON.stringify({ idade, m, f }));
+    if (f.rot !== 'neutra' && m.nsa > 150 && m.nsa - 19 <= 150 && res.desvio.includes('valgo')) falha('valgo', JSON.stringify({ idade, m, f }));
+    if (res.level !== 'ok') continue;
+    const onde = JSON.stringify({ idade, m, f });
+    if (idade < 60 && f.rot !== 'neutra' && m.nsa >= 120 && m.nsa - 19 < 120) falha('varo', onde);
+    pend.verdes++;
+    if (f.lux === 'nao_avaliavel') falha('lux', onde);
+    if (!f.v_y && !f.v_ax) falha('soAP', onde);
+    if (f.mec && !f.v_ax) falha('mec', onde);
+    if (m.axCentro !== undefined && (m.axCentro < 0 || m.axCentro > 100)) falha('fora', onde);
+    if (idade >= 60 && res.items.some(i => i.id === 'R30' && i.text.includes('83,7%'))) falha('r30', onde);
+    const sg = C.sga2019(m, f, c), ls = C.sgaLinha(res, sg);
+    if (!sg.falta && !/^Não operatório/.test(sg.conduta) && !(ls.diverge && ls.frase.length > 40)) falha('sga', onde);
+    const linhas = C.interpret(Object.assign({ mmLo: 42 / 46, mmHi: 50 / 46 }, m), C.T, f);
+    if (linhas.some(l => l.status === 'crit')) pend.vermelha++;
+    if (linhas.some(l => l.status === 'warn' && l.key !== 'dti')) pend.amarela++;   // o DTI da grade é sempre 1,2
+    if (m.ltMm >= 5) pend.tubMenor++;
+    if (idade >= 60 && m.nsa === undefined && m.translPct === undefined && m.pfAng === undefined && m.gtMm === undefined) pend.semMedida60++;
+  }
+  // piorar uma medida, com todo o resto igual, nunca melhora a caixa
+  const PIORA = [[1, [[1, 2], [2, 3], [3, 4], [1, 5], [5, 6]]], [2, [[1, 2], [2, 3]]], [3, [[1, 2]]], [4, [[1, 2], [2, 3]]], [5, [[1, 2]]]];   // [dimensão, pares (melhor, pior)]
+  let comparados = 0;
+  for (let n = 0; n < TOTAL; n++) {
+    if (nota[n] < 0) continue;
+    for (const [d, pares] of PIORA) {
+      const i = Math.floor(n / PASSO[d]) % DIM[d];
+      for (const [de, para] of pares) {
+        if (i !== de) continue;
+        // em tipoia ou sem a posição informada, 135° medidos não excluem varo e 160° medidos não são valgo: 135 -> 160 não é "piorar" nesse filme
+        if (d === 1 && de === 1 && para === 5 && ROTS[Math.floor(n / PASSO[12]) % DIM[12]] !== 'neutra') continue;
+        const outro = nota[n + (para - de) * PASSO[d]];
+        if (outro < 0) continue;
+        comparados++;
+        if (outro < nota[n]) falha('mono', 'dimensão ' + d + ', de ' + de + ' para ' + para + ', combinação ' + n);
+      }
+    }
+  }
+  const seg = (Date.now() - t0) / 1000;
+  chk('varredura: ' + feitos + ' combinações em menos de 10 s', feitos > 300000 && seg < 10, seg.toFixed(1) + ' s; estados ' + JSON.stringify(estados));
+  chk('varredura: nenhuma caixa verde com luxação não avaliável', viol.lux === 0, viol.lux + (viol.lux ? ' | ' + primeiro : ''));
+  chk('varredura: nenhuma caixa verde só com o AP', viol.soAP === 0, viol.soAP + (viol.soAP ? ' | ' + primeiro : ''));
+  chk('varredura: nenhuma caixa verde com mecanismo de risco sem axilar', viol.mec === 0, viol.mec + (viol.mec ? ' | ' + primeiro : ''));
+  chk('varredura: nenhuma caixa verde com o centro da cabeça fora da glenoide', viol.fora === 0, viol.fora + (viol.fora ? ' | ' + primeiro : ''));
+  chk('varredura: nenhuma caixa verde a partir de 60 anos com pseudartrose de 83,7%', viol.r30 === 0, viol.r30 + (viol.r30 ? ' | ' + primeiro : ''));
+  chk('varredura: caixa verde com St. Gallen indicando operar sempre traz a frase de divergência', viol.sga === 0, viol.sga + (viol.sga ? ' | ' + primeiro : ''));
+  chk('varredura: abaixo de 60 anos, nenhuma caixa verde com a faixa em neutro cruzando 120° (tipoia ou posição não informada)', viol.varo === 0 && estados.varo_nao_excluido > 0, viol.varo + ' | varo_nao_excluido: ' + estados.varo_nao_excluido + (viol.varo ? ' | ' + primeiro : ''));
+  chk('varredura: R33 só dispara no AP em rotação interna', viol.r33 === 0, viol.r33 + (viol.r33 ? ' | ' + primeiro : ''));
+  chk('varredura: valgo que some na faixa em neutro nunca conta como desvio', viol.valgo === 0, viol.valgo + (viol.valgo ? ' | ' + primeiro : ''));
+  chk('varredura: piorar uma medida nunca melhora a caixa (' + comparados + ' comparações)', viol.mono === 0 && comparados > 100000, viol.mono + (viol.mono ? ' | ' + primeiro : ''));
+  console.log('     pendências para o consenso (não falham o teste), em ' + pend.verdes + ' caixas verdes de ' + feitos + ' combinações:');
+  console.log('     - verde com linha vermelha na tabela de medidas: ' + pend.vermelha);
+  console.log('     - verde com linha amarela na tabela de medidas, fora o DTI: ' + pend.amarela);
+  console.log('     - verde com tuberosidade menor de 5 mm ou mais (medida colorida que nenhuma regra usa): ' + pend.tubMenor);
+  console.log('     - verde a partir de 60 anos sem nenhuma medida de desvio: ' + pend.semMedida60);
+}
+// --- 0.21: ângulo com sinal, checagem do círculo, escala, dobradiça em dois componentes e resolução no osso (AC-2, PT-1, PT-faltou-1 e 2, FOTO-faltou-2)
+{
+  const linha = (m, k, f) => C.interpret(m, C.T, f || {}).find(x => x.key === k);
+  const troca = (p, a, b) => { const o = Object.assign({}, p); o[a] = p[b]; o[b] = p[a]; return o; };
+  const inverte = (p) => troca(troca(troca(troca(p, 'P1', 'X1'), 'P2', 'X4'), 'X2', 'X2'), 'X3', 'X3');   // diáfise marcada de cabeça para baixo: X1 e X4 acima de P1 e P2
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({ v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false }, f), c: Object.assign({ idade: null }, c) });
+  for (const mir of [false, true]) {
+    const lado = mir ? ' (esquerdo)' : ' (direito)';
+    for (const th of [185, 190, 200]) {
+      const v = C.computeMeasures(buildAP(th, mir), {});
+      chk('ângulo com sinal: valgo construído de ' + th + '°' + lado, near(v.nsa, th, 0.01) && !v.nsaAviso, C.has(v.nsa) ? v.nsa.toFixed(2) : String(v.nsaAviso));
+    }
+    const v185 = C.computeMeasures(buildAP(185, mir), {}), e185 = cx(v185, {}, { idade: 70 });
+    chk('valgo de 185° aos 70 anos atinge o desvio grave do DelPhi' + lado, e185.estado === 'alerta' && e185.items.find(i => i.id === 'R09').text.includes('atingem esse desvio') && !e185.items.find(i => i.id === 'R09').text.includes('não atingem'), e185.estado);
+    chk('valgo de 185°: a linha diz 50° de valgo em relação a 135° e explica a mudança' + lado, linha(v185, 'nsa').note.includes('50° de valgo em relação a 135°') && linha(v185, 'nsa').note.includes('aparecia como 175°'), linha(v185, 'nsa').note);
+    const v95 = C.computeMeasures(buildAP(95, mir), {});
+    chk('varo de 95°: 40° de varo em relação a 135°' + lado, linha(v95, 'nsa').note.includes('40° de varo em relação a 135°') && !linha(v95, 'nsa').note.includes('aparecia'), linha(v95, 'nsa').note);
+    const base = buildAP(135, mir), tp = C.computeMeasures(troca(base, 'P1', 'P2'), {});
+    chk('P1 e P2 trocados não viram valgo falso: sem ângulo, "confira os pontos"' + lado, tp.nsa === undefined && tp.nsaAviso === 'trocados' && linha(tp, 'nsa').value === '—' && linha(tp, 'nsa').status === 'warn' && linha(tp, 'nsa').note.startsWith('confira os pontos') && cx(tp, {}, { idade: 70 }).fired.includes('R46'), String(tp.nsa) + ' ' + tp.nsaAviso);
+    const th1 = C.computeMeasures(troca(base, 'H1', 'H2'), {});
+    chk('H1 e H2 trocados: sem ângulo, "confira os pontos"' + lado, th1.nsa === undefined && th1.nsaAviso === 'trocados', String(th1.nsa) + ' ' + th1.nsaAviso);
+    const ti = C.computeMeasures(inverte(base), {});
+    chk('eixo invertido (X acima de P) não vira varo falso de 45°' + lado, ti.nsa === undefined && ti.nsaAviso === 'eixo' && linha(ti, 'nsa').note.includes('eixo da diáfise parece invertido'), String(ti.nsa) + ' ' + ti.nsaAviso);
+    const t2 = C.computeMeasures(inverte(troca(base, 'P1', 'P2')), {}), t60 = C.computeMeasures(inverte(troca(buildAP(60, mir), 'P1', 'P2')), {});
+    chk('os dois erros juntos (trocados e invertido) também não medem, nem em varo de 60°' + lado, t2.nsa === undefined && !!t2.nsaAviso && t60.nsa === undefined && !!t60.nsaAviso, t2.nsaAviso + ' / ' + t60.nsaAviso);
+    // círculo da cabeça: H3 raso estica o raio e encolhe os milímetros
+    const raso = Object.assign(buildAP(135, mir, 20), { T1: { x: 300, y: 300 }, T2: { x: 300, y: 380 } }), bom = Object.assign(buildAP(135, mir, 100), { T1: { x: 300, y: 300 }, T2: { x: 300, y: 380 } });
+    const mr = C.computeMeasures(raso, { headDiameterMm: 46 }), mb = C.computeMeasures(bom, { headDiameterMm: 46 });
+    chk('círculo: H3 com flecha de 100 px passa na checagem' + lado, !mb.escalaAviso && near(mb.escalaRazao, 2.11, 0.01) && near(mb.gtMm, 12.4, 0.1) && linha(mb, 'escala').status === 'ok', mb.escalaRazao.toFixed(2) + ' ' + mb.gtMm.toFixed(1) + ' mm');
+    chk('círculo: H3 raso (flecha de 20 px) acende "confira H1 a H3"' + lado, mr.escalaAviso === true && near(mr.escalaRazao, 7.14, 0.01) && near(mr.gtMm, 3.7, 0.1) && linha(mr, 'escala').note.startsWith('confira H1 a H3: a escala parece errada') && linha(mr, 'gt').status === 'warn' && linha(mr, 'gt').note.includes('milímetros não confiáveis'), mr.escalaRazao.toFixed(2) + ' | ' + linha(mr, 'gt').note);
+    const er = cx(mr, { fx_tm: true }, { idade: 70 }), eb = cx(mb, { fx_tm: true }, { idade: 70 });
+    chk('círculo em dúvida: a tuberosidade de 3,7 mm não tranquiliza nem entra nas regras' + lado, er.estado === 'sem_escala' && er.level === 'na' && er.fired.includes('R44') && !er.fired.includes('R07c') && !er.fired.includes('R06') && eb.fired.includes('R06') && !eb.fired.includes('R44'), er.estado + ' / ' + eb.estado);
+  }
+  const semEixo = C.computeMeasures({ H1: { x: 400, y: 400 }, H2: { x: 440, y: 400 }, H3: { x: 420, y: 398 } }, {});
+  chk('círculo: sem a diáfise, a corda H1-H2 curta já acende o aviso', semEixo.escalaAviso === true && semEixo.escalaCorda < 0.75 && semEixo.escalaRazao === undefined, semEixo.escalaCorda.toFixed(2));
+  const exemplo = C.computeMeasures(C.SAMPLE_PTS, { headDiameterMm: 46 });
+  chk('círculo: o desenho de exemplo passa (razão ~2,02)', !exemplo.escalaAviso && near(exemplo.escalaRazao, 2.02, 0.02) && !exemplo.nsaAviso, exemplo.escalaRazao.toFixed(2));
+  chk('St. Gallen: com a escala em dúvida, o desvio da tuberosidade conta como não medido', (C.sga2019({ dti: 1.2, gtMm: 6, escalaAviso: true }, { lux: 'nao', headsplit: 'nao', partes: '3', impac: 'valgo' }, { idade: 68, demanda: 'alta', indep: 'independente' }).falta || []).join() === 'desvio da tuberosidade', 'ok');
+
+  // escala: medida no visor > presumida pelo sexo > 46 mm dos casos antigos
+  const eF = C.escala({ origem: 'sexo', sexo: 'F' }), eM = C.escala({ origem: 'sexo', sexo: 'M' }), e0 = C.escala({ origem: 'sexo', sexo: null });
+  chk('escala: 45 mm (feminino) e 52 mm (masculino), faixa de ±5', eF.diametroMm === 45 && eF.tolMm === 5 && eM.diametroMm === 52 && eM.tolMm === 5 && eF.origem === 'presumido_sexo', eF.diametroMm + ' / ' + eM.diametroMm);
+  chk('escala: sem sexo, 48 mm com faixa de ±7', e0.diametroMm === 48 && e0.tolMm === 7 && e0.sexo === null && e0.rotulo.includes('sem o sexo'), e0.diametroMm + ' ±' + e0.tolMm);
+  const eV = C.escala({ origem: 'visor', sexo: 'M', visorMm: '50,5' }), eV62 = C.escala({ origem: 'visor', sexo: 'M', visorMm: 62 });
+  chk('escala: medido no visor vale o digitado, com faixa de ±1 e os dois valores guardados', eV.origem === 'medido_visor' && eV.diametroMm === 50.5 && eV.tolMm === 1 && eV.medidoMm === 50.5 && eV.presumidoMm === 52 && !eV.aviso, JSON.stringify(eV));
+  chk('escala: 62 mm (acima do limite antigo de 60) é aceito', eV62.origem === 'medido_visor' && eV62.diametroMm === 62, eV62.diametroMm);
+  for (const ruim of [70, 35.9, '66.1', 'abc', -5]) {
+    const e = C.escala({ origem: 'visor', sexo: 'F', visorMm: ruim });
+    chk('escala: valor ' + ruim + ' no visor é recusado com aviso, e não volta a 46 em silêncio', e.recusado === true && e.aviso.includes('entre 36 e 66 mm') && e.origem === 'presumido_sexo' && e.diametroMm === 45 && e.medidoMm === null, e.aviso.slice(0, 40));
+  }
+  const eVazio = C.escala({ origem: 'visor', sexo: null, visorMm: '' });
+  chk('escala: "medi no visor" sem número pede o valor e usa o presumido', !eVazio.recusado && eVazio.aviso.startsWith('Digite o diâmetro') && eVazio.diametroMm === 48, eVazio.aviso.slice(0, 40));
+  const eA = C.escala({ origem: 'antigo', sexo: 'M', antigoMm: 46 }), eA50 = C.escala({ origem: 'antigo', antigoMm: 50 }), eAx = C.escala({ origem: 'antigo', antigoMm: undefined });
+  chk('escala: caso antigo mantém 46 mm ±4, mesmo com o sexo informado', eA.origem === 'presumido_antigo' && eA.diametroMm === 46 && eA.tolMm === 4 && eA.rotulo === 'escala da versão anterior (46 mm fixo)' && eA50.diametroMm === 50 && eA50.rotulo.includes('50 mm, digitado') && eAx.diametroMm === 46, eA.rotulo + ' | ' + eA50.rotulo);
+  const mA = C.computeMeasures(C.SAMPLE_PTS, { headDiameterMm: eA.diametroMm, tolMm: eA.tolMm }), mN = C.computeMeasures(C.SAMPLE_PTS, { headDiameterMm: eM.diametroMm, tolMm: eM.tolMm });
+  chk('escala: caso antigo com 46 dá os mesmos milímetros e a mesma faixa da 0.20', mA.gtMm === ms.gtMm && mA.calcarMm === ms.calcarMm && mA.hingeMm === ms.hingeMm && mA.mmLo === ms.mmLo && mA.mmHi === ms.mmHi && near(mA.gtMm, 5.96, 0.05), mA.gtMm.toFixed(2));
+  chk('escala: adotar a escala nova (masculino, 52 mm) muda os milímetros na proporção', near(mN.gtMm / mA.gtMm, 52 / 46, 1e-9) && near(mN.mmHi, 57 / 52, 1e-9), mN.gtMm.toFixed(2));
+  chk('escala: limites e origem dos números no núcleo', C.ESCALA.min === 36 && C.ESCALA.max === 66 && C.ESCALA.tolVisor === 1 && C.ESCALA.tolSemSexo === 7, JSON.stringify(C.ESCALA));
+
+  // dobradiça: desvio transversal e cavalgamento (FUP-0001, impactada em varo)
+  const FUP = { S1: { x: 452, y: 838 }, S2: { x: 452, y: 782 }, P1: { x: 259, y: 950 }, P2: { x: 402, y: 950 }, X1: { x: 216, y: 1100 }, X2: { x: 233, y: 1100 }, X3: { x: 340, y: 1100 }, X4: { x: 360, y: 1100 }, H1: { x: 490.2, y: 592.7 }, H2: { x: 470.4, y: 892.3 }, H3: { x: 644.9, y: 753.4 } };
+  const mf = C.computeMeasures(FUP, { headDiameterMm: 46 });
+  chk('FUP-0001: mesmos números da 0.20 (102°, dobradiça 8,5 mm, translação 11%, razão 2,11)', near(mf.nsa, 102, 0.6) && near(mf.hingeMm, 8.54, 0.02) && near(mf.translPct, 10.7, 0.1) && near(mf.escalaRazao, 2.11, 0.01) && !mf.escalaAviso && !mf.nsaAviso, mf.nsa.toFixed(1) + '° ' + mf.hingeMm.toFixed(2) + ' mm ' + mf.translPct.toFixed(1) + '%');
+  chk('FUP-0001: dobradiça de 8,5 mm = 2,3 mm transversais + 8,2 mm de cavalgamento', near(mf.hingeTransMm, 2.33, 0.02) && near(mf.hingeAxialMm, 8.22, 0.02) && linha(mf, 'hinge').note.includes('desvio transversal de 2,3 mm e cavalgamento de 8,2 mm'), mf.hingeTransMm.toFixed(2) + ' + ' + mf.hingeAxialMm.toFixed(2));
+  chk('exemplo: dobradiça de 4,0 mm com os dois componentes', near(exemplo.hingeMm, 4.0, 0.05) && near(Math.hypot(exemplo.hingeTransMm, exemplo.hingeAxialMm), exemplo.hingeMm, 1e-9) && near(exemplo.hingeTransMm, 3.37, 0.05), exemplo.hingeTransMm.toFixed(2) + ' + ' + exemplo.hingeAxialMm.toFixed(2));
+  const imp = Object.assign(buildAP(135, false), { S1: { x: 560, y: 600 }, S2: { x: 563, y: 560 } }), mi = C.computeMeasures(imp, { headDiameterMm: 46 }), ei = cx(mi, {}, { idade: 70 });
+  chk('dobradiça só por cavalgamento: a regra de Hertel não muda (total), e a tela avisa do transversal', mi.hingeMm > 2 && mi.hingeTransMm <= 2 && linha(mi, 'hinge').note.includes('rompida (mais de 2 mm)') && linha(mi, 'hinge').note.includes('o desvio transversal é de 0,5 mm: confira (critério em definição)') && ei.fired.includes('R15b') && ei.items.find(i => i.id === 'R15b').text.includes('confira (critério em definição)'), mi.hingeMm.toFixed(2) + ' = ' + mi.hingeTransMm.toFixed(2) + ' + ' + mi.hingeAxialMm.toFixed(2));
+  chk('dobradiça com desvio transversal acima de 2 mm: sem o aviso', !linha(exemplo, 'hinge').note.includes('critério em definição') && !ev(exemplo, {}, { idade: 72 }).items.find(i => i.id === 'R15b').text.includes('critério em definição'), 'ok');
+  chk('arquivo: a definição da translação nas duas incidências vai escrita', C.DEFINICOES.translacaoAP.includes('P1-P2') && C.DEFINICOES.translacaoPerfil.includes('Q1-Q2') && C.DEFINICOES.translacaoPerfil.includes('L1-L2'), 'ok');
+
+  // resolução no osso
+  const peq = {}; for (const k in FUP) peq[k] = { x: FUP[k].x * 0.4, y: FUP[k].y * 0.4 };
+  const mp = C.computeMeasures(peq, { headDiameterMm: 46 });
+  chk('resolução: FUP-0001 em 0,15 mm/px sem aviso; com a radiografia a 40% do tamanho, aviso', near(mf.mmPerPx, 0.1525, 0.001) && linha(mf, 'escala').status === 'ok' && !cx(mf, {}, { idade: 70 }).fired.includes('R45') && mp.mmPerPx > 0.25 && linha(mp, 'escala').status === 'warn' && linha(mp, 'escala').note.startsWith('radiografia pequena na foto') && cx(mp, {}, { idade: 70 }).fired.includes('R45'), mf.mmPerPx.toFixed(3) + ' / ' + mp.mmPerPx.toFixed(3));
+  chk('resolução: é só aviso, a caixa não muda', cx(mp, {}, { idade: 70 }).estado === cx(mf, {}, { idade: 70 }).estado && near(mp.nsa, mf.nsa, 1e-6), cx(mp, {}, { idade: 70 }).estado);
+  chk('resolução: a tabela mostra quanto valem 2 px', linha(mf, 'calcar').extra.includes('2 px de erro de marcação valem 0,3 mm') && linha(mp, 'calcar').extra.includes('valem 0,8 mm'), linha(mf, 'calcar').extra);
+  chk('limiares novos na tabela, como limiar de trabalho', ['Diâmetro presumido da cabeça', 'Checagem do círculo da cabeça', 'Resolução no osso'].every(n => C.LIMIARES.some(l => l[0] === n && l[2].startsWith('Limiar de trabalho'))) && cx(mr0(), { fx_tm: true }, { idade: 70 }).items.find(i => i.id === 'R44').ev === 'Limiar de trabalho', 'ok');
+  function mr0() { return C.computeMeasures(Object.assign(buildAP(135, false, 20), { T1: { x: 300, y: 300 }, T2: { x: 300, y: 380 } }), {}); }
+
+  // interface, só o que dá para conferir no texto
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const iPac = html.indexOf('id="fPaciente"'), iRes = html.indexOf('id="p-resultado"'), iSexo = html.indexOf('name="sexo"');
+  chk('tela: o sexo está na aba Paciente, uma vez só', iSexo > iPac && iSexo < iRes && html.split('id="sx_f"').length === 2 && html.split('id="sx_m"').length === 2, 'ordem no HTML');
+  chk('tela: o sexo salvo em casos antigos continua sendo lido (banco.sexo e paciente.sexo)', ui.includes("if (typeof b.sexo === 'string') setRadio('sexo', b.sexo);") && ui.includes("setRadio('sexo', d.paciente.sexo)") && ui.includes("sexo: radio('sexo')"), 'writeB e loadData');
+  chk('tela: campo do visor de 36 a 66 mm, com aviso', /id="headD" min="36" max="66"/.test(html) && html.includes('id="escMsg"') && !/function headD\(\)/.test(ui) && !ui.includes(': 46; }'), 'headD');
+  chk('tela: caso sem a escala gravada abre como "antigo", com botão para adotar a nova', ui.includes("poeEscala('antigo', es && num(es.diametroMm) ? es.diametroMm : d.diametroCabecaMm)") && html.includes('id="btnEscNova"') && ui.includes("$('btnEscNova').addEventListener('click', function () { poeEscala('sexo'); refresh(); });"), 'loadData');
+  chk('tela: o arquivo leva a origem da escala, os dois componentes da dobradiça e as definições', ui.includes('escala: { origem: e.origem') && ui.includes('presumidoPorSexoMm: e.presumidoMm, medidoNoVisorMm: e.medidoMm') && ui.includes("'hingeTransMm', 'hingeAxialMm'") && ui.includes('definicoes: C.DEFINICOES'), 'exportData');
+  chk('tela: diz qual milímetro é mostrado', html.includes('o medido no visor inclui a ampliação radiográfica') && ui.includes('que incluem a ampliação radiográfica'), 'ok');
+}
+// --- 0.21 (WP3): posição do braço no AP e intervalo de marcação (AC-faltou-2, AC-5 item 3, AC-6 / PT-4 item 1)
+{
+  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, partes: '1' };
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FX, f), c: Object.assign({ idade: null }, c) });
+  const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title + ' / ' + x.desvio.join(',');
+  const txt = (x, id) => (x.items.find(i => i.id === id) || { text: '' }).text;
+  const linha = (m, f) => C.interpret(Object.assign({ mmLo: 41 / 46, mmHi: 51 / 46 }, m), C.T, f).find(l => l.key === 'nsa');
+  const an = C.anguloNeutro || (() => undefined);
+  let a = an(128, 'interna');
+  chk('faixa em neutro: 128° em tipoia -> 109 a 115°', !!a && a.lo === 109 && a.hi === 115 && a.tipoia === true, JSON.stringify(a));
+  chk('faixa em neutro: vale também sem a posição informada e em "não sei"; não vale em neutro nem em rotação externa',
+    !!an(128, null) && !!an(128, 'nao_sei') && an(128, null).tipoia === false && an(128, 'neutra') === null && an(128, 'externa') === null && an(undefined, 'interna') === null, JSON.stringify([an(128, null), an(128, 'neutra')]));
+  // varo escondido pela tipoia
+  let x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
+  chk('varo escondido: 45 anos, 128° em tipoia, translação de 10% -> não dá verde', x.estado === 'varo_nao_excluido' && x.level === 'warn' && !x.fired.includes('R13c') && x.fired.includes('R24'), diz(x));
+  chk('varo escondido: a caixa mostra a faixa e manda repetir em neutro ou medir no controle', x.title === 'Varo não excluído neste filme' && x.lead.includes('109 a 115°') && x.lead.includes('13 a 19° a menos') && x.lead.includes('Repita o AP em neutro ou meça no controle'), x.lead);
+  chk('varo escondido: não cria recomendação de operar', !x.items.some(i => i.kind === 'cir') && !x.fired.includes('R13b'), x.fired.join(','));
+  for (const rot of [null, 'nao_sei']) {
+    x = cx({ nsa: 128, translPct: 10 }, { rot }, { idade: 45 });
+    chk('varo escondido: posição ' + (rot || 'em branco') + ' -> também não dá verde, e pede a posição', x.estado === 'varo_nao_excluido' && x.fired.includes('R24b') && x.lead.includes('não foi informada'), diz(x));
+  }
+  x = cx({ nsa: 128, translPct: 10 }, { rot: 'neutra' }, { idade: 45 });
+  chk('128° em neutro, translação de 10% -> verde, como antes', x.estado === 'padrao' && x.fired.includes('R13c') && !x.fired.includes('R24') && !x.fired.includes('R24b'), diz(x));
+  x = cx({ nsa: 128, translPct: 10 }, { rot: 'externa' }, { idade: 45 });
+  chk('128° em rotação externa -> verde (a faixa só vale para tipoia ou posição não informada)', x.estado === 'padrao', diz(x));
+  x = cx({ nsa: 138, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
+  const x139 = cx({ nsa: 139, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
+  chk('limite: 138° em tipoia (119 a 125°) cruza 120°; 139° (120 a 126°) não cruza', x.estado === 'varo_nao_excluido' && x139.estado === 'padrao', diz(x) + ' | ' + diz(x139));
+  x = cx({ nsa: 118, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
+  chk('varo medido em tipoia continua valendo: 118° -> discutir cirurgia', x.estado === 'discutir_cirurgia' && x.desvio.includes('varo'), diz(x));
+  x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 70 });
+  chk('a partir de 60 anos a caixa não muda pela posição do braço, e a faixa aparece no aviso', x.estado === 'padrao' && txt(x, 'R24').includes('109 a 115°'), diz(x) + ' | ' + txt(x, 'R24'));
+  x = cx({ nsa: 128, translPct: 60 }, { rot: 'interna' }, { idade: 45 });
+  chk('precedência: critério de cirurgia vem antes de "varo não excluído"', x.estado === 'discutir_cirurgia', diz(x));
+  x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna', lux: 'nao_avaliavel' }, { idade: 45 });
+  chk('precedência: "falta excluir luxação" vem antes de "varo não excluído"', x.estado === 'falta_luxacao', diz(x));
+  x = cx({ nsa: 128 }, { rot: 'interna' }, { idade: 45 });
+  chk('precedência: sem a translação medida, continua "faltam medidas"', x.estado === 'sem_medidas', diz(x));
+  chk('St. Gallen: "varo não excluído" não leva frase de divergência (a caixa não sugere conduta)', C.sgaLinha(cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 45 }), { via: '3', conduta: 'Osteossíntese com placa terço de tubo' }).diverge === false, 'ok');
+  // valgo falso
+  x = cx({ nsa: 151, translPct: 5 }, { rot: 'interna' }, { idade: 45 });
+  chk('valgo falso: 45 anos, 151° em tipoia, translação de 5% -> não vira "discutir cirurgia"', x.estado === 'padrao' && !x.desvio.includes('valgo') && !x.fired.includes('R13b') && x.fired.includes('R47'), diz(x));
+  chk('valgo falso: a regra diz "em neutro seria cerca de 13° a menos"', txt(x, 'R47').includes('em neutro seria cerca de 13° a menos') && txt(x, 'R47').includes('132 a 138°'), txt(x, 'R47'));
+  x = cx({ nsa: 155, translPct: 10 }, { rot: null }, { idade: 45 });
+  chk('valgo sem a posição informada: 155° continua contando (dado ausente não tranquiliza)', x.estado === 'discutir_cirurgia' && x.desvio.includes('valgo') && !x.fired.includes('R47') && x.fired.includes('R24b'), diz(x));
+  const l155 = linha({ nsa: 155 }, { rot: null });
+  chk('tabela: 155° sem a posição informada -> valgo', l155.status === 'warn' && l155.note.startsWith('valgo'), l155.note);
+  chk('escala: o texto diz "vezes a largura da diáfise"', html.includes(' vezes a largura da diáfise') && !html.includes(' vez a largura da diáfise'), '');
+  const trecho = (nome, n) => { const i = html.indexOf('function ' + nome); return i < 0 ? '' : html.slice(i, i + n); };
+  chk('Desfazer a foto ou a tarja desmarca a declaração', trecho('desfazFoto', 700).includes("$('semId').checked = false") && trecho('desfazTarja', 400).includes("$('semId').checked = false"), '');
+  x = cx({ nsa: 151, translPct: 5 }, { rot: 'neutra' }, { idade: 45 });
+  chk('valgo em neutro: 151° continua contando como desvio', x.estado === 'discutir_cirurgia' && x.desvio.join() === 'valgo' && !x.fired.includes('R47'), diz(x));
+  x = cx({ nsa: 151, translPct: 60 }, { rot: 'interna' }, { idade: 45 });
+  chk('valgo em tipoia com outro desvio: a cirurgia é discutida pelo outro desvio', x.estado === 'discutir_cirurgia' && x.desvio.join() === 'translação', diz(x));
+  x = cx({ nsa: 170, translPct: 5 }, { rot: 'interna' }, { idade: 45 });
+  const x169 = cx({ nsa: 169, translPct: 5 }, { rot: 'interna' }, { idade: 45 });
+  chk('valgo em tipoia: 170° (151 a 157° em neutro) conta; 169° (150 a 156°) não', x.desvio.includes('valgo') && !x169.desvio.includes('valgo'), diz(x) + ' | ' + diz(x169));
+  // R33: só no filme em rotação interna
+  x = cx({ nsa: 118, translPct: 10 }, { rot: 'neutra' }, { idade: 70 });
+  chk('R33 não dispara em neutro (118°)', !x.fired.includes('R33'), x.fired.join(','));
+  chk('R33 não dispara sem a posição informada nem em rotação externa', !cx({ nsa: 118, translPct: 10 }, { rot: null }, { idade: 70 }).fired.includes('R33') && !cx({ nsa: 118, translPct: 10 }, { rot: 'nao_sei' }, { idade: 70 }).fired.includes('R33') && !cx({ nsa: 118, translPct: 10 }, { rot: 'externa' }, { idade: 70 }).fired.includes('R33'), 'ok');
+  x = cx({ nsa: 118, translPct: 10 }, { rot: 'interna' }, { idade: 70 });
+  chk('R33 dispara em rotação interna, e a frase diz que o corte só vale nesse filme', x.fired.includes('R33') && txt(x, 'R33').includes('só o aplica a esse filme'), txt(x, 'R33'));
+  // R30: o grupo não muda; a frase ganha a ressalva quando a faixa em neutro cruza 90° ou 140°
+  x = cx({ nsa: 142 }, { rot: 'interna' }, { idade: 70 });
+  chk('R30: 142° em tipoia -> mesmo grupo (0,8%), com a ressalva e a faixa', txt(x, 'R30').includes('0,8%') && txt(x, 'R30').includes('Ressalva') && txt(x, 'R30').includes('123 a 129°') && txt(x, 'R30').includes('corte de 140°') && txt(x, 'R30').includes('não se sabe em que posição'), txt(x, 'R30'));
+  x = cx({ nsa: 142 }, { rot: 'neutra' }, { idade: 70 });
+  chk('R30: 142° em neutro -> sem ressalva', txt(x, 'R30').includes('0,8%') && !txt(x, 'R30').includes('Ressalva'), txt(x, 'R30'));
+  x = cx({ nsa: 95, translPct: 60 }, { rot: null }, { idade: 70 });
+  chk('R30: 95° com translação de 60%, posição não informada -> grupo de 12,4% mantido, ressalva pelo corte de 90°', txt(x, 'R30').includes('12,4%') && txt(x, 'R30').includes('corte de 90°') && txt(x, 'R30').includes('76 a 82°'), diz(x) + ' | ' + txt(x, 'R30'));
+  x = cx({ nsa: 130, translPct: 10 }, { rot: 'interna' }, { idade: 70 });
+  chk('R30: 130° em tipoia (111 a 117°) não cruza corte -> sem ressalva', !txt(x, 'R30').includes('Ressalva'), txt(x, 'R30'));
+  x = cx({ nsa: 85, translPct: 60 }, { rot: 'interna' }, { idade: 70 });
+  chk('R30: 85° com translação de 60% em tipoia -> 83,7% e alerta, sem ressalva', txt(x, 'R30').includes('83,7%') && !txt(x, 'R30').includes('Ressalva') && x.estado === 'alerta', diz(x));
+  // tabela de medidas
+  let l = linha({ nsa: 128 }, { rot: 'interna' });
+  chk('tabela: 128° em tipoia -> linha amarela "varo não excluído", com a faixa em neutro', !!l && l.status === 'warn' && l.note.includes('varo não excluído neste filme') && l.note.includes('em neutro seria cerca de 13 a 19° a menos (109 a 115°)'), l.status + ' | ' + l.note);
+  l = linha({ nsa: 128 }, { rot: 'neutra' });
+  chk('tabela: 128° em neutro -> habitual, sem faixa', l.status === 'ok' && l.note.startsWith('habitual') && !l.note.includes('em neutro seria'), l.note);
+  l = linha({ nsa: 151 }, { rot: 'interna' });
+  chk('tabela: 151° em tipoia -> não marca valgo; mostra a faixa', l.status === 'ok' && l.note.includes('não conta como valgo') && l.note.includes('132 a 138°'), l.status + ' | ' + l.note);
+  l = linha({ nsa: 151 }, { rot: 'neutra' });
+  chk('tabela: 151° em neutro -> valgo', l.status === 'warn' && l.note.startsWith('valgo'), l.note);
+  l = linha({ nsa: 128 }, {});
+  chk('tabela: posição não informada -> a linha diz isso e mostra a faixa', l.status === 'warn' && l.note.includes('posição do braço no AP não informada') && l.note.includes('109 a 115°'), l.note);
+  // tabela de limiares: posição em que cada corte foi medido na fonte
+  const lim = n => C.LIMIARES.find(q => q[0] === n) || [];
+  chk('limiares: cortes de ângulo trazem a posição do braço na fonte; "não conferido" onde a auditoria não conferiu',
+    lim('Ângulo e pseudartrose')[3] === 'não conferido' && /rotação interna/.test(lim('Varo com pior função')[3] || '') && lim('Varo e perda de redução com placa')[3] === 'não conferido' && lim('Desvio grave do ensaio DelPhi')[3] === 'não conferido' &&
+    lim('Varo acentuado')[3] === 'não conferido' && lim('Valgo do ensaio DelPhi')[3] === 'não conferido' && /limiar de trabalho/.test(lim('Varo')[3] || '') && /limiar de trabalho/.test(lim('Valgo')[3] || ''), JSON.stringify(C.LIMIARES.filter(q => q[3]).map(q => q[0] + ': ' + q[3])));
+  chk('limiares: a regra de 13 a 19° e o erro de marcação presumido estão na tabela como limiar de trabalho', (lim('Ângulo em tipoia ou rotação interna')[2] || '').startsWith('Limiar de trabalho') && (lim('Erro de marcação presumido')[2] || '').startsWith('Limiar de trabalho') && (lim('Valgo em tipoia ou posição não informada')[2] || '').startsWith('Limiar de trabalho'), 'ok');
+
+  // intervalo de marcação
+  const inc = C.incerteza || (() => null), opt = { headDiameterMm: 46, tolMm: 4 };
+  const t0 = Date.now(), ic = inc(C.SAMPLE_PTS, opt), ms1 = Date.now() - t0, ic2 = inc(C.SAMPLE_PTS, opt);
+  chk('marcação: 500 sorteios com 1 mm por ponto, semente fixa (duas chamadas dão o mesmo intervalo)', !!ic && ic.sorteios === 500 && ic.erroMm === 1 && JSON.stringify(ic) === JSON.stringify(ic2), JSON.stringify(ic && { n: ic.sorteios, erro: ic.erroMm }));
+  chk('marcação: rápido (menos de 300 ms nesta máquina)', !!ic && ms1 < 300, ms1 + ' ms');
+  const perto = (q, lo, hi, t) => !!q && near(q[0], lo, t) && near(q[1], hi, t), mostra = q => q ? q.map(v => v.toFixed(2)).join(' a ') : 'sem intervalo';
+  chk('marcação: exemplo, ângulo 108° -> cerca de 104 a 112° (auditoria: 103,8 a 112,2)', !!ic && perto(ic.nsa, 103.8, 112.2, 1), mostra(ic && ic.nsa));
+  chk('marcação: exemplo, DTI 1,32 -> cerca de 1,07 a 1,65', !!ic && perto(ic.dti, 1.07, 1.65, 0.07), mostra(ic && ic.dti));
+  chk('marcação: exemplo, tuberosidade maior 6,0 mm -> cerca de 3,3 a 8,9 mm', !!ic && perto(ic.gtMm, 3.3, 8.9, 0.6), mostra(ic && ic.gtMm));
+  chk('marcação: exemplo, calcar, dobradiça, translação, centralização e tuberosidade menor também têm intervalo que contém a medida', !!ic && ['calcarMm', 'hingeMm', 'translPct', 'axCentro', 'ltMm'].every(k => ic[k] && ic[k][0] <= ms[k] && ic[k][1] >= ms[k]), ic ? ['calcarMm', 'hingeMm', 'translPct', 'axCentro', 'ltMm'].map(k => k + ' ' + mostra(ic[k])).join('; ') : '');
+  chk('marcação: sem a cabeça marcada não há escala nem intervalo', inc({ P1: { x: 430, y: 700 }, P2: { x: 570, y: 700 }, X1: { x: 432, y: 1000 }, X4: { x: 568, y: 1000 } }, opt) === null && !!C.incerteza, 'null');
+  const fup = { H1: { x: 500.8, y: 384 }, H2: { x: 589.2, y: 656 }, H3: { x: 644, y: 487.8 } };
+  const soCab = inc(fup, opt);
+  chk('marcação: medida que não existe não ganha intervalo', !!soCab && soCab.nsa === undefined && soCab.dti === undefined, JSON.stringify(soCab));
+  const mIc = Object.assign({}, ms, { ic }), rowsIc = C.interpret(mIc, C.T, { rot: 'interna' }), rows0 = C.interpret(ms, C.T, { rot: 'interna' });
+  const nota = k => rowsIc.find(q => q.key === k).note;
+  chk('tabela: cada medida mostra o intervalo rotulado "só marcação"', ['nsa', 'dti', 'gt', 'calcar', 'hinge', 'transl', 'axcentro', 'lt'].every(k => /só marcação: [\d,]+ a [\d,]+/.test(nota(k))), nota('dti'));
+  chk('tabela: DTI e tuberosidade maior do exemplo cruzam o corte -> "limítrofe (marcação)"; o ângulo de 108° não cruza', nota('dti').includes('limítrofe (marcação)') && nota('gt').includes('limítrofe (marcação)') && !nota('nsa').includes('limítrofe (marcação)'), nota('gt'));
+  chk('tabela: no ângulo, a faixa pela posição do braço vem antes do intervalo de marcação e soma os dois', nota('nsa').indexOf('em neutro seria') > 0 && nota('nsa').indexOf('em neutro seria') < nota('nsa').indexOf('só marcação') && nota('nsa').includes('com o erro de marcação'), nota('nsa'));
+  chk('tabela: o intervalo de marcação não muda a cor de nenhuma linha', rowsIc.every((q, i) => q.status === rows0[i].status), rowsIc.map(q => q.status).join(','));
+  const semIc = cx(ms, { rot: 'interna', fx_tm: true }, { idade: 45 }), comIc = cx(mIc, { rot: 'interna', fx_tm: true }, { idade: 45 });
+  chk('regras: nenhuma regra depende do intervalo de marcação (mesmo resultado com e sem ele)', !!ic && JSON.stringify(semIc) === JSON.stringify(comIc), comIc.estado);
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  chk('tela: a posição do braço é perguntada junto da foto do AP, com toque de 44 px, e continua na etapa Achados', /id="rotFotoBox">[\s\S]{0,120}<div class="seg toque">\s*<input type="radio" name="rotFoto"/.test(html) && html.indexOf('id="rotFotoBox"') < html.indexOf('id="p-pontos"') && html.indexOf('id="p-achados"') < html.indexOf('name="rot" id="rot_i"') && (html.match(/type="radio" name="rotFoto"/g) || []).length === 4, 'rotFoto');
+  chk('tela: a resposta dada junto da foto vai para o campo dos achados, e o campo aparece só no AP', ui.includes("setRadio('rot', r.value); refresh();") && ui.includes("setRadio('rotFoto', radio('rot'))") && ui.includes("$('rotFotoBox').hidden = S.cur !== 'ap'"), 'renderRot');
+  chk('tela: "varo não excluído" aparece como "Sem sugestão", na caixa e no resumo', (ui.match(/res\.estado === 'varo_nao_excluido'/g) || []).length === 2, 'renderResult e summaryText');
+  chk('tela: o sorteio roda no refresh, não durante o arraste, e o arquivo leva os intervalos e a faixa em neutro', ui.includes('S.m.ic = C.incerteza(S.pts') && !/function medir\(\)[^\n]*incerteza/.test(ui) && ui.includes('incertezaMarcacao: icOut') && ui.includes('anguloEmNeutro: neu'), 'refresh e exportData');
+  chk('tela: a tabela de limiares tem a coluna da posição do braço e a nota do "só marcação"', html.includes('<th>Posição do braço na fonte</th>') && ui.includes("el('td', { text: r[3] || '—' })") && html.includes('id="icNote"') && html.includes('Nenhuma regra do rascunho usa esse intervalo'), 'tTable e icNote');
+}
+
+// --- 0.21 (WP4): foto nova sem perder a antiga, rascunho no aparelho, fila de envio, aviso "só neste aparelho", botão voltar, service worker
+try {
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const rot = d => d.opcoes.map(o => o.rotulo).join(' | ');
+  // foto nova
+  let fd = C.fotoDestino({ ap: true }, 'ap', false);
+  chk('foto: AP já tem imagem e o seletor está no AP -> pergunta, com Substituir o AP, Guardar como Perfil, Guardar como Axilar e Cancelar', fd.perguntar === true && rot(fd) === 'Substituir o AP | Guardar como Perfil | Guardar como Axilar | Cancelar', rot(fd));
+  chk('foto: a opção destacada é a primeira que não apaga nada (Guardar como Perfil), e Cancelar não tem destino', fd.opcoes.filter(o => o.principal).map(o => o.rotulo).join() === 'Guardar como Perfil' && fd.opcoes[3].v === null && fd.opcoes[0].acao === 'substituir' && fd.opcoes[1].v === 'pf' && fd.opcoes[2].v === 'ax', JSON.stringify(fd.opcoes[1]));
+  fd = C.fotoDestino({ ap: true, pf: true }, 'pf', false);
+  chk('foto: AP e perfil com imagem, seletor no perfil -> Substituir o Perfil, Substituir o AP, Guardar como Axilar (destacada)', rot(fd) === 'Substituir o Perfil | Substituir o AP | Guardar como Axilar | Cancelar' && fd.opcoes[2].principal === true && !fd.opcoes[0].principal, rot(fd));
+  fd = C.fotoDestino({ ap: true, pf: true, ax: true }, 'ax', false);
+  chk('foto: três incidências com imagem -> só substituir ou cancelar, nenhuma destacada', rot(fd) === 'Substituir o Axilar | Substituir o AP | Substituir o Perfil | Cancelar' && !fd.opcoes.some(o => o.principal), rot(fd));
+  chk('foto: incidência selecionada vazia -> vai direto, sem pergunta', C.fotoDestino({ ap: true }, 'pf', false).perguntar === false && C.fotoDestino({ ap: true }, 'pf', false).v === 'pf' && C.fotoDestino({}, 'ap', false).v === 'ap', 'pf');
+  chk('foto: no desenho de exemplo não há o que perder -> sem pergunta', C.fotoDestino({ ap: true, pf: true, ax: true }, 'ap', true).perguntar === false, 'exemplo');
+  chk('foto: depois da primeira foto, a próxima incidência vazia é oferecida (AP -> Perfil -> Axilar -> nenhuma)', C.fotoProxima({ ap: true }) === 'pf' && C.fotoProxima({ ap: true, pf: true }) === 'ax' && C.fotoProxima({ pf: true }) === 'ap' && C.fotoProxima({ ap: true, pf: true, ax: true }) === null, [C.fotoProxima({ ap: true }), C.fotoProxima({ ap: true, pf: true })].join());
+  chk('foto: caso 0.20 abre com todas as imagens que tiver; caso 0.21 com a foto desfeita não traz de volta a imagem que sobrou no banco',
+    C.vistasDoCaso({ versao: '0.20', imagens: { ap: {}, perfil: null, axilar: null } }, { ap: true, pf: true }).join() === 'ap,pf' && C.vistasDoCaso({ imagens: null }, { ap: true, ax: true }).join() === 'ap,ax' &&
+    C.vistasDoCaso({ versao: '0.21', imagens: { ap: {}, perfil: null, axilar: null } }, { ap: true, pf: true }).join() === 'ap' && C.vistasDoCaso({ versao: '0.21', imagens: { ap: {}, perfil: {} } }, { ap: true, pf: true, ax: false }).join() === 'ap,pf', 'vistasDoCaso');
+  chk('tela: a foto passa pela pergunta (recebeFoto), o diálogo é do app (sem confirm) e a imagem antiga fica no Desfazer', ui.includes('recebeFoto(c, {') && !/[^.\w]confirm\(/.test(ui) && ui.includes("role: 'alertdialog'") && ui.includes('ft.foto = { v: S.cur, im: S.im[S.cur] || null') && ui.includes('if (h.foto) desfazFoto(h.foto)') && !/function setReal\(c, info, v\) \{\s*S\.hist = \[\]/.test(ui), 'recebeFoto, pergunta, desfazFoto');
+  chk('tela: botões do diálogo e a oferta da próxima incidência com toque de 44 px; seletor de incidência com 44 px', ui.includes("'class': 'btn toque' + (o.principal ? ' primary' : '')") && /<button class="btn toque" id="btnProx"/.test(html) && html.includes('.views button{min-width:44px;min-height:44px}'), 'toque');
+
+  // fila de envio
+  const ana = { destino: 'central', dono: 'ana' };
+  let f1 = C.filaMarca(null, 'central', 'ana', ['ap'], 't1');
+  chk('fila: primeira gravação com banco -> marca pendente, seq 1, com a imagem a enviar', f1.pendente === true && f1.seq === 1 && f1.imgs.join() === 'ap' && f1.desde === 't1' && f1.enviado === null && f1.destino === 'central' && f1.dono === 'ana', JSON.stringify(f1));
+  let f2 = C.filaMarca(f1, 'central', 'ana', ['pf', 'xx'], 't2');
+  chk('fila: gravação seguinte soma as imagens novas, sobe o seq e mantém desde quando espera', f2.seq === 2 && f2.imgs.join() === 'ap,pf' && f2.desde === 't1', JSON.stringify(f2));
+  chk('fila: no modo local não nasce marca (caso do aparelho nunca é enviado), mas a marca que o caso já tinha é mantida', C.filaMarca(null, null, null, ['ap'], 't') === null && C.filaMarca(f1, null, null, [], 't3').destino === 'central' && C.filaMarca(f1, null, null, [], 't3').seq === 2 && C.filaMarca(f1, null, null, [], 't3').dono === 'ana', 'null');
+  chk('fila: rascunho de outra pessoa não herda a marca', C.filaMarca(f2, 'central', 'bruno', [], 't').seq === 1 && C.filaMarca(f2, 'central', 'bruno', [], 't').imgs.length === 0, 'bruno');
+  const dOk = { semIdentificacao: true }, recFila = (fila, dados, extra) => Object.assign({ id: 'c1', alterado: 't', dados: dados, fila: fila }, extra);
+  chk('fila: caso salvo pela 0.20 (sem a marca) nunca é enviado, mesmo com a declaração', C.filaPodeEnviar({ id: 'c0', dados: dOk }, ana) === false && C.filaPodeEnviar({ id: 'c0', dados: dOk, fila: null }, ana) === false, 'false');
+  chk('fila: sem a declaração de que as imagens não identificam o paciente, nada sobe', C.filaPodeEnviar(recFila(f1, { semIdentificacao: false }), ana) === false && C.filaPodeEnviar(recFila(f1, {}), ana) === false && C.filaPodeEnviar(recFila(f1, { semIdentificacao: 'sim' }), ana) === false, 'false');
+  chk('fila: com a marca e a declaração, sobe; para outra pessoa, outro banco ou sem banco, não', C.filaPodeEnviar(recFila(f1, dOk), ana) === true && C.filaPodeEnviar(recFila(f1, dOk), { destino: 'central', dono: 'bruno' }) === false && C.filaPodeEnviar(recFila(f1, dOk), { destino: 'nuvem', dono: 'ana' }) === false && C.filaPodeEnviar(recFila(f1, dOk), null) === false, 'true');
+  chk('fila: caso de base externa (treino) nunca entra', C.filaPodeEnviar(recFila(f1, dOk, { codigo: 'RBF-0001' }), ana) === false, 'false');
+  let fOk = C.filaDepois(f2, 2, true, 't9');
+  chk('fila: envio aceito sem mudança no meio -> sai da fila', fOk.pendente === false && fOk.imgs.length === 0 && fOk.enviado === 't9' && C.filaPodeEnviar(recFila(fOk, dOk), ana) === false, JSON.stringify(fOk));
+  let fMeio = C.filaDepois(f2, 1, true, 't9');
+  chk('fila: o caso mudou enquanto era enviado (seq maior) -> continua na fila, com as imagens', fMeio.pendente === true && fMeio.imgs.join() === 'ap,pf' && fMeio.enviado === 't9', JSON.stringify(fMeio));
+  let fErr = C.filaDepois(f2, 2, false, 't9', 'rede');
+  chk('fila: envio falhou -> continua pendente, conta a tentativa e tenta de novo', fErr.pendente === true && fErr.tentativas === 1 && fErr.erro === 'rede' && fErr.imgs.join() === 'ap,pf' && C.filaPodeEnviar(recFila(fErr, dOk), ana) === true, JSON.stringify(fErr));
+  let fRec = C.filaDepois(f2, 2, false, 't9', 'proibido');
+  chk('fila: recusa definitiva do servidor não é repetida até o caso mudar', C.filaPodeEnviar(recFila(fRec, dOk), ana) === false && C.filaPodeEnviar(recFila(C.filaMarca(fRec, 'central', 'ana', [], 't10'), dOk), ana) === true && C.filaErro('proibido').definitivo === true && C.filaErro('rede').definitivo === false, fRec.erro);
+  chk('fila: espera entre tentativas cresce de 15 s até 5 min', C.filaEspera(1) === 15000 && C.filaEspera(2) === 30000 && C.filaEspera(3) === 60000 && C.filaEspera(20) === 300000 && C.filaEspera(0) === 15000, [1, 2, 3, 20].map(C.filaEspera).join());
+  chk('fila: mensagens de erro em português, sem código cru', ['rede', 'indisponivel', 'codigo_invalido', 'proibido', 'pedido_invalido', 'sem_imagem', 'grande_demais'].every(c => !C.filaErro(c).texto.includes(c)) && C.filaErro('xyz').texto.includes('xyz'), C.filaErro('rede').texto);
+  // roteiro: sem rede, depois com rede, depois de novo -> uma linha só no servidor
+  {
+    const servidor = new Map(); let rede = false, envios = 0;
+    let rec = recFila(C.filaMarca(null, 'central', 'ana', ['ap'], 't1'), dOk);
+    const roda = () => { if (!C.filaPodeEnviar(rec, ana)) return; const seq = rec.fila.seq; envios++; if (rede) servidor.set(rec.id, { imgs: rec.fila.imgs.slice() }); rec = Object.assign({}, rec, { fila: C.filaDepois(rec.fila, seq, rede, 't', rede ? null : 'rede') }); };
+    roda(); roda(); const antes = servidor.size, pend = rec.fila.pendente, tent = rec.fila.tentativas;
+    rede = true; roda(); roda(); roda();
+    chk('fila: duas tentativas sem rede e depois com rede -> o caso sobe uma vez só, sai da fila e não é reenviado', antes === 0 && pend === true && tent === 2 && servidor.size === 1 && envios === 3 && rec.fila.pendente === false && servidor.get('c1').imgs.join() === 'ap', envios + ' envios, ' + servidor.size + ' caso no servidor');
+  }
+  chk('fila: cópia do caso que já está inteiro no banco sai do aparelho quando o caso não está aberto; rascunho pendente e caso da 0.20 ficam', C.filaDescartavel(recFila(fOk, dOk), null) === true && C.filaDescartavel(recFila(fOk, dOk), 'c1') === false && C.filaDescartavel(recFila(fErr, dOk), null) === false && C.filaDescartavel({ id: 'c0', dados: dOk }, null) === false, 'descartável');
+  const lista = C.filaJunta([{ id: 'a', alterado: '2026-12-01' }, { id: 'b', alterado: '2026-12-02' }], [recFila(f1, dOk, { id: 'b', alterado: '2026-12-05' }), recFila(f1, {}, { id: 'c', alterado: '2026-12-04' }), { id: 'd', alterado: '2026-12-06', dados: dOk }, recFila(C.filaMarca(null, 'central', 'bruno', [], 't'), dOk, { id: 'e', alterado: '2026-12-06' }), recFila(fOk, dOk, { id: 'a', alterado: '2026-11-01' })], ana);
+  chk('lista com banco: casos do banco mais os rascunhos pendentes deste aparelho, sem repetir; caso da 0.20 e de outra pessoa ficam de fora', lista.map(r => r.id).join() === 'b,c,a' && lista[0].soAqui === true && lista[0].faltaDeclaracao === false && lista[1].faltaDeclaracao === true && !lista[2].soAqui, lista.map(r => r.id + (r.soAqui ? '*' : '')).join());
+  chk('lista sem rede: aparecem os rascunhos deste aparelho', C.filaJunta(null, [recFila(f1, dOk, { id: 'b' })], ana).length === 1, '1');
+  // aviso "N casos só neste aparelho"
+  const recsLocal = [{ id: '1', alterado: '2026-12-02', exportado: null }, { id: '2', alterado: '2026-12-02', exportado: '2026-12-03' }, { id: '3', alterado: '2026-12-05', exportado: '2026-12-03' }];
+  let sa = C.soAqui(recsLocal, 'local', null);
+  chk('só neste aparelho, modo local: conta os que não foram exportados ou mudaram depois', sa.n === 2, JSON.stringify(sa));
+  chk('aviso, modo local: "2 casos só neste aparelho" com o estado da proteção do navegador', C.soAquiTexto(sa, 'local', true) === '2 casos só neste aparelho, ainda sem exportar. O navegador informou que não apaga estes dados sozinho.' && C.soAquiTexto(sa, 'local', false).includes('pode apagar estes dados se faltar espaço no aparelho: exporte os casos.') && C.soAquiTexto(sa, 'local', null).includes('não informou se protege estes dados'), C.soAquiTexto(sa, 'local', false));
+  sa = C.soAqui([recFila(f1, dOk), recFila(f1, {}, { id: 'c2' }), recFila(fRec, dOk, { id: 'c3' }), recFila(fOk, dOk, { id: 'c4' }), { id: 'c0', dados: dOk, alterado: 't' }, recFila(C.filaMarca(null, 'central', 'bruno', [], 't'), dOk, { id: 'c5' })], 'central', ana);
+  chk('só neste aparelho, com banco: conta os rascunhos na fila; diz em quantos falta a declaração, quantos o servidor recusou e quantos estão fora do banco', sa.n === 3 && sa.semDeclaracao === 1 && sa.recusados === 1 && sa.outros === 2, JSON.stringify(sa));
+  const txa = C.soAquiTexto(sa, 'central', false);
+  chk('aviso, com banco: texto com o número, a declaração que falta e o que fazer', txa.startsWith('3 casos só neste aparelho: ainda não foram para o banco de casos do projeto.') && txa.includes('Em 1 deles falta marcar que as imagens não identificam o paciente; sem isso nada é enviado.') && txa.includes('Há 2 casos guardados neste aparelho fora do banco de casos do projeto: o app não envia') && txa.includes('mantenha o app aberto com internet até o envio, ou exporte os casos.'), txa);
+  chk('aviso: sem caso só neste aparelho, não aparece', C.soAquiTexto(C.soAqui([], 'local', null), 'local', false) === '' && C.soAquiTexto(C.soAqui([recFila(fOk, dOk)], 'central', ana), 'central', false) === '' && C.soAquiTexto(C.soAqui([{ id: '2', alterado: 'a', exportado: 'b' }], 'local', null), 'local', null) === '', 'vazio');
+  chk('aviso: quando só há casos fora do banco, não promete envio', C.soAquiTexto({ n: 0, semDeclaracao: 0, recusados: 0, outros: 1 }, 'central', false) === 'Há 1 caso guardado neste aparelho fora do banco de casos do projeto: o app não envia; saia do código de acesso para ver e exportar. O navegador pode apagar estes dados se faltar espaço no aparelho: exporte esses casos.' && C.soAquiTexto({ n: 0, semDeclaracao: 0, recusados: 0, outros: 1 }, 'nuvem', false) === '', C.soAquiTexto({ n: 0, semDeclaracao: 0, recusados: 0, outros: 1 }, 'central', false));
+  chk('aviso: 1 caso no singular', C.soAquiTexto({ n: 1, semDeclaracao: 1, recusados: 0, outros: 0 }, 'central', true).startsWith('1 caso só neste aparelho: ainda não foi para o banco de casos do projeto. Em 1 falta marcar'), C.soAquiTexto({ n: 1, semDeclaracao: 1, recusados: 0, outros: 0 }, 'central', true));
+  chk('tela: o aviso permanente existe, lê navigator.storage.persisted() e não aparece na tela Treino', /<p class="hint so-aqui" id="soAqui" role="status" hidden><\/p>/.test(html) && ui.includes('navigator.storage.persisted()') && ui.includes("p.hidden = !p.textContent || tab === 'treino'") && ui.includes("$('soAqui').hidden = tn || !$('soAqui').textContent"), 'soAqui');
+  // rascunho no aparelho em todos os modos, salvar ao ocultar, privacidade
+  chk('tela: a gravação vai primeiro para o aparelho em todos os modos; o envio ao banco é da fila', ui.includes('saving = (dir ? remotoPut(rec, imgs) : idbPut(rec, imgs))') && ui.includes('function direto() { return remoto() && (!DB || semLocal); }') && ui.includes('l.filter(function (r) { return C.filaPodeEnviar(r, ctx); })'), 'saveNow e filaRoda');
+  chk('tela: a marca da fila não sai do aparelho (o que é enviado é o mesmo de antes)', ui.includes('delete limpo.fila') && ui.includes('delete caso.fila') && ui.includes('delete doc.fila'), 'delete fila');
+  chk('tela: salva quando a página fica oculta (visibilitychange e pagehide) e tenta de novo quando a internet volta', ui.includes("document.addEventListener('visibilitychange'") && ui.includes("window.addEventListener('pagehide', aoOcultar)") && ui.includes("window.addEventListener('online'") && ui.includes("if (document.visibilityState === 'hidden') { aoOcultar(); return; }"), 'eventos');
+  chk('tela: rascunho aberto do aparelho não ganha a declaração sozinho (só o caso que veio do banco)', ui.includes('daNuvem: remoto() && !doAparelho') && ui.includes("$('semId').checked = d.semIdentificacao === true || meta.daNuvem === true"), 'daNuvem');
+  chk('tela: caso do aparelho fora da fila deste banco não é aberto nos modos com banco (não pode ser enviado por engano)', ui.includes('var meu = !!loc.rec && C.filaDoCtx(loc.rec, ctx)') && ui.includes('function (e) { if (meu) return loc; throw e; }'), 'dbGet');
+  chk('tela: Novo caso, Abrir e importar perguntam antes de descartar um caso que não foi salvo', (ui.match(/guardaAntes\(\)/g) || []).length >= 4 && ui.includes("rotulo: 'Voltar ao caso', principal: true"), 'guardaAntes');
+  // botão voltar
+  chk('abas: #treino continua valendo; as abas do úmero não mudam o endereço', C.abaEndereco('treino') === '#treino' && ['pontos', 'achados', 'paciente', 'resultado', 'casos'].every(t => C.abaEndereco(t) === ''), '#treino');
+  chk('abas: o voltar acha a aba pelo endereço ou pelo histórico; sem nada (ou o antigo #fratura), Imagem', C.abaDoEndereco('#fratura', null) === 'pontos' && C.abaDoEndereco('#treino', { uprx: 'casos' }) === 'treino' && C.abaDoEndereco('', { uprx: 'achados' }) === 'achados' && C.abaDoEndereco('', null) === 'pontos' && C.abaDoEndereco('', { uprx: 'xx' }) === 'pontos', 'abaDoEndereco');
+  chk('tela: cada troca de aba entra no histórico (pushState) e o voltar (popstate) vai para a aba anterior', ui.includes('history.pushState(st, \'\', url)') && ui.includes("window.addEventListener('popstate', function (e) { if (location.hash === '#fratura') avisoFratura(); else go(C.abaDoEndereco(location.hash, e.state), true); })") && ui.includes("if (location.hash === '#treino') go('treino');"), 'pushState e popstate');
+  chk('tela: nada de innerHTML', !/innerHTML/.test(html), 'sem innerHTML');
+} catch (e) { chk('WP4: as funções da foto, da fila e das abas existem no núcleo', false, e && e.message); }
+
+// service worker (docs/sw.js): rede com limite de 3 s para abrir o app, cache primeiro para o resto, /api/ fora do cache
+async function testaSw() {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8');
+  const monta = () => {
+    const ouv = {}, loja = new Map(), relogios = [], redes = [], apagados = [];
+    const cachesFalso = { open: async () => ({ put: async (req, res) => { loja.set(typeof req === 'string' ? req : req.url, res); }, addAll: async () => {} }), keys: async () => ['uprx-v3', 'uprx-0.21', 'uprx-0.21b', 'tfrx-v1', 'outro'],
+      delete: async (k) => { apagados.push(k); return true; }, match: async (req, o) => { const u = typeof req === 'string' ? req : req.url; return loja.get(u) || ((o && o.ignoreSearch) ? loja.get(u.split('?')[0]) : undefined); } };
+    const fetchFalso = (req) => new Promise((ok, no) => { redes.push({ req, ok, no }); });
+    const selfFalso = { addEventListener: (t, fn) => { ouv[t] = fn; }, skipWaiting: () => {}, clients: { claim: () => {} } };
+    new Function('self', 'caches', 'fetch', 'setTimeout', 'clearTimeout', src)(selfFalso, cachesFalso, fetchFalso, (fn, ms) => { relogios.push({ fn, ms, vivo: true }); return relogios.length; }, (i) => { if (relogios[i - 1]) relogios[i - 1].vivo = false; });
+    const pede = (url, modo) => { const ev = { request: { url, method: 'GET', mode: modo || 'no-cors' }, resposta: null, respondWith(p) { this.resposta = Promise.resolve(p); }, waitUntil() {} }; ouv.fetch(ev); return ev; };
+    return { loja, relogios, redes, pede, src, ouv, apagados };
+  };
+  const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
+  const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
+  try {
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.21b?'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
+    { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
+      chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21', b.apagados.join()); }
+    let a = monta(); a.loja.set('index.html', res('pagina-do-cache'));
+    let ev = a.pede('https://site/app/', 'navigate');
+    const antes = await corre(ev.resposta);
+    const rel = a.relogios.filter(r => r.vivo)[0];
+    if (rel) rel.fn();
+    const depois = await corre(ev.resposta);
+    chk('sw: Wi-Fi conectado sem tráfego -> depois de 3 s o app abre do cache, sem esperar a rede', antes === 'ESPERANDO' && !!rel && rel.ms === 3000 && depois && depois.nome === 'pagina-do-cache', (rel ? rel.ms + ' ms' : 'sem limite de tempo') + ' -> ' + (depois && depois.nome || depois));
+    a.redes[0].ok(res('pagina-nova')); await corre(Promise.resolve());
+    chk('sw: a rede que respondeu depois do limite ainda atualiza o cache para a próxima abertura', a.loja.get('https://site/app/') && a.loja.get('https://site/app/').nome === 'pagina-nova', String(a.loja.get('https://site/app/') && a.loja.get('https://site/app/').nome));
+    a = monta(); a.loja.set('index.html', res('pagina-do-cache'));
+    ev = a.pede('https://site/app/', 'navigate'); a.redes[0].ok(res('pagina-nova'));
+    let r = await corre(ev.resposta);
+    chk('sw: com rede boa, abre a versão da rede (a versão nova aparece logo) e o relógio é cancelado', r && r.nome === 'pagina-nova' && a.relogios.every(q => !q.vivo), r && r.nome);
+    a = monta(); a.loja.set('index.html', res('pagina-do-cache'));
+    ev = a.pede('https://site/app/?x=1', 'navigate'); a.redes[0].no(new TypeError('sem rede'));
+    r = await corre(ev.resposta);
+    chk('sw: sem rede, abre do cache', r && r.nome === 'pagina-do-cache', r && r.nome);
+    a = monta();
+    ev = a.pede('https://site/app/', 'navigate'); const rl = a.relogios[0]; if (rl) rl.fn(); a.redes[0].ok(res('primeira-visita'));
+    r = await corre(ev.resposta);
+    chk('sw: primeira visita (sem cache), passados os 3 s continua esperando a rede', r && r.nome === 'primeira-visita', r && r.nome);
+    a = monta(); a.loja.set('index.html', res('pagina-do-cache'));
+    ev = a.pede('https://cdn/arquivo.wasm'); a.redes[0].no(new TypeError('sem rede'));
+    r = await corre(ev.resposta.then((x) => x, () => 'FALHOU'));
+    chk('sw: arquivo que não é a página e não está no cache falha como falha (não vira index.html)', r === 'FALHOU', r && (r.nome || r));
+    a = monta(); a.loja.set('https://site/app/icon.svg', res('icone-do-cache'));
+    ev = a.pede('https://site/app/icon.svg');
+    r = await corre(ev.resposta);
+    chk('sw: ícones e fontes saem do cache sem esperar a rede', r && r.nome === 'icone-do-cache', r && (r.nome || r));
+    a = monta(); ev = a.pede('https://site/api/casos/listar');
+    chk('sw: o servidor do projeto (/api/) nunca passa pelo cache', ev.resposta === null && a.redes.length === 0, 'sem respondWith');
+  } catch (e) { chk('sw: o service worker roda no teste', false, e && e.message); }
+}
+
+testaSw().then(() => {
+  chk('versão do app',C.VERSAO === '0.21', C.VERSAO);
+
+  chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
+  console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
+  if (fail) process.exitCode = 1;
+});

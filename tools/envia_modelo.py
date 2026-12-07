@@ -1,4 +1,9 @@
-"""Envia ao servidor do projeto (Cloudflare KV) um modelo que roda no aparelho, em partes de até 20 MB.
+"""Envia ao servidor (Cloudflare KV) um modelo que roda no aparelho, em partes de até 20 MB.
+
+Serve ao app separado "Tem fratura?", que tem a própria cópia deste programa no repositório dele. O servidor do
+Úmero Proximal RX (pasta servidor/ deste repositório) não entrega mais modelo: as rotas /api/modelo/* foram
+removidas e respondem 404. Rodado daqui, este programa grava no KV deste servidor, onde o modelo não serve a nada:
+use a cópia do app separado.
 
 Lê <pasta>/info.json e o arquivo que ele aponta (gerados por ml/exporta_tem_fratura.py), divide o arquivo e grava:
   modelo/<nome>/parte1, parte2...   (binário)

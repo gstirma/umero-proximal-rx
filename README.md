@@ -8,14 +8,11 @@ Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço
 
 ## O que o app faz hoje (versão 0.20)
 
-- Na tela "Tem fratura?", depois da leitura do residente, o botão "Ver o alerta do modelo" roda no próprio celular o modelo treinado pelo projeto (radiografias públicas, inclusive o MURA): "alerta" ou "sem alerta", nunca afastando fratura. O modelo só é entregue pelo servidor do projeto, a quem tem código, e fica guardado no aparelho; a imagem não sai dele. Treino e resultados em `ml/PLANO.md`.
-- O modelo da tela "Tem fratura?" é a v3, treinada também com fotos simuladas da radiografia aberta na tela (moldura, abas, barras, fundo preto). Ela diz onde está a radiografia na foto: quando a radiografia ocupa pouco da foto, o app lê também o recorte e mostra a área em tracejado. Há ainda o botão "Recortar", para o residente deixar só a radiografia, e, quando não há alerta, "Olhar de novo, em 4 partes" (mais sensível, com mais alarmes falsos). Numa foto real de tela a caixa não achou a radiografia: o recorte e as 4 partes, sim (`ml/PLANO.md`). Sem a v3 no servidor, o app usa a v2. Quando há alerta, um quadro marca onde o modelo viu mais sinal (em teste, a fratura estava dentro dele em cerca de 71% das vezes).
-- A tela "Tem fratura?" tem o próprio campo para o código de acesso, no alto. Botão que não pode funcionar naquele endereço não aparece: sem a chave da IA no servidor, não há "Ver a leitura da IA"; no site do GitHub, não há IA nem modelo, e a tela diz isso.
+- A triagem "Tem fratura?" (segunda opinião para o residente, em qualquer região, com o modelo do projeto no aparelho) virou um app separado e saiu deste. Um endereço antigo terminado em `#fratura` abre a tela do úmero proximal, com uma linha avisando.
 - A tela Treino mostra várias imagens por caso e aceita casos visíveis só para o administrador (o MURA, cujo termo não permite repassar as imagens).
 
 - Tem uma tela "Treino" em que especialistas em ombro classificam, cada um sozinho, os mesmos casos de bases externas (código `RBF-`) para ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Cada leitor informa o nome, e a classificação exportada leva esse nome. Os casos vêm sem pré-marcação. Ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O endereço terminado em `#treino` abre direto nela. No servidor do projeto (Cloudflare), o especialista entra com o código, os casos vêm do servidor e cada resposta é gravada lá; sem servidor, os casos entram por arquivo e as respostas saem por arquivo. Lotes, envio à Cloudflare, respostas e consenso (maioria dos leitores, kappa de Fleiss e de Cohen) com `tools/base_externa.py`; ver `servidor/LEIA-ME.md`.
 
-- Tem uma segunda tela, "Tem fratura?", para o residente em qualquer região: ele marca a própria leitura, depois vê a da IA com as áreas marcadas, e sempre a lista do que mais passa despercebido naquela região e idade. O endereço terminado em `#fratura` abre direto nela.
 - Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
 - Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
 - Checa a inclinação da foto pelos quatro cantos da radiografia (opcional).
@@ -87,7 +84,6 @@ Os ícones só precisam ser gerados de novo se o desenho mudar: `python tools/ma
 - O algoritmo de St. Gallen foi lido de uma figura de baixa resolução, e a versão de 2021 não foi conferida.
 - O app só foi testado com um caso real, fotografado de tela.
 - A sugestão da IA foi medida em cinco radiografias: disse certo se havia fratura nas cinco, e nas duas que tinham caixa de referência a caixa sugerida caiu sobre a fratura. No caso real, os pontos ficaram de 0,4 a 3,7 mm de uma marcação feita com cuidado. A amostra é pequena, a IA erra e o perfil é o menos confiável. Na página, o pedido à IA ainda não foi exercitado por um usuário.
-- Na tela "Tem fratura?", a IA foi medida em 24 radiografias públicas (16 com fratura): o "sim" acertou as 8 vezes em que apareceu e nenhuma fratura recebeu "não", mas a "dúvida" apareceu em 15 casos, quase metade sem fratura. Serve para chamar atenção, não para afastar fratura. Quem leu foi o Claude no papel da IA, não o modelo do servidor; o resumo está no HD, em `trabalho/avaliacao_tem_fratura.md`.
 - Os casos ficam no armazenamento do navegador. Limpar os dados do navegador ou desinstalar o app apaga os casos que ainda não foram exportados.
 
 ## Privacidade
