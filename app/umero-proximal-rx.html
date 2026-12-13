@@ -2427,7 +2427,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function nextPending(after, v) {
     var ids = idsOf(v), start, i, id;
     /* 0.23: no passo a passo, os cantos do filme ficam fora do caminho (só no modo completo, pela lista) */
-    if (typeof GUIA !== 'undefined' && guiaAtivo()) ids = ids.filter(function (q) { return LM[q].g !== 'quadro'; });
+    if (typeof GUIA !== 'undefined' && guiaAtivo()) ids = ids.filter(function (q) { return corKey(q) !== 'quadro'; });
     start = after ? ids.indexOf(after) + 1 : 0;
     for (i = 0; i < ids.length; i++) { id = ids[(start + i) % ids.length]; if (!S.pts[id] && !S.skipped[id]) return id; }
     return null;
@@ -4178,9 +4178,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   function fotoReal(v) { return !S.sample && !!S.im[v]; }
   function listaE(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]; }
   function caixasDe(v) { return S.reg.filter(function (r) { return r.v === v; }); }
-  function proxGuia(v) { var ids = idsOf(v).filter(function (id) { return LM[id].g !== 'quadro' && !S.pts[id] && !S.skipped[id]; }); return ids[0] || null; }
+  function proxGuia(v) { var ids = idsOf(v).filter(function (id) { return corKey(id) !== 'quadro' && !S.pts[id] && !S.skipped[id]; }); return ids[0] || null; }
   /* 0.23: fase do passo 2. Sem IA: início (nada marcado) -> pontos do AP -> caixa do traço (ou "Não vejo traço") -> partes de Neer. Com a IA: 'ia'. */
-  function apMarcado() { return idsOf('ap').some(function (id) { return LM[id].g !== 'quadro' && (S.pts[id] || S.skipped[id]); }); }
+  function apMarcado() { return idsOf('ap').some(function (id) { return corKey(id) !== 'quadro' && (S.pts[id] || S.skipped[id]); }); }
   function gFase() {
     if (S.ia.ap || IA.rodando || GUIA.loc === 'ajuste') return 'ia';
     var bx = caixasDe('ap').length;

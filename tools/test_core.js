@@ -752,7 +752,7 @@ try {
   chk('privacidade: a frase falsa saiu e o texto diz quando a imagem vai para o servidor (Cloudflare)', !html.includes('não é enviada') && html.includes('servidor do projeto (Cloudflare)') && fn('renderG1').includes('servidor do projeto (Cloudflare)'), '');
   chk('guia passo 2: a IA roda sozinha só com código ou na página do Claude, depois da declaração, uma vez por foto', /podeIA && !ia && !IA\.rodando && \$\('semId'\)\.checked && GUIA\.iaTentada !== S\.im\.ap[^\n]*setTimeout\(sugere, 0\)/.test(fn('renderGLoc')) && fn('iaDisponivel', 200).includes("IA.modo === 'servidor' && !!IA.codigo && IA.iaOk"), '');
   chk('guia passo 2: sem IA e sem marcação o app diz que não aponta o local (nada inventado)', fn('renderGLoc').includes('Sem a IA, o app não aponta onde está a fratura') && fn('renderG5', 4000).includes('o app não aponta o local'), '');
-  chk('guia passo 2: "Está certo", "Ajustar" e "Marcar eu mesmo", com um ponto por vez e sem os cantos', html.includes('id="gCerto"') && html.includes('id="gAjustar"') && html.includes('id="gMarcar"') && fn('proxGuia', 300).includes("LM[id].g !== 'quadro'"), '');
+  chk('guia passo 2: "Está certo", "Ajustar" e "Marcar eu mesmo", com um ponto por vez e sem os cantos', html.includes('id="gCerto"') && html.includes('id="gAjustar"') && html.includes('id="gMarcar"') && fn('proxGuia', 300).includes("corKey(id) !== 'quadro'"), '');
   chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
   chk('guia passo 3: "Não tenho perfil" desmarca o perfil e a trava de falta de perfil continua valendo', html.includes('id="gSemPF"') && ui.includes("if (GUIA.semPf) { $('v_y').checked = false;"), '');
   chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
@@ -765,7 +765,7 @@ try {
   // 0.23: passo 2 refeito (pontos -> caixa do traço -> Neer), um só avanço na marcação manual, "Responder Neer" no resultado
   chk('0.23 C8: depois dos 11 pontos do AP, a próxima instrução é "Mostre onde está o traço", com os chips dentro do quadro e "Não vejo traço"', html.includes('id="gTracoBox"') && html.includes('>Mostre onde está o traço<') && html.includes('id="gTracos"') && html.includes('id="gSemTraco"') && fn('gFase', 600).includes("if (!bx && !GUIA.semTraco) return 'traco';") && fn('renderPrompt', 3000).includes("'Mostre onde está o traço'") && fn('renderGLoc', 6000).includes('data-greg'), '');
   chk('0.23 C8: sem a caixa ou "Não vejo traço", o Continuar fica bloqueado', /if \(fz === 'traco'\) return 'Mostre onde está o traço/.test(fn('guiaFalta', 2000)), '');
-  chk('0.23 C8: no passo a passo, os cantos do filme saem da sequência de pontos', fn('nextPending', 600).includes("LM[q].g !== 'quadro'"), '');
+  chk('0.23 C8: no passo a passo, os cantos do filme (AP, perfil e axilar) saem da sequência de pontos', fn('nextPending', 600).includes("corKey(q) !== 'quadro'"), '');
   chk('0.23 C9: o Neer vem depois da caixa, pré-sugerido pelas caixas e obrigatório', fn('neerSugerido', 300).includes("r.t !== 'hs'") && /return radio\('partes'\) \? '' : 'Responda as partes de Neer\.'/.test(fn('guiaFalta', 2000)) && html.includes('id="gNeerSug"') && fn('renderGLoc', 6000).includes("$('gNeerBox').hidden = !(fz === 'neer'"), '');
   chk('0.23 C9: no resultado, botão "Responder Neer" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && !ui.includes('responda no passo 2') && ui.includes("GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);") && ui.includes("if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }") && ui.includes("'Voltar ao resultado'"), '');
   chk('0.23 C10: na marcação manual não há "Pronto" nem "Está certo" (só para a IA)', fn('renderGLoc', 6000).includes("$('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia;") && fn('renderGLoc', 6000).includes("$('gPronto').hidden = GUIA.loc !== 'ajuste';"), '');
@@ -1089,7 +1089,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.23'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.23b?'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
