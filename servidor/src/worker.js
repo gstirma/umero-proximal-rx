@@ -6,7 +6,7 @@
 //   POST /api/sugestao        foto + etapa + semIdentificacao: true -> sugestão da IA (a pergunta é montada aqui, com o núcleo do app);
 //                             sem a declaração de que a foto não identifica o paciente: 400 "sem_declaracao", e nada vai à IA;
 //                             pedido com "tipo" (o antigo "triagem" da tela "Tem fratura?"): 400, e nada vai à IA
-//   POST /api/casos/salvar    grava um caso: dados no D1, imagens no KV
+//   POST /api/casos/salvar    grava um caso: dados no D1, imagens no KV (só com dados.semIdentificacao: true)
 //   POST /api/casos/listar    casos de quem pediu (o administrador vê todos)
 //   POST /api/casos/abrir     um caso com as imagens
 //   POST /api/casos/apagar
@@ -185,6 +185,8 @@ async function salvar(env, q, p) {
   if (!c || typeof c !== "object" || !RE_ID.test(c.id) || !c.dados || typeof c.dados !== "object" || Array.isArray(c.dados)) return [400, { ok: false, erro: "pedido_invalido" }];
   const dados = JSON.stringify(c.dados);
   if (dados.length > 1_000_000) return [413, { ok: false, erro: "grande_demais" }];
+  // 0.22: nada entra no banco sem a declaração de que as imagens não mostram nome, registro nem data de nascimento (o app só envia com ela)
+  if (c.dados.semIdentificacao !== true) return [400, { ok: false, erro: "sem_declaracao", mensagem: "Atualize o app (feche e abra de novo) e marque que as imagens não mostram nome, registro nem data de nascimento do paciente antes de salvar no banco do projeto." }];
   const novas = p.imagens && typeof p.imagens === "object" ? p.imagens : {};
   const bytes = {};   // tudo é decodificado e conferido antes de qualquer gravação
   for (const v of VISTAS) {

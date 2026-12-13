@@ -194,6 +194,73 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 .caso .acts{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:520px){.tabs{gap:0}.tabs button{flex:1 1 auto;padding:10px 4px;font-size:13px}}
 @media (prefers-reduced-motion:no-preference){.btn,.lm,.seg label{transition:background-color .12s,border-color .12s}}
+/* 0.22: passo a passo (padrão). Modo completo = as abas de antes. */
+.g-oculto{display:none!important}
+.shell:not([data-modo="guia"]) .g-so{display:none!important}
+.shell[data-modo="guia"] .c-so{display:none!important}
+.shell[data-modo="guia"] .tabs{display:none}
+.shell[data-modo="guia"] .work .viewer-col{display:flex}
+.shell[data-modo="guia"][data-gcol="1"] .work{grid-template-columns:minmax(0,1fr);max-width:760px}
+@media (max-width:899px){.shell[data-modo="guia"][data-gpainel="1"] .panel{order:-1}
+  .shell[data-modo="guia"] .g-nav{position:fixed;left:0;right:0;bottom:0;padding-left:16px;padding-right:16px;box-shadow:0 -4px 12px rgba(0,0,0,.08)}
+  .shell[data-modo="guia"]{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+  .shell[data-modo="guia"] .g-falta{position:fixed;left:0;right:0;bottom:calc(73px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--bg);padding:6px 16px;margin:0;border-top:1px solid var(--line)}}
+.guia{display:flex;flex-direction:column;gap:6px}
+.g-topo{display:flex;flex-direction:column;gap:6px}
+.g-passo{font-size:13px;font-weight:600;color:var(--accent);margin:0}
+.g-prog{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.g-prog span{height:6px;border-radius:3px;background:var(--line)}
+.g-prog span[data-s="feito"]{background:var(--accent)}
+.g-prog span[data-s="agora"]{background:var(--accent);opacity:.55}
+.guia h2{font-size:21px;line-height:1.25}
+.guia h2:focus{outline:none}
+.g-texto{color:var(--muted);font-size:14px;max-width:65ch}
+.btn.g-grande{min-height:52px;padding:12px 18px;font-size:16px;border-radius:10px}
+.g-botoes{display:flex;flex-wrap:wrap;gap:10px}
+.g-botoes .btn{flex:1 1 150px}
+.g-link{appearance:none;background:none;border:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;padding:10px 4px;min-height:44px}
+.g-explica{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px;font-size:15px;max-width:65ch}
+.g-nav{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.g-nav .btn{flex:1 1 0}
+.g-nav .btn.primary{flex:2 1 0}
+.g-falta{font-size:13px;color:var(--warn);font-weight:600;min-height:1.2em}
+.g-falta:empty{display:none}
+.g-vasc{border-left:4px solid var(--crit);background:var(--crit-soft);border-radius:6px;padding:6px 10px;font-size:14px;font-weight:600}
+.g-porque{font-size:14px;font-weight:600;margin-top:4px}
+.g-porque-l{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.g-sug-l{outline:3px dashed var(--accent);outline-offset:-3px}
+#gTracos .btn{min-height:44px}
+.g-rodape{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-size:14px}
+.g-resumo{font-size:17px;font-weight:600;line-height:1.35;max-width:60ch}
+.g-legenda{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.g-legenda li{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.g-legenda i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.shell[data-modo="guia"] .prompt .btn{min-height:48px;padding:10px 18px;font-size:15px}
+.g-sub{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.g-res{gap:16px}
+.g-res h3{margin-bottom:4px}
+.g-onde{display:flex;gap:12px;align-items:flex-start}
+.g-onde canvas{width:96px;height:auto;border-radius:8px;background:var(--viewer);flex:none}
+.g-neer{font-size:18px;font-weight:700}
+.g-medidas{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.g-medidas b{font-family:var(--font-num);font-weight:500}
+.g-lim{border-radius:5px;padding:1px 6px;font-size:12px;font-weight:600;background:var(--warn-soft);color:var(--warn)}
+.g-cx{border-radius:var(--r);padding:10px 12px;border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.g-cx[data-l="ok"]{background:var(--ok-soft);border-color:var(--ok)}
+.g-cx[data-l="warn"]{background:var(--warn-soft);border-color:var(--warn)}
+.g-cx[data-l="crit"]{background:var(--crit-soft);border-color:var(--crit)}
+.g-cx[data-l="na"]{background:var(--surface-2)}
+.g-cx strong{font-size:16px}
+.g-opcoes{margin:8px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.g-opcoes>li{font-weight:700}
+.g-opcoes ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-weight:400}
+.g-opcoes ul li{font-size:14px;max-width:68ch}
+.g-alertas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.g-alertas li{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:6px;padding:6px 10px;font-size:14px;max-width:68ch}
+.g-alertas li[data-l="crit"]{border-left-color:var(--crit);background:var(--crit-soft)}
+.g-alertas li[data-l="info"]{border-left-color:var(--line);background:var(--surface-2)}
+.g-decisao{font-weight:700}
+.shell[data-modo="guia"] #p-resultado.g-fechado>.card:not(#rCardGuardar):not(#gp5){display:none}
 </style>
 </head>
 <body>
@@ -213,6 +280,21 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
   </div>
   <p class="hint so-aqui" id="soAqui" role="status" hidden></p>
   <p class="hint" id="avisoFratura" role="status" hidden>A triagem "Tem fratura?" virou um app separado.</p>
+  <div class="c-so row" id="gVoltaGuiaRow"><button type="button" class="g-link" id="gVoltaGuia">Voltar ao passo a passo</button></div>
+
+  <section class="guia g-so" id="guia" aria-labelledby="gTitulo">
+    <div class="g-topo">
+      <p class="g-passo" id="gPasso">Passo 1 de 5</p>
+      <div class="g-prog" id="gProg" role="progressbar" aria-labelledby="gPasso" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+    <h2 id="gTitulo" tabindex="-1">Foto do AP</h2>
+    <p class="g-texto" id="gTexto"></p>
+    <div class="g-rodape">
+      <button type="button" class="g-link" id="gNovo">Novo caso</button>
+      <button type="button" class="g-link" id="gCasos">Casos salvos</button>
+      <button type="button" class="g-link" id="gCompleto">Modo completo</button>
+    </div>
+  </section>
 
   <nav class="tabs" id="tabsNav" role="tablist" aria-label="Etapas">
     <button role="tab" id="t-pontos" data-tab="pontos" aria-selected="true">Imagem</button>
@@ -223,8 +305,8 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
   </nav>
 
   <div class="work" id="work" data-tab="pontos">
-    <section class="viewer-col" aria-label="Visor">
-      <div class="prompt">
+    <section class="viewer-col" id="viewerCol" aria-label="Visor">
+      <div class="prompt" id="promptBox">
         <div class="prompt-text" id="promptText"></div>
         <div class="row">
           <button class="btn small" id="btnRegDel" type="button" hidden>Apagar caixa</button>
@@ -247,8 +329,8 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           <button type="button" id="zFit" class="wide">Ajustar</button>
         </div>
       </div>
-      <div class="row"><button class="btn" id="btnTarja" type="button" aria-pressed="false">Cobrir nome</button></div>
-      <div class="checks"><label for="semId"><input type="checkbox" id="semId"> As imagens deste caso não mostram nome, registro nem data de nascimento do paciente</label></div>
+      <div class="row" id="tarjaRow"><button class="btn toque" id="btnTarja" type="button" aria-pressed="false">Cobrir nome</button></div>
+      <div class="checks toque" id="semIdBox"><label for="semId"><input type="checkbox" id="semId"> As imagens deste caso não mostram nome, registro nem data de nascimento do paciente</label></div>
       <p class="hint" id="avisoCentral" hidden>Ao marcar esta caixa, o caso passa a ser salvo sozinho no banco de casos do projeto, com as imagens. Até lá, o rascunho fica guardado só neste aparelho.</p>
       <div class="row" id="iaRow" hidden>
         <button class="btn primary" id="btnIA" type="button">Sugestão da IA</button>
@@ -258,17 +340,17 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       </div>
       <p class="hint" id="iaTrava" hidden>Cubra o nome, se aparecer, e marque acima para liberar a IA.</p>
       <p class="hint" id="iaMsg" aria-live="polite" hidden></p>
-      <div class="regbar" role="group" aria-label="O que mostrar sobre a radiografia"><span class="lbl">Mostrar</span><span class="regbtns" id="showBtns">
+      <div class="regbar" id="showBar" role="group" aria-label="O que mostrar sobre a radiografia"><span class="lbl">Mostrar</span><span class="regbtns" id="showBtns">
         <button class="btn small" type="button" data-show="pts" aria-pressed="true">Pontos</button>
         <button class="btn small" type="button" data-show="med" aria-pressed="true">Linhas</button>
         <button class="btn small" type="button" data-show="reg" aria-pressed="true">Caixas</button>
         <button class="btn small" type="button" data-show="nomes" aria-pressed="true">Textos</button>
         <button class="btn small" type="button" data-show="limpo" aria-pressed="false">Só a radiografia</button>
       </span></div>
-      <div class="regbar" role="group" aria-label="Caixa em volta da fratura"><span class="lbl">Caixa da fratura</span><span class="regbtns" id="regBtns"></span></div>
+      <div class="regbar" id="regBar" role="group" aria-label="Caixa em volta da fratura"><span class="lbl">Caixa da fratura</span><span class="regbtns" id="regBtns"></span></div>
       <div class="readout" id="readout" aria-live="polite"></div>
       <p class="quality" id="quality" hidden><span class="dot" id="qualityDot"></span><span id="qualityText"></span></p>
-      <details class="adjwrap">
+      <details class="adjwrap" id="adjBox">
         <summary>Ajustar brilho e contraste</summary>
         <div class="adj">
           <label for="adjB">Brilho <input type="range" id="adjB" min="-100" max="100" value="0"></label>
@@ -277,7 +359,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         </div>
         <p class="hint">Muda só o que você vê. As medidas e o arquivo da anotação usam a foto original.</p>
       </details>
-      <div class="row">
+      <div class="row" id="camRow">
         <button class="btn primary" id="btnCam" type="button">Fotografar RX</button>
         <button class="btn" id="btnPick" type="button">Escolher imagem</button>
         <button class="btn" id="btnClear" type="button">Limpar pontos</button>
@@ -295,11 +377,120 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
         </div>
         <small>Responda ao fotografar o AP: em tipoia ou rotação interna o ângulo aparece 13 a 19° maior que em neutro, e o varo pode passar despercebido. Se a dor permitir, prefira o AP com o braço em rotação neutra. É a mesma pergunta da etapa Achados.</small>
       </fieldset>
-      <p class="hint" data-save></p>
-      <p class="hint">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar); se ela já tiver imagem, o app pergunta antes de substituir. Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem é lida só neste aparelho e não é enviada. No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
+      <p class="hint" id="saveHint1" data-save></p>
+      <p class="hint" id="dicaFoto">A foto vai para a incidência selecionada no visor (AP, Perfil ou Axilar); se ela já tiver imagem, o app pergunta antes de substituir. Segure o celular de frente para a tela, sem inclinar, e aproxime até o ombro encher a foto: isso reduz a distorção dos ângulos e o moiré. Deixe nome e número de prontuário fora do quadro. A imagem fica neste aparelho; ela só sai daqui se você pedir a sugestão da IA ou se o caso for salvo no banco de casos do projeto, e aí vai para o servidor do projeto (Cloudflare) e, na sugestão, para a IA (Claude). No celular, toque e arraste para posicionar com a lupa; dois dedos movem e ampliam.</p>
     </section>
 
     <section class="panel">
+      <div id="gp1" class="g-so" hidden>
+        <div class="card">
+          <ol class="g-explica" id="gExplica">
+            <li>Fotografe a radiografia em AP de frente para a tela, sem inclinar, com o ombro enchendo a foto.</li>
+            <li>Em seguida o app mostra onde está a fratura: pela IA, se você tiver o código de acesso, ou pela sua marcação.</li>
+            <li>No fim: classificação de Neer, as medidas que a justificam e a conduta da literatura, com a fonte.</li>
+          </ol>
+          <div class="g-botoes">
+            <button class="btn primary g-grande" id="gCamAP" type="button">Fotografar AP</button>
+            <button class="btn g-grande" id="gPickAP" type="button">Escolher imagem</button>
+          </div>
+          <div class="row"><button class="g-link" id="gExemplo" type="button" aria-pressed="false">Ver exemplo</button></div>
+          <p class="hint" id="gPriv"></p>
+          <fieldset class="field g-so" id="gBandeiras"><legend>Bandeiras vermelhas: marque se houver</legend>
+            <div class="checks toque">
+              <label for="gExposta"><input type="checkbox" id="gExposta" data-espelho="exposta"> Fratura exposta ou pele em tenda</label>
+              <label for="gNeuro"><input type="checkbox" id="gNeuro" data-espelho="neurovasc"> Déficit neurológico ou vascular</label>
+              <label for="gMec"><input type="checkbox" id="gMec" data-espelho="mec"> Convulsão, choque elétrico ou trauma de alta energia</label>
+            </div>
+            <small>Exposta ou déficit neurovascular mudam a caixa para urgência; convulsão, choque ou alta energia pedem axilar para excluir luxação posterior.</small>
+          </fieldset>
+        </div>
+      </div>
+      <div id="gp3a" class="g-so" hidden>
+        <div class="card">
+          <div class="field" id="gPfBox">
+            <h3>Perfil escapular (Y)</h3>
+            <p class="hint" id="gPfEstado"></p>
+            <div class="g-botoes">
+              <button class="btn primary g-grande" id="gCamPF" type="button">Fotografar perfil</button>
+              <button class="btn g-grande" id="gPickPF" type="button">Escolher imagem</button>
+              <button class="btn g-grande" id="gSemPF" type="button" aria-pressed="false">Não tenho perfil</button>
+            </div>
+          </div>
+          <div class="field g-sub" id="gAxBox">
+            <h3>Axilar ou Velpeau</h3>
+            <p class="hint" id="gAxEstado"></p>
+            <div class="g-botoes">
+              <button class="btn g-grande" id="gCamAX" type="button">Fotografar axilar</button>
+              <button class="btn g-grande" id="gPickAX" type="button">Escolher imagem</button>
+              <button class="btn g-grande" id="gSemAX" type="button" aria-pressed="false">Não tenho axilar</button>
+            </div>
+          </div>
+          <div class="regbtns" id="gVistas3" role="group" aria-label="Incidência mostrada no visor"></div>
+        </div>
+      </div>
+      <div id="gpLoc" class="g-so" hidden>
+        <div class="card">
+          <p class="g-resumo" id="gResumo" role="status" aria-live="polite"></p>
+          <ul class="g-legenda" id="gLegenda" aria-label="Caixas sobre a radiografia"></ul>
+          <div class="g-botoes" id="gDecide">
+            <button class="btn primary g-grande" id="gCerto" type="button">Está certo</button>
+            <button class="btn g-grande" id="gAjustar" type="button">Ajustar</button>
+          </div>
+          <div class="g-sub" id="gSemIA">
+            <p class="hint" id="gSemIATexto"></p>
+            <div class="field" id="gCodBox" hidden>
+              <label class="lbl" for="gCod">Código de acesso</label>
+              <div class="row"><input type="text" class="toque" id="gCod" maxlength="64" autocomplete="off" spellcheck="false"> <button class="btn toque" id="gCodBtn" type="button">Usar o código</button></div>
+              <small id="gCodMsg" aria-live="polite"></small>
+            </div>
+            <div class="g-botoes" hidden><button class="btn g-grande" id="gMarcar" type="button">Marcar os pontos</button></div>
+            <div class="row"><button class="g-link" id="gSemMedir" type="button">Seguir sem medir</button></div>
+            <small class="hint">Sem os pontos e sem o local do traço, o resultado sai sem sugestão de conduta.</small>
+          </div>
+          <div class="g-sub" id="gAjuste" hidden>
+            <p class="hint" id="gAjusteTexto"></p>
+            <div class="g-botoes"><button class="btn primary g-grande" id="gPronto" type="button">Pronto</button></div>
+          </div>
+          <div class="g-sub" id="gTracoBox" hidden>
+            <p class="g-resumo" id="gTracoTit">Mostre onde está o traço</p>
+            <p class="hint" id="gTracoTexto">Toque no nome do traço e arraste em volta dele na radiografia. Repita para cada traço que você vê.</p>
+            <div class="regbtns" id="gTracos" role="group" aria-label="Local do traço"></div>
+            <div class="g-botoes"><button class="btn g-grande" id="gSemTraco" type="button" aria-pressed="false">Não vejo traço</button></div>
+          </div>
+          <fieldset class="field g-sub" id="gNeerBox"><legend>Partes de Neer</legend>
+            <div class="seg toque">
+              <input type="radio" name="gPartes" id="gpt_1" value="1"><label for="gpt_1">Uma</label>
+              <input type="radio" name="gPartes" id="gpt_2" value="2"><label for="gpt_2">Duas</label>
+              <input type="radio" name="gPartes" id="gpt_3" value="3"><label for="gpt_3">Três</label>
+              <input type="radio" name="gPartes" id="gpt_4" value="4"><label for="gpt_4">Quatro</label>
+            </div>
+            <small id="gNeerSug"></small>
+            <small id="gNeerNota">Conte só os segmentos desviados mais de 1 cm ou 45°.</small>
+          </fieldset>
+        </div>
+      </div>
+      <div id="gp3b" class="g-so" hidden>
+        <div class="card">
+          <fieldset class="field"><legend>Luxação glenoumeral</legend>
+            <div class="seg toque">
+              <input type="radio" name="gLux" id="glx_n" value="nao"><label for="glx_n">Não: cabeça centrada</label>
+              <input type="radio" name="gLux" id="glx_a" value="anterior"><label for="glx_a">Anterior</label>
+              <input type="radio" name="gLux" id="glx_p" value="posterior"><label for="glx_p">Posterior</label>
+              <input type="radio" name="gLux" id="glx_x" value="nao_avaliavel"><label for="glx_x">Não avaliável</label>
+            </div>
+            <small class="ia-nota" id="gLuxIA" hidden></small>
+          </fieldset>
+          <fieldset class="field"><legend>Head-split ou traço articular</legend>
+            <div class="seg toque">
+              <input type="radio" name="gHs" id="ghs_n" value="nao"><label for="ghs_n">Não vejo</label>
+              <input type="radio" name="gHs" id="ghs_s" value="suspeita"><label for="ghs_s">Suspeita</label>
+            </div>
+            <small class="ia-nota" id="gHsIA" hidden></small>
+          </fieldset>
+          <div class="row" id="gConfRow" hidden><button class="btn toque" id="gConfirma" type="button">Confirmo as duas respostas</button></div>
+          <small class="hint">A resposta é sua: a IA só sugere. Sem perfil nem axilar, a luxação posterior não pode ser excluída.</small>
+        </div>
+      </div>
       <div id="p-pontos" role="tabpanel" aria-labelledby="t-pontos">
         <div class="card">
           <h2 id="lmTitle">Pontos na incidência AP</h2>
@@ -322,7 +513,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
             <small>A foto não tem escala: os milímetros saem do círculo da cabeça no AP (H1 a H3). O diâmetro presumido é anatômico, de tomografia; o medido no visor inclui a ampliação radiográfica. Ângulos, DTI e translação não dependem da escala.</small>
           </fieldset>
           <p class="hint">Depois dos pontos, marque onde está a fratura: toque no nome do traço em "Caixa da fratura", logo abaixo da radiografia, e arraste sobre a imagem em volta dele. Repita em cada incidência em que o traço aparece.</p>
-          <div class="row"><button class="btn primary" type="button" data-go="achados">Continuar para achados</button></div>
+          <div class="row c-so"><button class="btn primary" type="button" data-go="achados">Continuar para achados</button></div>
         </div>
       </div>
 
@@ -400,7 +591,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
               <label for="mec"><input type="checkbox" id="mec"> Convulsão, choque elétrico ou trauma de alta energia</label>
             </div>
           </fieldset>
-          <div class="row"><button class="btn primary" type="button" data-go="paciente">Continuar para paciente</button></div>
+          <div class="row c-so"><button class="btn primary" type="button" data-go="paciente">Continuar para paciente</button></div>
         </form>
       </div>
 
@@ -440,27 +631,55 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
               <input type="radio" name="indep" id="ind_d" value="dependente"><label for="ind_d">Dependente</label>
             </div>
           </fieldset>
-          <fieldset class="field"><legend>Cognição</legend>
-            <div class="seg">
-              <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
-              <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
-            </div>
-          </fieldset>
-          <fieldset class="field"><legend>Outros</legend>
+          <fieldset class="field"><legend>Comorbidades e fumo</legend>
             <div class="checks">
               <label for="comorb"><input type="checkbox" id="comorb"> Comorbidade grave (ASA 4 ou Charlson acima de 5)</label>
               <label for="tabaco"><input type="checkbox" id="tabaco"> Tabagismo</label>
             </div>
           </fieldset>
-          <div class="row"><button class="btn primary" type="button" data-go="resultado">Ver resultado</button></div>
+          <details class="g-mais" id="gMais" open>
+            <summary class="g-so">Mais dados</summary>
+            <fieldset class="field"><legend>Cognição</legend>
+              <div class="seg">
+                <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
+                <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
+              </div>
+            </fieldset>
+          </details>
+          <div class="row c-so"><button class="btn primary" type="button" data-go="resultado">Ver resultado</button></div>
         </form>
       </div>
 
       <div id="p-resultado" role="tabpanel" aria-labelledby="t-resultado" hidden>
+        <div class="card g-so g-res" id="gp5">
+          <section aria-labelledby="gOndeT">
+            <h3 id="gOndeT">Onde está</h3>
+            <div class="g-onde"><canvas id="gMini" width="96" height="96" role="img" aria-label="Miniatura do AP com as caixas da fratura" hidden></canvas><p id="gOnde"></p></div>
+          </section>
+          <section aria-labelledby="gNeerT">
+            <h3 id="gNeerT">Classificação</h3>
+            <p class="g-neer" id="gNeer"></p>
+            <div class="row"><button class="btn toque" id="gNeerIr" type="button" hidden>Responder Neer</button></div>
+            <ul class="g-medidas" id="gMedidas"></ul>
+          </section>
+          <section aria-labelledby="gCondT">
+            <h3 id="gCondT">Conduta sugerida pela literatura</h3>
+            <div class="g-cx" id="gCaixa"></div>
+            <ol class="g-opcoes" id="gOpcoes"></ol>
+            <p class="hint" id="gOpcoesNota"></p>
+          </section>
+          <section aria-labelledby="gAlertT" id="gAlertBox">
+            <h3 id="gAlertT">Atenção</h3>
+            <ul class="g-alertas" id="gAlertas"></ul>
+          </section>
+          <div class="row"><button class="btn toque" type="button" id="gDetalhes" aria-expanded="false" aria-controls="p-resultado">Ver detalhes: todas as regras, St. Gallen e a tabela de medidas</button></div>
+          <p class="hint">Protótipo de pesquisa, não validado; os números vêm dos estudos citados e não foram calibrados para este paciente.</p>
+          <p class="g-decisao">A decisão é sua.</p>
+        </div>
         <div class="card">
           <div class="verdict" id="verdict"></div>
           <div class="sga-linha" id="sgaLinha"></div>
-          <p class="hint">Rascunho 0.9 para discussão em consenso de especialistas. Não use para decidir a conduta de um paciente. A decisão é do médico.</p>
+          <p class="hint">Rascunho de pesquisa, versão do app <span data-versao></span>, para discussão em consenso de especialistas. Não substitui o julgamento clínico. A decisão é sua.</p>
           <div id="groups"></div>
         </div>
         <div class="card">
@@ -477,7 +696,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           <p class="hint" id="scaleNote"></p>
           <p class="hint" id="icNote" hidden>"Só marcação" é o intervalo de 95% de cada medida em 500 sorteios com 1 mm de erro em cada ponto. O 1 mm é presumido e ainda não foi medido com dupla marcação. O intervalo não inclui a escala, a posição do braço nem a inclinação da foto; "limítrofe (marcação)" quer dizer que ele cruza um corte. Nenhuma regra do rascunho usa esse intervalo.</p>
         </div>
-        <div class="card">
+        <div class="card" id="rCardGuardar">
           <h2>Guardar o caso</h2>
           <p class="hint" data-save></p>
           <form id="fBanco" class="bank">
@@ -550,6 +769,12 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
           </details>
         </div>
       </div>
+
+      <p class="g-falta g-so" id="gFalta" role="status" aria-live="polite"></p>
+      <nav class="g-nav g-so" id="gNav" aria-label="Passos">
+        <button class="btn g-grande" type="button" id="gVoltar">Voltar</button>
+        <button class="btn primary g-grande" type="button" id="gContinuar" aria-describedby="gFalta">Continuar</button>
+      </nav>
 
       <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
         <div class="card">
@@ -654,7 +879,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.21';
+  var VERSAO = '0.23';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -734,13 +959,19 @@ var Core = (function () {
     idadeECR: 60, varo: 120, varoAcentuado: 100, valgo: 150,
     translDesvio: 50, translSemContato: 100, tmDesvio: 5, tmCirurgia: 10,
     dti: 1.4, calcar: 8, dobradica: 2, angPerfil: 45,
-    inclinacao: 1.10, centroMin: 30, centroMax: 70, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180,
+    inclinacao: 1.10, centroMin: 30, centroMax: 70, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180, varoMatheron: 115,
     razaoCabecaMin: 1.5, razaoCabecaMax: 2.6, cordaMin: 0.75, mmPorPx: 0.25   /* checagem do círculo da cabeça e da resolução no osso: limiares de trabalho, a calibrar com os casos */
   };
   /* Posição do braço no AP. Regra empírica, dos dois estudos de medida já citados (rot1 e rot2): em tipoia ou rotação interna o ângulo aparece
      13° maior que em neutro em ombros sem fratura (145 contra 132°) e cerca de 19° maior em fraturas com placa (26,4 menos 7,6). Com o filme em
      tipoia, ou sem a posição informada, o app mostra a faixa equivalente em neutro (13 a 19° a menos). Limiar de trabalho; não há fórmula publicada. */
   var ROT = { min: 13, max: 19 };
+  /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
+     ângulo cervicodiafisário: limites de concordância de ±12° (dados do BLAB de Genebra, informados pelo responsável; a fonte ainda não está
+     na lista de evidências). Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
+     Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
+  var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -853,7 +1084,14 @@ var Core = (function () {
     martinez: { n: 'Martínez 2021', u: 'https://doi.org/10.2106/JBJS.20.02137' },
     hoskins: { n: 'Hoskins & Haase 2026', u: 'https://doi.org/10.1016/j.injury.2026.113748' },
     nice: { n: 'NICE NG38', u: 'https://www.nice.org.uk/guidance/ng38/chapter/recommendations' },
-    fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' }
+    fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' },
+    green22: { n: 'Green 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/34648967/' },
+    mackenzie21: { n: 'Mackenzie 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/33755550/' },
+    robinson19: { n: 'Robinson 2019', u: 'https://pubmed.ncbi.nlm.nih.gov/31800426/' },
+    kriechling24: { n: 'Kriechling 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/39084641/' },
+    matheron24: { n: 'Matheron 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38517527/' },
+    miquel24: { n: 'Miquel 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38548095/' },
+    hanisch26: { n: 'Hanisch 2026', u: 'https://pubmed.ncbi.nlm.nih.gov/41768092/' }
   };
 
   function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
@@ -1073,13 +1311,18 @@ var Core = (function () {
   function evaluate(ctx) {
     var m = ctx.m, f = ctx.f, c = ctx.c, th = ctx.T || T, age = c.idade;
     var items = [];
-    function add(id, kind, text, ev, src) { items.push({ id: id, kind: kind, text: text, ev: ev, src: src || [] }); }
+    function add(id, kind, text, ev, src, curto) { var it = { id: id, kind: kind, text: text, ev: ev, src: src || [] }; if (curto) it.curto = curto; items.push(it); }
     /* escala em dúvida: os milímetros do AP ficam fora das regras, e a caixa não tranquiliza com eles */
     var escRuim = !!m.escalaAviso, gtBruto = m.gtMm;
     if (escRuim) m = Object.assign({}, m, { gtMm: undefined, calcarMm: undefined, hingeMm: undefined });
 
     if (f.exposta || f.neurovasc) add('R01', 'urg', 'Fratura exposta ou déficit neurovascular: avaliação imediata do ortopedista.', 'Prática padrão');
-    if (f.lux === 'anterior' || f.lux === 'posterior') add('R02', 'urg', 'Fratura-luxação: redução e avaliação por ombrista. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Consenso', [SRC.neer, SRC.cochrane]);
+    /* 0.23: fratura-luxação. Com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior, não reduzir no PS (Green 2022);
+       com fratura isolada da tuberosidade maior (só a caixa ou o traço da TM marcados, sem colo, sem TM menor, sem head-split), a redução no PS é aceitável (Mackenzie 2021). */
+    var fxLux = f.lux === 'anterior' || f.lux === 'posterior';
+    var soTM = !!f.fx_tm && !f.fx_cc && !f.fx_ca && !f.fx_tme && f.headsplit !== 'suspeita' && (!f.partes || f.partes === '1' || f.partes === '2');
+    if (fxLux && soTM) add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    else if (fxLux) add('R02', 'urg', 'Fratura-luxação com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior: não reduza no PS. Peça TC antes de qualquer redução e a avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Coorte', [SRC.green22, SRC.robinson19, SRC.neer]);
 
     if (f.headsplit === 'suspeita') add('R03', 'cir', 'Suspeita de head-split ou traço articular: peça TC. O RX não é confiável para isso, e head-split teve 100% de acordo como gatilho de cirurgia em dois consensos. Numa série de osteossínteses de head-split houve 88% de complicações e 42% de necrose.', 'Consenso', [SRC.dach, SRC.floyd, SRC.peters]);
     var TX04 = 'Só com o AP, a luxação posterior não pode ser excluída. Peça o perfil escapular ou a axilar.', TX04b = 'Luxação não avaliável nestas incidências: peça axilar, Velpeau ou TC.';
@@ -1114,6 +1357,15 @@ var Core = (function () {
     if (neu && has(m.nsa) && m.nsa > th.valgo && !valgoConta) add('R47', 'mod', 'Ângulo acima de 150° num AP em tipoia ou rotação interna: em neutro seria cerca de 13° a menos (' + FXNEU + ', 13 a 19° a menos). Em ombros sem fratura a média na tipoia foi de 145° com desvio padrão de 6°. Sozinho, este ângulo não conta como desvio em valgo.', 'Limiar de trabalho', [SRC.rot1, SRC.rot2]);
 
     var tr = Math.max(has(m.translPct) ? m.translPct : -1, has(m.pfTranslPct) ? m.pfTranslPct : -1), temTr = tr >= 0;
+    /* 0.23: alerta vascular (Kriechling 2024): diáfise medializada com translação de 100% ou mais no AP, ou fratura-luxação. Não muda a caixa; aparece em destaque. */
+    var vascMot = [];
+    if (has(m.translPct) && m.translPct >= th.translSemContato && m.translDir === 'medial') vascMot.push('diáfise medializada, com translação de ' + fmt(m.translPct, 0) + '% no AP');
+    if (fxLux) vascMot.push('fratura-luxação');
+    var vascular = '';
+    if (vascMot.length) {
+      vascular = 'Alerta vascular (' + vascMot.join(' e ') + '): cheque os pulsos e a perfusão distal e compare com o outro lado. A isquemia pode estar mascarada pela circulação colateral: pulso palpável não exclui lesão arterial. Se houver dúvida, considere angio-TC. Numa série de lesões arteriais em fratura do úmero proximal, a diáfise medializada com separação completa teve razão de chances de 39,5, e a fratura-luxação, de 5,0.';
+      add('R48', 'vasc', vascular, 'Coorte', [SRC.kriechling24]);
+    }
     if (temTr && tr >= th.translSemContato) add('R05', 'cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
     if (has(m.gtMm) && m.gtMm > th.tmCirurgia) add('R06', 'cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
     else if (has(m.gtMm) && m.gtMm >= th.tmDesvio) add('R07', 'mod', 'Tuberosidade maior desviada entre 5 e 10 mm: as fontes divergem. A AO considera significativo acima de 5 mm, e a posição canadense só recomenda cirurgia acima de 10 mm. A radiografia subestima o desvio posterior. Em paciente ativo, discuta com ombrista.', 'Opinião de especialistas', [SRC.ao, SRC.lapner, SRC.tmtc]);
@@ -1128,18 +1380,28 @@ var Core = (function () {
     var nMed = (has(m.nsa) ? 1 : 0) + (temTr ? 1 : 0) + (has(m.gtMm) ? 1 : 0) + (has(m.pfAng) ? 1 : 0);
 
     /* abaixo de 60 anos, o rascunho só tranquiliza com o conjunto mínimo medido e sem partes de Neer desviadas marcadas */
-    var minFalta = [];
+    /* 0.23: em qualquer idade, o verde só sai com as partes de Neer informadas e as medidas essenciais feitas (a decisão 6 da 0.21 dizia o contrário a partir de 60 anos) */
+    var minFalta = [], partesOk = f.partes === '1' || f.partes === '2' || f.partes === '3' || f.partes === '4';
+    if (!partesOk) minFalta.push('partes de Neer');
     if (!has(m.nsa)) minFalta.push('ângulo cervicodiafisário');
-    if (!has(m.translPct)) minFalta.push('translação no AP');
+    if (has(age) && age >= th.idadeECR) { if (!temTr) minFalta.push('translação (no AP ou no perfil)'); }
+    else if (!has(m.translPct)) minFalta.push('translação no AP');
     if (f.fx_tm && !has(m.gtMm)) minFalta.push('desvio da tuberosidade maior' + (escRuim && has(gtBruto) ? ' (escala a conferir)' : ''));
+    /* 0.22: perfil informado e não marcado não tranquiliza (0.23: em qualquer idade; o desvio no perfil pode ser o único) */
+    if (f.v_y && !has(m.pfAng)) minFalta.push('angulação e translação no perfil (o perfil foi informado e não foi marcado)');
     var partesDesv = f.partes === '2' || f.partes === '3' || f.partes === '4', graveDelphi = false;
 
     if (has(age) && age >= th.idadeECR) {
       add('R08', 'cons', 'A partir de 60 anos, o tratamento não operatório é o padrão: nos ensaios randomizados a cirurgia não deu melhor função em 1 e 2 anos e pode aumentar reoperações.', 'ECR', [SRC.cochrane, SRC.profher]);
+      /* 0.23: 3 ou 4 partes a partir de 60 anos: dois ECRs de reversa contra não operatório (Miquel 2024, acima de 70; Hanisch 2026, 60 a 90) */
+      if (f.partes === '3' || f.partes === '4') add('R49', 'op', 'Em fratura de 3 ou 4 partes, dois ensaios randomizados compararam a artroplastia reversa com o tratamento não operatório. Acima de 70 anos, Constant de 61,2 contra 52,4 com a reversa (diferença de 8,8, perto da diferença mínima importante). De 60 a 90 anos, WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 pacientes que migraram para cirurgia no grupo não operatório; o estudo é pequeno.', 'ECR', [SRC.miquel24, SRC.hanisch26],
+        'Em 3 ou 4 partes, a reversa contra o não operatório: Constant de 61,2 contra 52,4 acima de 70 anos; WOOS de 76,9 contra 56,2 de 60 a 90 anos (estudo pequeno).');
       var temMed = has(m.nsa) || has(m.pfAng) || temTr;
       var grave = (has(m.nsa) && (m.nsa <= th.delphiVaro || m.nsa >= th.delphiValgo)) || (has(m.pfAng) && m.pfAng > th.angPerfil) || (temTr && tr > th.translDesvio);
       graveDelphi = age >= 65 && age <= 85 && !!grave;
-      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + (temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : ''), 'ECR', [SRC.delphi]);
+      var r09fim = temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : '';
+      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + r09fim, 'ECR', [SRC.delphi],
+        'Entre 65 e 85 anos, com desvio grave, a reversa superou a placa (Constant 68,0 contra 54,6).' + r09fim);
       if (age >= 65) add('R34', 'op', 'Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.', 'ECR', [SRC.kussad]);
       add('R10', 'op', 'A placa em fraturas de 3 ou 4 partes, a partir de 60 anos, teve 45% de complicações e 22% de revisão.', 'ECR', [SRC.nitep]);
       if (age >= 80) add('R11', 'op', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.', 'ECR', [SRC.lopiz19]);
@@ -1179,11 +1441,13 @@ var Core = (function () {
       if (temTr && m.nsa <= th.hsaRuim && tr >= th.translDesvio) { pt = 'Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia.'; r30ruim = true; }
       else if (temTr && m.nsa > th.hsaRuim && tr < th.translDesvio) pt = 'Ângulo acima de 90° com translação abaixo de 50%: pseudartrose em torno de 1% sem cirurgia.';
       else if (m.nsa > th.hsaBom) pt = 'Ângulo acima de 140°: pseudartrose de 0,8% sem cirurgia.';
-      else pt = 'Ângulo até 140°: pseudartrose de 12,4% sem cirurgia, no conjunto desse grupo.';
+      /* 0.22: sem a translação medida, o ângulo até 90° (ou a faixa em neutro que chega a 90°) não exclui o grupo de 83,7% */
+      else if (!temTr && (m.nsa <= th.hsaRuim || (neu && neu.lo <= th.hsaRuim))) pt = 'Ângulo ' + (m.nsa <= th.hsaRuim ? 'até 90°' : 'que pode chegar a 90° em neutro') + ' e translação não medida: o grupo de pseudartrose de 83,7% sem cirurgia (ângulo até 90° com translação de 50% ou mais) não foi excluído. Meça a translação.';
+      else pt = 'Ângulo até 140°: pseudartrose de 12,4% sem cirurgia, no conjunto desse grupo.' + (temTr ? '' : ' A translação não foi medida.');
       /* o grupo segue pelo ângulo medido; quando a faixa em neutro cruza um corte da regra (90° ou 140°), a frase leva a ressalva */
       var cortesR30 = neu ? [th.hsaRuim, th.hsaBom].filter(function (k) { return m.nsa > k && neu.lo <= k; }) : [];
       var ressalva = cortesR30.length ? ' Ressalva: ' + neu.filme + '; em neutro o ângulo seria de cerca de ' + FXNEU + ', faixa que cruza o corte de ' + cortesR30.join('° e o de ') + '° desta regra, e não se sabe em que posição do braço o estudo mediu. O percentual acima vale para o ângulo medido neste filme.' : '';
-      add('R30', 'prog', pt + ' Coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.' + ressalva, 'Coorte', [SRC.goudie]);
+      add('R30', 'prog', pt + ' Coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.' + ressalva, 'Coorte', [SRC.goudie], pt);
       /* o corte de 119° de Jacxsens foi medido no AP em rotação interna: a regra só vale nesse filme */
       if (m.nsa < th.varoFuncao && f.rot === 'interna') add('R33', 'prog', 'Varo abaixo de 119° neste AP em tipoia ou rotação interna. O corte foi medido no AP em rotação interna, e por isso o rascunho só o aplica a esse filme: somado a tuberosidade maior alta no perfil, foi o pior grupo de função sem cirurgia numa coorte de 272 pacientes. Lido só no resumo.', 'Coorte', [SRC.jacxsens]);
     }
@@ -1202,7 +1466,7 @@ var Core = (function () {
     if (!has(m.gtMm) && (f.fx_tm || (escRuim && has(gtBruto)))) falta.push('desvio da tuberosidade maior' + (escRuim && has(gtBruto) ? ' (escala a conferir)' : ''));
     if (!has(m.dti)) falta.push('DTI');
 
-    /* Precedência da caixa: urgência > falta excluir luxação > dados que faltam > critério de cirurgia > alerta (âmbar) > varo não excluído pela posição do braço > verde. */
+    /* Precedência da caixa: urgência > falta excluir luxação > dados que faltam > critério de cirurgia > alerta (âmbar) > falta a translação (a partir de 60) > varo não excluído pela posição do braço > medida limítrofe > verde. */
     var urg = items.some(function (i) { return i.kind === 'urg'; });
     var faltaLux = [];
     if (f.lux === 'nao_avaliavel') faltaLux.push(TX04b);
@@ -1214,8 +1478,61 @@ var Core = (function () {
     var alertas = [];
     if (has(age) && age >= th.idadeECR && r30ruim) alertas.push('Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia numa coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.');
     if (graveDelphi) alertas.push('As medidas atingem o desvio grave do ensaio DelPhi (65 a 85 anos), em que a artroplastia reversa superou a placa (Constant 68,0 contra 54,6). Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.');
+
+    /* 0.22, trava 2: a partir de 60 anos, ângulo no corte de varo ou abaixo sem a translação medida não tranquiliza (o grupo de 83,7% não foi excluído) */
+    var faltaTr = has(age) && age >= th.idadeECR && has(m.nsa) && m.nsa <= th.varo && !temTr;
+    var TXTR = 'Com ângulo até 90° e translação de 50% ou mais, a pseudartrose sem cirurgia foi de 83,7% numa coorte de 2.230 pacientes; com ângulo acima de 90° e translação abaixo de 50%, em torno de 1%. Sem a translação, o grupo de 83,7% não está excluído.';
+    /* 0.22, trava 1: varo não excluído pela posição do braço vale em qualquer idade. Abaixo de 60 anos, o corte é o de varo (120°); a partir de 60,
+       os cortes de ângulo que mudam a caixa nessa idade: 105° do desvio grave do DelPhi (65 a 85 anos) e 90° do grupo de 83,7% (com translação de 50% ou mais).
+       Num AP em tipoia, ou sem a posição informada, sem o ângulo medido, a partir de 60 anos o varo também não está excluído. */
+    var cortesVaro60 = [], idMatheron = has(age) && age >= th.idadeECR && age < 65;
+    /* 0.23: de 60 a 64 anos (fora da faixa do DelPhi), o corte de 115° em neutro de Matheron 2024: abaixo dele, pior resultado funcional sem cirurgia */
+    var varoRel = idMatheron && has(m.nsa) && m.nsa < th.varoMatheron;
+    if (varoRel) add('R50', 'mod', 'Varo abaixo de 115° (ângulo de ' + fmt(m.nsa, 0) + '° neste AP' + (neu ? ', ainda menor em neutro' : '') + '): numa coorte de tratamento não operatório, o ângulo abaixo de 115° teve pior Oxford Shoulder Score. Entre 60 e 64 anos não há ensaio randomizado que decida.', 'Coorte', [SRC.matheron24]);
+    if (has(age) && age >= th.idadeECR && neu) {
+      if (idMatheron && m.nsa >= th.varoMatheron && neu.lo < th.varoMatheron) cortesVaro60.push(th.varoMatheron);
+      if (age >= 65 && age <= 85 && m.nsa > th.delphiVaro && neu.lo <= th.delphiVaro) cortesVaro60.push(th.delphiVaro);
+      if (temTr && tr >= th.translDesvio && m.nsa > th.hsaRuim && neu.lo <= th.hsaRuim) cortesVaro60.push(th.hsaRuim);
+    }
+    var semAngTipoia = has(age) && age >= th.idadeECR && !has(m.nsa) && f.rot !== 'neutra' && f.rot !== 'externa';
+    var CORTE_NOME = {}; CORTE_NOME[th.delphiVaro] = th.delphiVaro + '° do desvio grave do ensaio DelPhi (65 a 85 anos)'; CORTE_NOME[th.hsaRuim] = th.hsaRuim + '° do grupo de pseudartrose de 83,7%'; CORTE_NOME[th.varoMatheron] = th.varoMatheron + '° de Matheron 2024 (varo com pior resultado sem cirurgia, aplicado de 60 a 64 anos)';
+
+    /* 0.22, trava 4: medida dentro do erro de medida de um corte que muda a caixa nesta idade. Para o varo, vale o menor valor plausível
+       (a faixa em neutro, quando o filme é de tipoia ou sem a posição informada). */
+    var limite = [], E = ERRO_MED, angEf = has(m.nsa) ? (neu ? neu.lo : m.nsa) : null, vistos = {};
+    function lim(chave, nome, v, corte, banda, un, d) {
+      if (!has(v) || Math.abs(v - corte) > banda || vistos[chave + corte]) return;
+      vistos[chave + corte] = true;
+      limite.push({ medida: chave, valor: v, corte: corte, banda: banda,
+        texto: nome + ' de ' + fmt(v, d) + un + ', a ' + fmt(Math.abs(v - corte), d) + un + ' do corte de ' + corte + un + ': dentro do erro de medida entre especialistas (±' + fmt(banda, d) + un + ').' });
+    }
+    var NOME_ANG = neu ? 'Ângulo em neutro estimado' : 'Ângulo cervicodiafisário';
+    if (has(age) && age < th.idadeECR) {
+      lim('nsa', NOME_ANG, angEf, th.varo, E.anguloGraus, '°', 0);
+      lim('nsa', 'Ângulo cervicodiafisário', m.nsa, (neu && neu.tipoia) ? th.valgo + ROT.max : th.valgo, E.anguloGraus, '°', 0);
+      lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+      lim('transl', 'Translação', temTr ? tr : null, th.translSemContato, E.translacaoPct, '%', 0);
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmDesvio, E.distanciaMm, ' mm', 1);
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmCirurgia, E.distanciaMm, ' mm', 1);
+      lim('pf', 'Angulação no perfil', m.pfAng, th.angPerfil, E.perfilGraus, '°', 0);
+    } else if (has(age)) {
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmCirurgia, E.distanciaMm, ' mm', 1);
+      lim('transl', 'Translação', temTr ? tr : null, th.translSemContato, E.translacaoPct, '%', 0);
+      if (idMatheron) lim('nsa', NOME_ANG, angEf, th.varoMatheron, E.anguloGraus, '°', 0);
+      if (age >= 65 && age <= 85) {
+        lim('nsa', NOME_ANG, angEf, th.delphiVaro, E.anguloGraus, '°', 0);
+        lim('nsa', 'Ângulo cervicodiafisário', m.nsa, th.delphiValgo, E.anguloGraus, '°', 0);
+        lim('pf', 'Angulação no perfil', m.pfAng, th.angPerfil, E.perfilGraus, '°', 0);
+        lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+      }
+      if (temTr && tr >= th.translDesvio - E.translacaoPct) lim('nsa', NOME_ANG, angEf, th.hsaRuim, E.anguloGraus, '°', 0);
+      if (has(angEf) && angEf <= th.hsaRuim + E.anguloGraus) lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+    }
     var level, title, lead, estado;
-    if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.'; }
+    if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.';
+      /* 0.23: o que fazer na fratura-luxação vai na própria caixa (reduzir ou não no PS) */
+      var urgTx = items.filter(function (i) { return i.kind === 'urg'; }).map(function (i) { return i.text; });
+      if (urgTx.length) lead = urgTx.join(' ') + ' O restante da análise fica em segundo plano.'; }
     else if (faltaLux.length) { estado = 'falta_luxacao'; level = 'warn'; title = 'Falta excluir luxação'; lead = 'O rascunho não sugere conduta enquanto a luxação não for excluída.'; }
     else if (!has(age)) { estado = 'sem_idade'; level = 'na'; title = 'Informe a idade para ver a sugestão'; lead = 'A evidência muda aos 60 anos, então o rascunho não sugere nada sem a idade.'; }
     else if (!luxMed || !hsMed) {
@@ -1224,18 +1541,26 @@ var Core = (function () {
       else { title = 'Responda sobre luxação e head-split'; lead = 'São os dois achados que mais mudam a conduta e os que o AP e o perfil mais deixam passar. O rascunho não sugere nada sem essas duas respostas.'; }
     }
     else if (semVista) { estado = 'sem_incidencias'; level = 'na'; title = 'Informe as incidências disponíveis'; lead = 'Sem saber quais incidências existem, o rascunho não considera a luxação excluída e não sugere nada.'; }
-    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Abaixo de 60 anos a sugestão depende das medidas de desvio.'; }
+    else if (f.headsplit === 'suspeita') { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
+    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); }
     else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.'; }
     else if (temCir) { estado = 'discutir_cirurgia'; level = 'warn'; title = 'Discutir cirurgia com ombrista'; lead = 'Há critério de desvio numa faixa etária em que os consensos favorecem operar.'; }
     else if (escRuim && has(gtBruto)) { estado = 'sem_escala'; level = 'na'; title = 'Confira a escala para ver a sugestão'; lead = 'O círculo da cabeça (H1 a H3) parece errado, e o desvio da tuberosidade maior em milímetros não é confiável. Confira os três pontos: o rascunho não sugere conduta com a escala em dúvida.'; }
+    else if (faltaTr) { estado = 'falta_translacao'; level = 'warn'; title = 'Falta medir a translação'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°, no corte de varo (' + th.varo + '°) ou abaixo, e a translação entre a cabeça e a diáfise não foi medida. ' + TXTR + ' Marque S1, S2 e a diáfise (P1, P2, X1, X4) no AP, ou os pontos do perfil: o rascunho não sugere conduta sem a translação.'; }
     else if (alertas.length) { estado = 'alerta'; level = 'warn'; title = 'Padrão não operatório, com alerta'; lead = 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados, mas as medidas deste caso pedem atenção antes de decidir.'; }
-    else if (age < th.idadeECR && minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam medidas para ver a sugestão'; lead = 'Abaixo de 60 anos a sugestão depende das medidas de desvio. Falta medir: ' + minFalta.join(', ') + '.'; }
+    else if (minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam dados para ver a sugestão'; lead = 'O rascunho só sugere tratamento não operatório como padrão com as partes de Neer informadas e as medidas essenciais feitas. Falta: ' + minFalta.join(', ') + '.'; }
+    else if (age >= th.idadeECR && (f.partes === '3' || f.partes === '4')) { estado = 'decisao_compartilhada'; level = 'warn'; title = 'Decisão compartilhada: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente: em dois ensaios randomizados recentes a reversa deu melhor função, com ganho perto da diferença mínima importante.' + ((c.demanda === 'baixa' || c.indep === 'dependente' || c.cog === 'grave' || c.comorb) ? ' Baixa demanda, dependência, cognição comprometida ou comorbidade grave pesam a favor do não operatório.' : ''); }
+    else if (varoRel) { estado = 'varo_relevante'; level = 'warn'; title = 'Varo relevante: discuta antes de decidir'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°' + (neu ? ' neste AP (em neutro seria ainda menor)' : ' em neutro') + ', abaixo de 115°. Numa coorte de tratamento não operatório, o varo abaixo de 115° teve pior resultado funcional. Entre 60 e 64 anos não há ensaio randomizado que decida: o rascunho não sugere o não operatório como padrão neste caso.'; }
     else if (age < th.idadeECR && partesDesv) { estado = 'nao_bate'; level = 'warn'; title = 'Achados e medidas não batem: confira'; lead = 'Você marcou ' + { '2': 'duas', '3': 'três', '4': 'quatro' }[f.partes] + ' partes de Neer (segmento desviado mais de 1 cm ou 45°), mas nenhuma das medidas feitas atinge o limiar de desvio. Confira os pontos e as partes antes de seguir; o rascunho não sugere conduta com essa diferença.'; }
     else if (age < th.idadeECR && varoNaoExcl) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    else if (cortesVaro60.length) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    else if (semAngTipoia) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (f.rot === 'interna' ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + ', e o ângulo cervicodiafisário não foi medido. Nesse filme o ângulo aparece 13 a 19° maior que em neutro, e o varo passa despercebido. Marque a cabeça (H1 a H3) e a diáfise, ou repita o AP em neutro: o rascunho não sugere tratamento não operatório sem excluir o varo.'; }
+    else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
     else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.'; }
 
     return { estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),
-      faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: estado === 'alerta' ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR };
+      faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: (estado === 'alerta' || estado === 'falta_translacao') ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR,
+      limite: limite, faltaTranslacao: faltaTr, minFalta: has(age) ? minFalta : [], vascular: vascular };
   }
 
   /* Linha fixa sob a caixa: o que o St. Gallen indicaria e, quando ele e a caixa apontam para lados diferentes, o motivo. */
@@ -1247,6 +1572,59 @@ var Core = (function () {
     if (naoOp && opera) frase = 'Diverge da caixa. ' + (res.ecr ? 'A caixa segue os ensaios randomizados, em que operar não deu melhor função nesta idade; ' : 'A caixa segue as medidas deste caso, que não atingem os limiares de desvio, numa idade sem ensaio randomizado que oriente; ') + SGA;
     else if (cir && !opera) frase = 'Diverge da caixa. A caixa aponta critério de consenso para discutir cirurgia, e o St. Gallen indicaria não operar; ' + SGA;
     return { linha: 'St. Gallen 2019 indicaria: ' + sg.conduta.charAt(0).toLowerCase() + sg.conduta.slice(1) + ' (via ' + sg.via + ').', opera: opera, diverge: !!frase, frase: frase };
+  }
+
+  /* 0.22: a conduta da tela de resultado, em lista curta e ordenada. Não cria regra nem número: agrupa as regras que já dispararam
+     (res.items) por opção de tratamento, com uma frase curta tirada do texto da própria regra, a fonte e o tipo de evidência.
+     A ordem segue a caixa: estado sem sugestão (ou urgência) devolve lista vazia. */
+  var SEM_SUGESTAO = ['falta_luxacao', 'nao_bate', 'varo_nao_excluido', 'falta_translacao', 'tc_antes'];
+  var OPCOES = {
+    naoop: 'Tratamento não operatório', fix: 'Redução e fixação, discutida com ombrista', cir: 'Discutir cirurgia com ombrista',
+    reversa: 'Artroplastia reversa', placa: 'Osteossíntese com placa'
+  };
+  var CONDUTA_LINHA = {
+    R08: ['naoop', 'A partir de 60 anos, operar não deu melhor função em 1 e 2 anos nos ensaios randomizados e pode aumentar reoperações.'],
+    R13c: ['naoop', 'Nenhuma das medidas feitas atinge o limiar de desvio.'],
+    R07c: ['naoop', 'Tuberosidade maior desviada menos de 5 mm: 97% de resultados bons ou excelentes sem cirurgia (135 pacientes).'],
+    R30: ['naoop', null],
+    R32: ['naoop', 'Sem cirurgia, consolidação de 98% e Constant médio de 74 (650 pacientes).'],
+    R31: ['naoop', 'Tabagismo é preditor independente de pseudartrose.'],
+    R13b: ['fix', 'Fratura desviada abaixo de 60 anos: no Delphi do Neer Circle houve consenso para operar quase todos os padrões desviados em jovens saudáveis.'],
+    R05: ['cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.'],
+    R06: ['cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.'],
+    R03: ['cir', 'Suspeita de head-split: peça TC. Gatilho de cirurgia com 100% de acordo em dois consensos; na osteossíntese, 88% de complicações e 42% de necrose numa série.'],
+    R09: ['reversa', null],
+    R49: ['reversa', null],
+    R34: ['reversa', 'Contra o não operatório, a reversa somou 8,5 pontos de Constant em 12 meses, abaixo da diferença mínima importante de 9,3.'],
+    R11: ['reversa', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.'],
+    R20b: ['reversa', 'Acima de 70 anos, a reversa foi a preferência num levantamento com 340 cirurgiões.'],
+    R12: ['reversa', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.'],
+    R20: ['placa', 'Abaixo de 50 anos, a placa foi a preferência num levantamento com 340 cirurgiões.'],
+    R10: ['placa', 'Placa em 3 ou 4 partes a partir de 60 anos: 45% de complicações e 22% de revisão.'],
+    R35: ['placa', 'Ângulo abaixo de 110° antes da cirurgia: fator independente de perda de redução depois de placa.']
+  };
+  function opcoesConduta(res) {
+    if (!res || res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '')) return [];
+    var por = {};
+    res.items.forEach(function (i) {
+      var d = CONDUTA_LINHA[i.id]; if (!d) return;
+      var txt = d[1] || i.curto || i.text;
+      (por[d[0]] = por[d[0]] || []).push({ id: i.id, texto: txt, ev: i.ev, fontes: i.src.map(function (q) { return { n: q.n, u: q.u }; }) });
+    });
+    var ordem;
+    if (res.estado === 'discutir_cirurgia') ordem = ['fix', 'cir', 'placa', 'naoop'];
+    else if (res.estado === 'excecao_cirurgia') ordem = ['naoop', 'cir', 'reversa', 'placa'];
+    else if (res.ecr) ordem = ['naoop', 'reversa', 'placa'];
+    else ordem = ['naoop', 'fix', 'placa'];
+    return ordem.filter(function (k) { return por[k] && por[k].length; }).map(function (k) { return { id: k, nome: OPCOES[k], linhas: por[k].slice(0, 3) }; });
+  }
+  /* 0.23: a frase sob a lista. "A primeira é a que a evidência apoia" só na caixa verde; nos estados âmbar (alerta, limítrofe, decisão compartilhada,
+     varo relevante, critério de cirurgia) as opções são apresentadas como equivalentes, a discutir. */
+  function opcoesNota(res, ops) {
+    ops = ops || opcoesConduta(res);
+    if (!ops.length) return res && res.estado === 'urgente' ? 'Urgência: as opções de tratamento ficam para depois do atendimento da urgência.' : 'O app não lista opções enquanto faltar o que está acima.';
+    if (res.level === 'ok') return 'Em ordem: a primeira é a que a evidência apoia para este quadro; as seguintes são as alternativas a discutir.';
+    return 'Opções equivalentes, a discutir com o paciente e com ombrista: nenhuma é o padrão para este quadro, e a ordem da lista não é de preferência.';
   }
 
   /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
@@ -1434,6 +1812,11 @@ var Core = (function () {
     { n: 'Platzer 2005', u: SRC.platzer.u, quem: '135 fraturas da tuberosidade maior com desvio de 1 a 5 mm, sem cirurgia.', achado: '97% de resultados bons ou excelentes.' },
     { n: 'Iyengar 2011 e Martínez 2021', u: SRC.martinez.u, quem: 'Revisão de 650 pacientes sem cirurgia, e ensaio de imobilização por uma ou três semanas.', achado: 'Consolidação de 98% e Constant médio de 74. Uma semana de imobilização não mudou dor nem função até dois anos.' },
     { n: 'Hoskins & Haase 2026', u: SRC.hoskins.u, quem: 'Revisão dos limiares em uso.', achado: 'Nenhum corte em milímetros ou graus foi validado como critério de tratamento em ensaio randomizado.' },
+    { n: 'Green 2022', u: SRC.green22.u, quem: 'Fratura-luxação do úmero proximal com tentativa de redução fechada no PS.', achado: 'Com traço no colo sem desvio, a redução no PS desviou o traço em 6 de 8 casos. Não reduzir no PS com traço no colo; TC antes.' },
+    { n: 'Mackenzie 2021', u: SRC.mackenzie21.u, quem: 'Luxação anterior com fratura isolada da tuberosidade maior, reduzida no PS.', achado: 'Redução no PS bem-sucedida em 86%, com propagação do traço para o colo em 0,5%. Raio-X depois da redução.' },
+    { n: 'Kriechling 2024', u: SRC.kriechling24.u, quem: 'Lesão arterial em fratura do úmero proximal.', achado: 'Diáfise medializada com separação completa: razão de chances de 39,5; fratura-luxação: 5,0. Os sinais clássicos de isquemia distal muitas vezes faltam.' },
+    { n: 'Matheron 2024', u: SRC.matheron24.u, quem: 'Fraturas de 3 ou 4 partes tratadas sem cirurgia.', achado: 'Varo abaixo de 115° e tuberosidade maior desviada mais de 5 mm associados a pior Oxford Shoulder Score.' },
+    { n: 'Miquel 2024 e Hanisch 2026', u: SRC.miquel24.u, quem: 'Dois ensaios randomizados: reversa contra não operatório em 3 ou 4 partes (acima de 70 anos; de 60 a 90 anos).', achado: 'Constant de 61,2 contra 52,4 (diferença de 8,8); WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 migrações para cirurgia no não operatório. O segundo é pequeno.' },
     { n: 'NICE NG38', u: SRC.nice.u, quem: 'Diretriz britânica, recomendação 1.4.8.', achado: 'Tratamento não cirúrgico para fraturas desviadas de baixa energia sem complicação. Considerar cirurgia com ferida aberta, pele em tenda, lesão vascular, fratura-luxação ou head-split.' }
   ];
 
@@ -1806,7 +2189,7 @@ var Core = (function () {
   /* Fila de envio. O rascunho fica sempre no aparelho; a marca "fila" no registro diz que ele ainda tem de ir para o banco
      (destino 'central' = banco do projeto; 'nuvem' = banco da página) e de quem é. Registro sem a marca nunca é enviado:
      é o caso guardado no aparelho pela 0.20 ou no modo local. */
-  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem'] };
+  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao'] };
   function filaVistas(l) { return VISTA_ORDEM.filter(function (v) { return Array.isArray(l) && l.indexOf(v) >= 0; }); }
   function filaDoCtx(rec, ctx) {
     var f = rec && rec.fila;
@@ -1844,7 +2227,8 @@ var Core = (function () {
       proibido: 'o banco diz que este caso é de outra pessoa. Exporte o caso e avise o responsável pelo projeto.',
       pedido_invalido: 'o servidor não aceitou este caso. Exporte o caso e avise o responsável pelo projeto.',
       sem_imagem: 'o servidor não recebeu a imagem. Exporte o caso e avise o responsável pelo projeto.',
-      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.' };
+      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
+      sem_declaracao: 'o servidor só aceita o caso com a declaração de que as imagens não identificam o paciente. Marque a declaração junto da foto.' };
     return { texto: t[c] || 'o envio falhou (' + String(c || 'erro').slice(0, 30) + ').', definitivo: FILA.definitivos.indexOf(c) >= 0 };
   }
   /* cópia no aparelho de um caso que já está inteiro no banco e não está aberto: pode sair do aparelho */
@@ -1915,7 +2299,7 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -2055,7 +2439,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[ft.v]).checked = ft.marcada === true; $('semId').checked = false; S.mini = null;   /* a imagem que volta nunca foi declarada nesta forma: o médico confirma de novo */ S.loupe = null; S.ghost = null;
   }
   function nextPending(after, v) {
-    var ids = idsOf(v), start = after ? ids.indexOf(after) + 1 : 0, i, id;
+    var ids = idsOf(v), start, i, id;
+    /* 0.23: no passo a passo, os cantos do filme ficam fora do caminho (só no modo completo, pela lista) */
+    if (typeof GUIA !== 'undefined' && guiaAtivo()) ids = ids.filter(function (q) { return LM[q].g !== 'quadro'; });
+    start = after ? ids.indexOf(after) + 1 : 0;
     for (i = 0; i < ids.length; i++) { id = ids[(start + i) % ids.length]; if (!S.pts[id] && !S.skipped[id]) return id; }
     return null;
   }
@@ -2168,8 +2555,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   var raf = 0;
   function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }
   function seg(g, a, b, col, w, dash) { g.beginPath(); g.setLineDash(dash || []); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); }
-  function label(g, t, p, col) {
-    if (!ver('nomes')) return;
+  function label(g, t, p, col, forca) {
+    if (!forca && !ver('nomes')) return;
     g.font = '600 13px "IBM Plex Sans",system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.lineWidth = 4; g.strokeStyle = 'rgba(5,7,9,.85)'; g.strokeText(t, p.x, p.y); g.fillStyle = col; g.fillText(t, p.x, p.y);
   }
@@ -2310,18 +2697,20 @@ if (typeof module !== 'undefined') module.exports = Core;
       seg(g, { x: lx, y: ly - 14 }, { x: lx, y: ly - 3 }, '#ffffff', 1.5); seg(g, { x: lx, y: ly + 3 }, { x: lx, y: ly + 14 }, '#ffffff', 1.5);
     }
   }
-  var REGCOL = '#ff6b5e';
+  var REGCOL = '#ff6b5e', REGCORES = { cc: '#ff6b5e', tm: '#ffc857', tme: '#5ad1e6', ca: '#ff7eb6', hs: '#b6e36b' };   /* 0.22: uma cor por traço */
   function regNome(t) { var i; for (i = 0; i < C.REGIOES.length; i++) if (C.REGIOES[i].id === t) return C.REGIOES[i].nome; return t; }
-  function boxScr(g, r, txt, dash) {
+  function boxScr(g, r, txt, dash, col, forca) {
     var a = toScr({ x: r.x1, y: r.y1 }), b = toScr({ x: r.x2, y: r.y2 }), w = b.x - a.x, h = b.y - a.y;
+    col = col || REGCOL;
     g.setLineDash(dash || []);
     g.strokeStyle = 'rgba(5,7,9,.8)'; g.lineWidth = 4.5; g.strokeRect(a.x, a.y, w, h);
-    g.strokeStyle = REGCOL; g.lineWidth = 2; g.strokeRect(a.x, a.y, w, h);
+    g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(a.x, a.y, w, h);
     g.setLineDash([]);
-    if (txt) label(g, txt, { x: a.x + 2, y: a.y > 20 ? a.y - 10 : b.y + 12 }, REGCOL);
+    if (txt) label(g, txt, { x: a.x + 2, y: a.y > 20 ? a.y - 10 : b.y + 12 }, col, forca);
   }
   function paintReg(g) {
-    if (ver('reg')) S.reg.forEach(function (r) { if (r.v === S.cur) boxScr(g, r, regNome(r.t) + (r.sug ? ' (IA)' : ''), r.sug ? [5, 4] : null); });
+    var gu = guiaAtivo();   /* no passo a passo o nome do traço aparece sempre, mesmo com "Textos" desligado */
+    if (ver('reg') || gu) S.reg.forEach(function (r) { if (r.v === S.cur) boxScr(g, r, regNome(r.t) + (r.sug ? ' (IA)' : ''), r.sug ? [5, 4] : null, REGCORES[r.t], gu); });
     if (gest && gest.type === 'box') boxScr(g, { x1: Math.min(gest.a.x, gest.b.x), y1: Math.min(gest.a.y, gest.b.y), x2: Math.max(gest.a.x, gest.b.x), y2: Math.max(gest.a.y, gest.b.y) }, null, [6, 4]);
   }
   function paintGuide() {
@@ -2423,6 +2812,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     else if (S.sample) promptLines('Exemplo do ' + nome + ' com os pontos marcados', 'Arraste um ponto para ver as medidas mudarem, ou carregue a sua imagem.');
     else if (nextPending(null, S.cur)) promptLines('Nenhum ponto selecionado', 'Escolha um ponto na lista para continuar a marcação.');
+    else if (typeof GUIA !== 'undefined' && guiaAtivo() && GUIA.passo === 2 && S.cur === 'ap' && !S.ia.ap && GUIA.loc !== 'ajuste') {
+      if (caixasDe('ap').length || GUIA.semTraco) promptLines('Agora as partes de Neer', 'Responda no quadro acima da radiografia. Para refazer uma caixa, toque no nome do traço e arraste de novo.');
+      else promptLines('Mostre onde está o traço', 'No quadro acima da radiografia, toque no nome do traço e arraste em volta dele aqui. Se não vê traço, toque em "Não vejo traço".');
+    }
     else promptLines('Pontos do ' + nome + ' concluídos', 'Arraste um ponto para ajustar, ou escolha um na lista para refazer.');
     $('btnSkip').disabled = !S.active; $('btnUndo').disabled = !S.hist.length; $('btnRegDel').hidden = !(S.regMode && temReg(S.cur, S.regMode));
   }
@@ -2453,7 +2846,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     return rows;
   }
-  var KINDS = [['urg', 'Urgência'], ['cir', 'Critérios para discutir cirurgia'], ['cons', 'A favor do tratamento não operatório'], ['prog', 'O que esperar sem cirurgia'], ['op', 'Se a opção for operar'], ['mod', 'O que pesa na escolha'], ['img', 'Imagem'], ['info', 'Lembretes']];
+  var KINDS = [['urg', 'Urgência'], ['vasc', 'Alerta vascular'], ['cir', 'Critérios para discutir cirurgia'], ['cons', 'A favor do tratamento não operatório'], ['prog', 'O que esperar sem cirurgia'], ['op', 'Se a opção for operar'], ['mod', 'O que pesa na escolha'], ['img', 'Imagem'], ['info', 'Lembretes']];
   function evClass(ev) { return ev === 'ECR' ? 'ecr' : (ev === 'Consenso' ? 'consenso' : (ev === 'Limiar de trabalho' || ev === 'Dado ausente' || ev === 'Regra de segurança' ? 'trabalho' : '')); }
   function renderResult(rows) {
     var res = C.evaluate({ m: S.m, f: readF(), c: readC(), T: C.T }); S.res = res;
@@ -2461,13 +2854,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (sg.falta) sbox.appendChild(el('p', { text: 'Faltam dados para percorrer a árvore: ' + sg.falta.join(', ') + '.' }));
     else { sbox.appendChild(el('p', {}, el('strong', { text: sg.conduta + '.' }))); sbox.appendChild(el('p', { 'class': 'hint', text: 'Via ' + sg.via + ' da árvore.' })); }
     var v = $('verdict'); v.textContent = ''; v.setAttribute('data-l', res.level);
-    var lvl = (res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido') ? 'Sem sugestão' : { ok: 'Sugestão do rascunho', warn: 'Sugestão do rascunho', crit: 'Atenção', na: 'Faltam dados' }[res.level];
+    var lvl = (res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido' || res.estado === 'falta_translacao' || res.estado === 'tc_antes') ? 'Sem sugestão' : (res.estado === 'limitrofe' ? 'Sugestão com ressalva' : { ok: 'Sugestão do rascunho', warn: 'Sugestão do rascunho', crit: 'Atenção', na: 'Faltam dados' }[res.level]);
     v.appendChild(el('span', { 'class': 'lvl', text: lvl })); v.appendChild(el('h2', { text: res.title })); v.appendChild(el('p', { text: res.lead }));
+    if (res.vascular) v.appendChild(el('p', { 'class': 'g-vasc', text: res.vascular }));
     [res.faltaLux, res.alertas].forEach(function (l) {
       if (!l.length) return;
       var ul = el('ul', { 'class': 'lista' }); l.forEach(function (t) { ul.appendChild(el('li', { text: t })); }); v.appendChild(ul);
     });
     if (res.avisoIdade) v.appendChild(el('p', { 'class': 'hint', text: res.avisoIdade }));
+    if (res.limite && res.limite.length && res.estado !== 'limitrofe') { var ulL = el('ul', { 'class': 'lista' }); res.limite.forEach(function (l) { ulL.appendChild(el('li', { text: 'Limítrofe: ' + l.texto })); }); v.appendChild(ulL); }
     var ls = C.sgaLinha(res, sg), lb = $('sgaLinha'); S.sgaL = ls; lb.textContent = '';
     lb.appendChild(el('p', { text: ls.linha })); if (ls.frase) lb.appendChild(el('p', { text: ls.frase }));
     if (res.falta.length) v.appendChild(el('p', { 'class': 'hint', text: 'Não medido: ' + res.falta.join(', ') + '. O que não foi medido não entra na sugestão.' }));
@@ -2522,7 +2917,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function summaryText() {
     var rows = C.interpret(S.m, C.T, readF()), res = S.res, parts = rows.filter(function (r) { return r.status !== 'na'; }).map(function (r) { return r.label + ' ' + r.value; });
-    return 'Úmero Proximal RX, protótipo de pesquisa (rascunho ' + C.VERSAO + '). Pontos marcados à mão em foto de radiografia. ' + (parts.length ? 'Medidas: ' + parts.join('; ') + '. ' : '') + ((res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido') ? 'Rascunho sem sugestão: ' : 'Sugestão do rascunho: ') + res.title + '. Ferramenta não validada; decisão do médico.';
+    return 'Úmero Proximal RX, protótipo de pesquisa (rascunho ' + C.VERSAO + '). Pontos marcados à mão em foto de radiografia. ' + (parts.length ? 'Medidas: ' + parts.join('; ') + '. ' : '') + ((res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido' || res.estado === 'falta_translacao' || res.estado === 'tc_antes') ? 'Rascunho sem sugestão: ' : (res.estado === 'limitrofe' ? 'Sugestão do rascunho, com medida no limite: ' : 'Sugestão do rascunho: ')) + res.title + '. Ferramenta não validada; decisão do médico.';
   }
   function copy(text, okMsg) {
     var out = $('copyMsg');
@@ -2545,7 +2940,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function refresh() {
     S.m = medir(); S.m.ic = C.incerteza(S.pts, { headDiameterMm: S.esc.diametroMm, tolMm: S.esc.tolMm });   /* intervalo de marcação: 500 sorteios, só aqui (não durante o arraste) */
     renderRot(); renderProx();
-    renderEscala(); renderPrompt(); renderList(); renderReg(); renderIaCampos(); var rows = renderReadout(); renderQuality(); renderResult(rows); paintGuide(); draw(); scheduleSave();
+    renderEscala(); renderPrompt(); renderList(); renderReg(); renderIaCampos(); var rows = renderReadout(); renderQuality(); renderResult(rows); renderGuia(); paintGuide(); draw(); scheduleSave();
   }
   var adjTimer = 0;
   function onAdj() {
@@ -2603,11 +2998,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* foto nova: se a incidência selecionada já tem imagem, pergunta antes de substituir (a regra está no núcleo, em fotoDestino) */
   function recebeFoto(c, info) {
     var d = C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, S.cur, S.sample), nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur], n;
-    if (!d.perguntar) { setReal(c, info, d.v); go('pontos'); return Promise.resolve(d.v); }
+    if (!d.perguntar) { setReal(c, info, d.v); depoisDaFoto(d.v); return Promise.resolve(d.v); }
     n = idsOf(S.cur).filter(function (id) { return !!S.pts[id]; }).length;
     return pergunta('Este caso já tem imagem do ' + nome, 'A incidência selecionada no visor é o ' + nome + ', que já tem imagem' + (n ? ' e ' + qt(n, 'ponto marcado', 'pontos marcados') : '') + '. O que fazer com a foto nova? Ao substituir, a imagem, os pontos e as caixas antigos voltam com o botão Desfazer.', d.opcoes).then(function (o) {
       if (!o || o.acao === 'cancelar' || !o.v) return null;
-      setReal(c, info, o.v); go('pontos'); return o.v;
+      setReal(c, info, o.v); depoisDaFoto(o.v); return o.v;
     });
   }
   /* depois de uma foto: oferece a próxima incidência ainda sem imagem */
@@ -2654,7 +3049,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     } catch (e) {}
     if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
-    if (tab === 'pontos') requestAnimationFrame(resize);
+    renderGuia();
+    if (tab === 'pontos' || guiaAtivo()) requestAnimationFrame(resize);
   }
   document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) go(b.getAttribute('data-tab')); });
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { go(b.getAttribute('data-go')); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
@@ -2837,7 +3233,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!IA.modo || (IA.modo === 'servidor' && !IA.codigo) || !im || S.sample || IA.rodando || !$('semId').checked) return;
     var ctl = new AbortController(), opt = { signal: ctl.signal, cache: false }, l1, rec, msg = $('iaMsg');
     if (!IA.lim || !IA.lim.modelTiers || IA.lim.modelTiers.indexOf('complex') >= 0) opt.modelTier = 'complex';
-    IA.rodando = ctl; iaBotoes();
+    IA.rodando = ctl; iaBotoes(); renderGuia();
     msg.textContent = 'A IA está olhando a radiografia inteira (etapa 1 de 2). Pode levar um minuto.';
     iaBlob(im.img, 0, 0, im.w, im.h, 1280).then(function (b) { return iaPede(v, 1, b, opt); }).then(function (o) {
       l1 = C.iaLe1(o, im.w, im.h);
@@ -2848,7 +3244,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     }).then(function (b) { return iaPede(v, 2, b, opt); }).then(function (o) {
       if (S.im[v] !== im) throw { code: 'cancelled' };   /* a imagem foi trocada enquanto a IA pensava */
       IA.rodando = null; aplicaIA(v, l1, C.iaLe2(o, v, rec));
-    }).then(null, function (e) { IA.rodando = null; msg.textContent = iaErro(e); iaBotoes(); });
+    }).then(null, function (e) { IA.rodando = null; msg.textContent = iaErro(e); iaBotoes(); renderGuia(); });
   }
   $('btnIA').addEventListener('click', sugere);
   $('btnIAStop').addEventListener('click', function () { if (IA.rodando) { try { IA.rodando.abort(); } catch (e) {} } });
@@ -2902,7 +3298,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     S.reg = S.reg.filter(function (x) { return !(x.v === S.cur && x.t === t); });
     mostra('reg'); S.reg.push({ v: S.cur, t: t, x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 });
     C.REGIOES.forEach(function (d) { if (d.id !== t) return; if (d.campo) $(d.campo).checked = true; else if (t === 'hs') setRadio('hs', 'suspeita'); });
-    S.regMode = null; refresh();
+    S.regMode = null;
+    if (typeof GUIA !== 'undefined' && guiaAtivo() && GUIA.passo === 2) GUIA.semTraco = false;
+    refresh();
+    if (typeof GUIA !== 'undefined' && guiaAtivo() && GUIA.passo === 2 && window.matchMedia('(max-width:899px)').matches) setTimeout(function () { $('gpLoc').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
   }
   function renderReg() {
     var box = $('regBtns'), im = I(); box.textContent = '';
@@ -3328,7 +3727,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       var doAparelho = !remoto() || r.local === true;
       return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem,
         daNuvem: remoto() && !doAparelho, local: doAparelho, fila: doAparelho ? r.rec.fila : (r.fila || null) });
-    }).then(function () { filaLimpa(); });
+    }).then(function () { filaLimpa(); GUIA.loc = null; GUIA.detalhes = false; GUIA.passo = passoDoCaso(); });
   }
   function newCase() {
     return guardaAntes().then(function (segue) {
@@ -3336,6 +3735,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.reg = []; S.hist = []; S.active = null; S.regMode = null; S.cur = 'ap';
       zeraCaso(); fillForms(false); poeEscala('sexo');
       try { localStorage.removeItem('uprx-aberto'); } catch (e) {}
+      GUIA.passo = 1; GUIA.sub3 = 'fotos'; GUIA.loc = null; GUIA.semPf = false; GUIA.semAx = false; GUIA.exemplo = false; GUIA.detalhes = false; GUIA.iaTentada = null;
       syncView(); refresh(); filaLimpa();
       return true;
     });
@@ -3778,6 +4178,369 @@ if (typeof module !== 'undefined') module.exports = Core;
   var tt = $('tTable'); C.LIMIARES.forEach(function (r) { tt.appendChild(el('tr', {}, el('td', { text: r[0] }), el('td', { 'class': 'num', text: r[1] }), el('td', { text: r[2] }), el('td', { text: r[3] || '—' }))); });
 
   var et = $('eTable'); C.EVID.forEach(function (r) { et.appendChild(el('tr', {}, el('td', {}, el('a', { href: r.u, target: '_blank', rel: 'noopener', text: r.n })), el('td', { text: r.quem }), el('td', { text: r.achado }))); });
+
+  /* ---------- 0.22: passo a passo (padrão). Uma pergunta por tela, na ordem do raciocínio: foto, onde está a fratura,
+     outras incidências, paciente, resultado. O modo completo mantém as abas de antes; #treino continua abrindo a tela de treino. ---------- */
+  var GUIA = { on: true, passo: 1, sub3: 'fotos', loc: null, semPf: false, semAx: false, exemplo: false, detalhes: false, iaTentada: null, retoma: 0, semTraco: false, irNeer: false, voltaRes: false };
+  try { GUIA.on = localStorage.getItem('uprx-modo') !== 'completo'; } catch (e) {}
+  try { var gRet = parseInt(sessionStorage.getItem('uprx-guia-passo'), 10); if (gRet >= 1 && gRet <= 5) GUIA.retoma = gRet; sessionStorage.removeItem('uprx-guia-passo'); } catch (e) {}
+  var G_TITULO = { 1: 'Foto do AP', 2: 'Onde está a fratura', 3: 'Perfil escapular (Y) e axilar', 4: 'Paciente', 5: 'Resultado e conduta' };
+  var G_ONDE = { cc: 'no colo cirúrgico', tm: 'na tuberosidade maior', tme: 'na tuberosidade menor', ca: 'no colo anatômico', hs: 'na superfície articular (head-split)' };
+  var G_VISOR = ['promptBox', 'viewer', 'tarjaRow', 'semIdBox', 'avisoCentral', 'iaRow', 'iaTrava', 'iaMsg', 'showBar', 'regBar', 'readout', 'quality', 'adjBox', 'camRow', 'proxRow', 'rotFotoBox', 'saveHint1', 'dicaFoto'];
+  function guiaAtivo() { var t = $('work').getAttribute('data-tab'); return GUIA.on && t !== 'treino' && t !== 'casos'; }
+  function iaDisponivel() { return IA.modo === 'pagina' || (IA.modo === 'servidor' && !!IA.codigo && IA.iaOk); }
+  function fotoReal(v) { return !S.sample && !!S.im[v]; }
+  function listaE(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]; }
+  function caixasDe(v) { return S.reg.filter(function (r) { return r.v === v; }); }
+  function proxGuia(v) { var ids = idsOf(v).filter(function (id) { return LM[id].g !== 'quadro' && !S.pts[id] && !S.skipped[id]; }); return ids[0] || null; }
+  /* 0.23: fase do passo 2. Sem IA: início (nada marcado) -> pontos do AP -> caixa do traço (ou "Não vejo traço") -> partes de Neer. Com a IA: 'ia'. */
+  function apMarcado() { return idsOf('ap').some(function (id) { return LM[id].g !== 'quadro' && (S.pts[id] || S.skipped[id]); }); }
+  function gFase() {
+    if (S.ia.ap || IA.rodando || GUIA.loc === 'ajuste') return 'ia';
+    var bx = caixasDe('ap').length;
+    if (GUIA.loc !== 'manual' && !apMarcado() && !bx && !GUIA.semTraco) return 'inicio';
+    if (proxGuia('ap')) return 'pontos';
+    if (!bx && !GUIA.semTraco) return 'traco';
+    return 'neer';
+  }
+  var G_PARTES = { 1: 'Uma parte', 2: 'Duas partes', 3: 'Três partes', 4: 'Quatro partes' };
+  function neerSugerido() {
+    var n = 0; caixasDe('ap').forEach(function (r) { if (r.t !== 'hs') n++; });
+    return n ? Math.min(4, n + 1) : (GUIA.semTraco ? 1 : 0);
+  }
+  /* o que falta para continuar; '' quando pode seguir */
+  function guiaFalta() {
+    var p = GUIA.passo;
+    if (p === 1) {
+      if (!fotoReal('ap')) return 'Fotografe ou escolha a imagem do AP.';
+      if (!radio('rot')) return 'Responda a posição do braço neste AP.';
+      if (!$('semId').checked) return 'Confirme que a imagem não mostra nome, registro nem data de nascimento (use "Cobrir nome" se precisar).';
+      return '';
+    }
+    if (p === 2) {
+      if (IA.rodando) return 'Espere a IA terminar ou toque em Parar.';
+      if (GUIA.irNeer) return radio('partes') ? '' : 'Responda as partes de Neer.';
+      var fz = gFase();
+      if (fz === 'inicio') return '';   /* o botão principal vira "Marcar os pontos" */
+      if (fz === 'pontos') return 'Marque o ponto ' + proxGuia('ap') + ' na radiografia, ou toque em Pular.';
+      if (fz === 'traco') return 'Mostre onde está o traço: desenhe a caixa ou toque em "Não vejo traço".';
+      return radio('partes') ? '' : 'Responda as partes de Neer.';
+    }
+    if (p === 3 && GUIA.sub3 === 'fotos') {
+      if (IA.rodando) return 'Espere a IA terminar ou toque em Parar.';
+      var pend = [];   /* 0.23: todos os pendentes de uma vez */
+      if (!fotoReal('pf') && !GUIA.semPf) pend.push('fotografe o perfil ou toque em "Não tenho perfil"');
+      if (!fotoReal('ax') && !GUIA.semAx) pend.push('fotografe o axilar ou toque em "Não tenho axilar"');
+      if ((fotoReal('pf') || fotoReal('ax')) && !$('semId').checked) pend.push('confirme que as imagens não mostram nome, registro nem data de nascimento');
+      if (!pend.length) return '';
+      var t = 'Falta: ' + pend.join('; ') + '.'; return t;
+    }
+    if (p === 3) {
+      if (!$('lux').value) return 'Responda se há luxação.';
+      if (!radio('hs')) return 'Responda se há head-split ou traço articular.';
+      return '';
+    }
+    if (p === 4) return readC().idade === null ? 'Digite a idade (16 a 110 anos).' : '';
+    return '';
+  }
+  function guiaVai(p, sub) {
+    GUIA.passo = p; GUIA.loc = null; S.active = null; S.regMode = null;
+    if (p !== 2) { GUIA.irNeer = false; GUIA.voltaRes = false; }
+    if (p === 3) GUIA.sub3 = sub || 'fotos';
+    if (p <= 2 && S.cur !== 'ap') setView('ap');
+    if (p === 3 && GUIA.sub3 === 'fotos' && S.cur === 'ap') setView(fotoReal('pf') || !fotoReal('ax') ? 'pf' : 'ax');
+    var tab = p === 4 ? 'paciente' : (p === 5 ? 'resultado' : 'pontos');
+    if ($('work').getAttribute('data-tab') !== tab) go(tab); else refresh();
+    window.scrollTo({ top: 0 });
+    try { $('gTitulo').focus({ preventScroll: true }); } catch (e) {}
+  }
+  $('gContinuar').addEventListener('click', function () {
+    if (GUIA.passo === 2 && !GUIA.irNeer && !IA.rodando && gFase() === 'inicio') { $('gMarcar').click(); return; }
+    if (guiaFalta()) { renderGuia(); return; }
+    if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }
+    if (GUIA.passo === 3 && GUIA.sub3 === 'fotos') guiaVai(3, 'achados');
+    else if (GUIA.passo < 5) guiaVai(GUIA.passo + 1, 'fotos');
+  });
+  $('gVoltar').addEventListener('click', function () {
+    if (IA.rodando) return;
+    if (GUIA.passo === 3 && GUIA.sub3 === 'achados') guiaVai(3, 'fotos');
+    else if (GUIA.passo === 4) guiaVai(3, 'achados');
+    else if (GUIA.passo > 1) guiaVai(GUIA.passo - 1);
+  });
+  function guiaModo(on) {
+    GUIA.on = on; try { localStorage.setItem('uprx-modo', on ? 'guia' : 'completo'); } catch (e) {}
+    S.active = null; S.regMode = null; GUIA.loc = null;
+    if (on) { GUIA.passo = passoDoCaso(); guiaVai(GUIA.passo); }
+    else { go(GUIA.passo === 4 ? 'paciente' : (GUIA.passo === 5 ? 'resultado' : 'pontos')); window.scrollTo({ top: 0 }); }
+  }
+  /* caso aberto: volta ao passo em que ficou (depois do código de acesso) ou ao primeiro que ainda falta; caso completo abre no resultado */
+  function passoDoCaso() {
+    var r = GUIA.retoma; GUIA.retoma = 0;
+    if (!fotoReal('ap') || !radio('rot')) return 1;
+    if (r) return r;
+    return readC().idade === null ? 2 : 5;
+  }
+  $('gCompleto').addEventListener('click', function () { guiaModo(false); });
+  $('gVoltaGuia').addEventListener('click', function () { guiaModo(true); });
+  $('gCasos').addEventListener('click', function () { go('casos'); window.scrollTo({ top: 0 }); });
+  $('gNovo').addEventListener('click', function () { $('btnNew').click(); });
+  /* passo 1 */
+  function fotoPara(v, cam) { if (S.cur !== v) setView(v); $(cam ? 'fileCam' : 'filePick').click(); }
+  $('gCamAP').addEventListener('click', function () { GUIA.exemplo = false; fotoPara('ap', true); });
+  $('gPickAP').addEventListener('click', function () { GUIA.exemplo = false; fotoPara('ap', false); });
+  $('gExemplo').addEventListener('click', function () { GUIA.exemplo = !GUIA.exemplo; if (S.cur !== 'ap') setView('ap'); renderGuia(); requestAnimationFrame(resize); });
+  function depoisDaFoto(v) {
+    if (!guiaAtivo()) { go('pontos'); return; }
+    GUIA.exemplo = false; GUIA.loc = null; S.active = null;   /* no passo a passo a marcação só começa em "Marcar eu mesmo" ou "Ajustar" */
+    if (v === 'pf') GUIA.semPf = false; if (v === 'ax') GUIA.semAx = false; if (v === 'ap') GUIA.semTraco = false;
+    if (v === 'ap' && GUIA.passo !== 1) guiaVai(1); else { refresh(); requestAnimationFrame(resize); }
+  }
+  /* passo 2: a IA olha sozinha quando há código (ou na página do Claude); sem ela, o médico marca */
+  /* código de acesso dentro do passo 2: o caso em andamento é guardado e reabre no mesmo passo */
+  $('gCodBtn').addEventListener('click', function () {
+    var c = ($('gCod').value || '').trim().slice(0, 64), msg = $('gCodMsg'), b = $('gCodBtn');
+    if (c.length < 6) { msg.textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
+    b.disabled = true; msg.textContent = 'Conferindo o código…';
+    pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
+      b.disabled = false;
+      if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
+      try { localStorage.setItem('uprx-ia-codigo', c); sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {}
+      $('gCod').value = ''; msg.textContent = 'Código aceito. Reabrindo o caso com a IA…';
+      /* com o banco do projeto ligado, o rascunho passa a ser do banco (como os casos feitos já com o código), para reabrir depois do recarregamento.
+         Ele só sobe com a declaração de não identificação, como todo caso. */
+      if (IA.banco && DB && !S.sample) { IA.nome = typeof r.nome === 'string' ? r.nome.slice(0, 32) : ''; IA.codigo = c; MODO = 'central'; S.salvoJson = null; }
+      saveNow().then(null, function () {}).then(function () { location.reload(); });
+    }, function () { b.disabled = false; });
+  });
+  $('gCerto').addEventListener('click', function () { $('gContinuar').click(); });
+  $('gAjustar').addEventListener('click', function () { GUIA.loc = 'ajuste'; S.active = null; mostra('pts'); mostra('reg'); refresh(); });
+  $('gMarcar').addEventListener('click', function () { GUIA.loc = 'manual'; S.regMode = null; mostra('pts'); S.active = proxGuia(S.cur); refresh(); wrap.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  $('gPronto').addEventListener('click', function () { GUIA.loc = null; S.active = null; S.regMode = null; refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  /* 0.23: "Seguir sem medir" leva adiante sem pontos nem traço; a caixa sai em "Faltam dados" */
+  $('gSemMedir').addEventListener('click', function () { guiaVai(3, 'fotos'); });
+  $('gTracos').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-greg]'); if (!b || !I()) return;
+    var t = b.getAttribute('data-greg'); S.regMode = (S.regMode === t) ? null : t;
+    if (S.regMode) { S.active = null; mostra('reg'); }
+    refresh(); if (S.regMode) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  $('gSemTraco').addEventListener('click', function () { GUIA.semTraco = !GUIA.semTraco; S.regMode = null; refresh(); });
+  $('gNeerIr').addEventListener('click', function () {
+    GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);
+    setTimeout(function () { $('gNeerBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  });
+  /* campos espelho: a resposta vale no campo original (o que vai para o arquivo), e o espelho só mostra e repassa */
+  function espelhoRadio(nome, alvo) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="' + nome + '"]'), function (r) {
+      r.addEventListener('change', function () { if (!r.checked) return; if (alvo === 'lux') { $('lux').value = r.value; $('lux').dispatchEvent(new Event('change', { bubbles: true })); } else { setRadio(alvo, r.value); var o = document.querySelector('input[name="' + alvo + '"][value="' + r.value + '"]'); if (o) o.dispatchEvent(new Event('change', { bubbles: true })); } });
+    });
+  }
+  espelhoRadio('gPartes', 'partes'); espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-espelho]'), function (c) {
+    c.addEventListener('change', function (e) { e.stopPropagation(); var o = $(c.getAttribute('data-espelho')); o.checked = c.checked; o.dispatchEvent(new Event('change', { bubbles: true })); });
+  });
+  $('gConfirma').addEventListener('click', function () { S.confirmar = []; refresh(); });
+  /* passo 3 */
+  $('gCamPF').addEventListener('click', function () { fotoPara('pf', true); });
+  $('gPickPF').addEventListener('click', function () { fotoPara('pf', false); });
+  $('gCamAX').addEventListener('click', function () { fotoPara('ax', true); });
+  $('gPickAX').addEventListener('click', function () { fotoPara('ax', false); });
+  $('gSemPF').addEventListener('click', function () { GUIA.semPf = !GUIA.semPf; if (GUIA.semPf) { $('v_y').checked = false; if (GUIA.loc && S.cur === 'pf') GUIA.loc = null; } refresh(); });
+  $('gSemAX').addEventListener('click', function () { GUIA.semAx = !GUIA.semAx; if (GUIA.semAx) { $('v_ax').checked = false; if (GUIA.loc && S.cur === 'ax') GUIA.loc = null; } refresh(); });
+  $('gVistas3').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-g3]'); if (!b) return;
+    var a = b.getAttribute('data-g3');
+    if (a === 'marcar') { GUIA.loc = 'manual'; S.regMode = null; mostra('pts'); S.active = proxGuia(S.cur); }
+    else if (a === 'pronto') { GUIA.loc = null; S.active = null; S.regMode = null; }
+    else if (a === 'ia') { sugere(); return; }
+    refresh();
+  });
+  /* passo 5 */
+  $('gDetalhes').addEventListener('click', function () { GUIA.detalhes = !GUIA.detalhes; renderGuia(); });
+  function visivel(id, sim) { $(id).classList.toggle('g-oculto', !sim); }
+  function renderGuia() {
+    var sh = document.querySelector('.shell'), ativo = guiaAtivo();
+    sh.setAttribute('data-modo', ativo ? 'guia' : 'completo');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-versao]'), function (n) { n.textContent = C.VERSAO; });
+    if (!ativo) {
+      sh.removeAttribute('data-gcol');
+      Array.prototype.forEach.call(document.querySelectorAll('.g-oculto'), function (n) { n.classList.remove('g-oculto'); });
+      $('p-resultado').classList.remove('g-fechado'); $('gMais').open = true;
+      return;
+    }
+    var p = GUIA.passo, sub = GUIA.sub3, temAP = fotoReal('ap'), ver1 = temAP || (GUIA.exemplo && S.sample), fz = p === 2 ? gFase() : '';
+    /* 0.23: sem IA, com algo já marcado no AP, o passo 2 abre direto na marcação, na fase em que ficou */
+    if (p === 2 && fz !== 'inicio' && fz !== 'ia' && !GUIA.loc) { GUIA.loc = 'manual'; if (fz === 'pontos' && !S.active && !S.regMode) S.active = proxGuia('ap'); }
+    var falta = guiaFalta(), fzTraco = p === 2 && (fz === 'traco' || fz === 'neer');
+    var verVisor = (p === 1 && ver1) || (p === 2 && temAP) || (p === 3 && (fotoReal('pf') || fotoReal('ax') || (sub === 'achados' && temAP)));
+    sh.setAttribute('data-gcol', verVisor ? '0' : '1');
+    sh.setAttribute('data-gpainel', ((p === 2 || p === 3) && (!GUIA.loc || fzTraco)) ? '1' : '0');   /* no celular, a pergunta vem antes da imagem; marcando, a imagem vem primeiro */
+    /* cabeçalho */
+    $('gPasso').textContent = 'Passo ' + p + ' de 5' + (p === 3 ? (sub === 'fotos' ? ' · incidências' : ' · luxação e traço articular') : '');
+    $('gProg').setAttribute('aria-valuenow', String(p));
+    Array.prototype.forEach.call($('gProg').children, function (s, i) { s.setAttribute('data-s', i + 1 < p ? 'feito' : (i + 1 === p ? 'agora' : '')); });
+    $('gTitulo').textContent = p === 3 && sub === 'achados' ? 'Luxação e traço articular' : G_TITULO[p];
+    $('gTexto').textContent = { 1: temAP ? 'Confira a foto, responda a posição do braço e confirme que nada identifica o paciente.' : (GUIA.exemplo ? 'Exemplo com os pontos e as caixas marcados. Ao fotografar o seu AP, o exemplo sai.' : ''),
+      2: 'Onde o traço está, pela IA ou pela sua marcação. O app não aponta local sem uma das duas.',
+      3: sub === 'fotos' ? 'Responda os dois: fotografe ou toque em "Não tenho". Sem o perfil, a angulação no perfil não é medida; sem perfil nem axilar, a luxação posterior não pode ser excluída.' : 'Olhe as incidências e responda: as duas respostas mudam a conduta.',
+      4: 'Só o que muda a conduta. Sem nome, iniciais ou prontuário.', 5: '' }[p];
+    /* painéis */
+    $('gp1').hidden = p !== 1; $('gpLoc').hidden = p !== 2; $('gp3a').hidden = !(p === 3 && sub === 'fotos'); $('gp3b').hidden = !(p === 3 && sub === 'achados');
+    $('p-pontos').hidden = !((p === 2 || p === 3) && GUIA.loc) || fzTraco; $('p-achados').hidden = true; $('p-paciente').hidden = p !== 4; $('p-resultado').hidden = p !== 5; $('p-casos').hidden = true;
+    $('p-resultado').classList.toggle('g-fechado', !GUIA.detalhes);
+    if (p === 4 && !$('gMais').dataset.g) { $('gMais').open = false; $('gMais').dataset.g = '1'; }
+    /* visor: só o que serve a este passo */
+    var vis = {};
+    if (p === 1) { vis = temAP ? { viewer: 1, rotFotoBox: 1, tarjaRow: 1, semIdBox: 1, avisoCentral: 1, quality: 1 } : { viewer: ver1 }; }
+    if (p === 2) { vis = { viewer: 1, iaRow: !!IA.modo && !(IA.modo === 'servidor' && !IA.codigo), iaMsg: !!IA.modo && !(IA.modo === 'servidor' && !IA.codigo) && (!!IA.rodando || !S.ia.ap), iaTrava: 1, tarjaRow: !$('semId').checked, semIdBox: !$('semId').checked }; if (GUIA.loc) { vis.promptBox = 1; vis.regBar = fz === 'ia'; } }
+    if (p === 3 && sub === 'fotos' && fotoReal(S.cur)) { vis = { viewer: 1, tarjaRow: 1, semIdBox: 1, iaMsg: !!IA.modo }; if (GUIA.loc) { vis.promptBox = 1; vis.regBar = 1; } }
+    if (p === 3 && sub === 'achados') vis = { viewer: 1 };
+    G_VISOR.forEach(function (id) { visivel(id, !!vis[id]); });
+    visivel('viewerCol', verVisor);
+    document.querySelector('#viewer .views').classList.toggle('g-oculto', p !== 3);
+    /* navegação */
+    $('gVoltar').disabled = p === 1 || !!IA.rodando; $('gContinuar').hidden = p === 5; $('gContinuar').disabled = !!falta;
+    var marcarPrim = p === 2 && fz === 'inicio' && !GUIA.irNeer && !IA.rodando;
+    if (marcarPrim) $('gContinuar').disabled = false;
+    $('gContinuar').textContent = p === 4 ? 'Ver resultado e conduta' : (marcarPrim ? 'Marcar os pontos' : (p === 2 && GUIA.voltaRes ? 'Voltar ao resultado' : 'Continuar'));
+    $('gFalta').textContent = p === 5 ? '' : falta;
+    if (p === 1) renderG1(temAP);
+    if (p === 2) renderGLoc();
+    if (p === 3) renderG3(sub);
+    if (p === 1 || p === 4) { Array.prototype.forEach.call(document.querySelectorAll('[data-espelho]'), function (c) { c.checked = $(c.getAttribute('data-espelho')).checked; }); }
+    if (p === 5) renderG5();
+  }
+  function renderG1(temAP) {
+    $('gExplica').hidden = temAP;
+    $('gCamAP').textContent = temAP ? 'Fotografar de novo' : 'Fotografar AP'; $('gPickAP').textContent = temAP ? 'Escolher outra imagem' : 'Escolher imagem';
+    $('gExemplo').hidden = temAP || !S.sample; $('gExemplo').setAttribute('aria-pressed', GUIA.exemplo ? 'true' : 'false'); $('gExemplo').textContent = GUIA.exemplo ? 'Esconder o exemplo' : 'Ver exemplo';
+    $('gPriv').textContent = 'A imagem fica neste aparelho. Ela só vai para o servidor do projeto (Cloudflare) se você usar a sugestão da IA, que também a envia à IA (Claude), ou se o caso for salvo no banco de casos do projeto. Antes disso, cubra o nome e marque a declaração.';
+  }
+  function legenda(v) {
+    var ul = $('gLegenda'); ul.textContent = '';
+    caixasDe(v).forEach(function (r) { ul.appendChild(el('li', {}, el('i', { style: 'background:' + (REGCORES[r.t] || REGCOL) }), document.createTextNode(regNome(r.t) + (r.sug ? ' (IA)' : '')))); });
+    ul.hidden = !ul.firstChild;
+  }
+  function renderGLoc() {
+    var bx = caixasDe('ap'), ia = S.ia.ap, nomes = bx.map(function (r) { return G_ONDE[r.t] || regNome(r.t); }), txt, sug = idsOf('ap').filter(function (id) { return S.sug[id] && S.pts[id]; }).length;
+    var podeIA = iaDisponivel(), fz = gFase();
+    /* a IA olha sozinha uma vez por foto, depois da declaração */
+    if (podeIA && !ia && !IA.rodando && $('semId').checked && GUIA.iaTentada !== S.im.ap && S.cur === 'ap') { GUIA.iaTentada = S.im.ap; setTimeout(sugere, 0); }
+    if (IA.rodando) txt = 'A IA está olhando a radiografia. Pode levar um minuto.';
+    else if (ia && bx.length) txt = (bx.every(function (r) { return r.sug; }) ? 'A IA viu traço ' : 'Traço marcado ') + listaE(nomes) + '. Confira.' + (sug ? ' Ela também marcou ' + qt(sug, 'ponto', 'pontos') + ' para as medidas.' : '');
+    else if (ia) txt = ia.fratura === 'nao' ? 'A IA não viu traço de fratura neste AP. Confira: ela erra, e nenhum local foi marcado.' : 'A IA ' + (ia.fratura === 'sim' ? 'viu fratura' : 'ficou em dúvida sobre fratura') + ', mas não marcou o local com confiança. Toque em "Ajustar" e marque você.';
+    else if (fz === 'pontos') txt = 'Marque os pontos do AP: um por vez, onde o desenho-guia indica. Eles dão o ângulo, a translação e a tuberosidade.';
+    else if (fz === 'traco') txt = 'Pontos do AP concluídos. Agora mostre onde está o traço.';
+    else if (fz === 'neer') txt = bx.length ? 'Você marcou traço ' + listaE(nomes) + '. Agora as partes de Neer.' : 'Você não vê traço neste AP. Confira as partes de Neer.';
+    else if (bx.length) txt = 'Você marcou traço ' + listaE(nomes) + '.';
+    else if (podeIA && !$('semId').checked) txt = 'Marque a declaração abaixo da foto para a IA olhar a radiografia, ou marque você.';
+    else txt = 'Nenhum local marcado. Sem a IA, o app não aponta onde está a fratura: marque você.';
+    $('gResumo').textContent = txt;
+    legenda('ap');
+    /* 0.23: "Está certo / Ajustar" só para a sugestão da IA; na marcação manual o único avanço é a barra de baixo */
+    $('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia; $('gSemIA').hidden = fz !== 'inicio' || IA.rodando || GUIA.irNeer;
+    $('gAjuste').hidden = !(GUIA.loc === 'ajuste' || fz === 'pontos'); $('gPronto').hidden = GUIA.loc !== 'ajuste';
+    var tb = $('gTracos'); tb.textContent = '';
+    $('gTracoBox').hidden = !(fz === 'traco' || fz === 'neer');
+    C.REGIOES.forEach(function (d) { var b = el('button', { 'class': 'btn small', type: 'button', 'data-greg': d.id, 'aria-pressed': S.regMode === d.id ? 'true' : 'false', text: d.nome + (temReg('ap', d.id) ? ' \u2713' : '') }); b.style.borderColor = REGCORES[d.id] || REGCOL; tb.appendChild(b); });
+    $('gTracoTit').textContent = fz === 'neer' ? (bx.length ? 'Traço marcado' : 'Sem traço visível') : 'Mostre onde está o traço';
+    $('gTracoTexto').textContent = fz === 'neer' ? 'Para marcar outro traço ou refazer uma caixa, toque no nome e arraste de novo.' : 'Toque no nome do traço e arraste em volta dele na radiografia. Repita para cada traço que você vê.';
+    $('gSemTraco').hidden = bx.length > 0; $('gSemTraco').setAttribute('aria-pressed', GUIA.semTraco ? 'true' : 'false'); $('gSemTraco').textContent = GUIA.semTraco ? 'Não vejo traço (marcado)' : 'Não vejo traço';
+    $('gNeerBox').hidden = !(fz === 'neer' || (fz === 'ia' && !IA.rodando) || GUIA.irNeer);
+    var ns = neerSugerido();
+    $('gNeerSug').textContent = ns ? (ns === 1 && !bx.length ? 'Sem traço visível, o sugerido é uma parte. Confira e toque na resposta.' : 'Pelas caixas marcadas, o sugerido é ' + G_PARTES[ns].toLowerCase() + ', se todos os segmentos estiverem desviados. Confira e toque na resposta.') : '';
+    $('gNeerSug').hidden = !ns;
+    Array.prototype.forEach.call(document.querySelectorAll('#gNeerBox label'), function (l) { l.classList.toggle('g-sug-l', !!ns && !radio('partes') && l.getAttribute('for') === 'gpt_' + ns); });
+    $('gCodBox').hidden = !(IA.modo === 'servidor' && !IA.codigo);
+    $('gSemIATexto').textContent = IA.modo === 'servidor' && !IA.codigo ? 'Com o código de acesso que o responsável pelo projeto lhe deu, a IA sugere onde está a fratura e marca os pontos. Sem ele, marque você: um ponto por vez, com o desenho-guia.'
+      : (IA.modo === 'servidor' && !IA.iaOk ? 'A sugestão da IA está desligada no servidor do projeto. Marque você: um ponto por vez, com o desenho-guia.'
+      : (!IA.modo ? 'A sugestão da IA não está disponível aqui. Marque você: um ponto por vez, com o desenho-guia.' : 'Tente de novo pelo botão da IA abaixo da foto, ou marque você.'));
+    $('gAjusteTexto').textContent = GUIA.loc === 'manual' ? 'Toque na radiografia onde o desenho-guia indica: um ponto por vez, "Pular" para o que não se aplica, "Desfazer" para voltar. Depois, em "Caixa da fratura", toque no nome do traço e arraste em volta dele.'
+      : 'Arraste um ponto para corrigir. Para refazer uma caixa, toque no nome do traço em "Caixa da fratura" e arraste sobre a imagem; "Apagar caixa" tira a caixa errada.';
+    setRadio('gPartes', radio('partes'));
+    $('gNeerNota').textContent = (S.iaCampos.partes ? 'Preenchido pela IA: confira. ' : '') + 'Conte só os segmentos desviados mais de 1 cm ou 45°. Nas medidas, o app considera a tuberosidade maior desviada a partir de 5 mm (AO).';
+  }
+  function renderG3(sub) {
+    if (sub === 'fotos') {
+      var pf = fotoReal('pf'), ax = fotoReal('ax'), v = S.cur, box = $('gVistas3');
+      $('gPfEstado').textContent = pf ? 'Perfil carregado.' : (GUIA.semPf ? 'Sem perfil: a angulação e a translação no perfil não são medidas.' : 'Ainda sem imagem.');
+      $('gAxEstado').textContent = ax ? 'Axilar carregado.' : (GUIA.semAx ? 'Sem axilar.' : 'Ainda sem imagem.');
+      $('gCamPF').textContent = pf ? 'Fotografar de novo' : 'Fotografar perfil'; $('gCamAX').textContent = ax ? 'Fotografar de novo' : 'Fotografar axilar';
+      $('gSemPF').hidden = pf; $('gSemPF').setAttribute('aria-pressed', GUIA.semPf ? 'true' : 'false');
+      $('gSemAX').hidden = ax; $('gSemAX').setAttribute('aria-pressed', GUIA.semAx ? 'true' : 'false');
+      box.textContent = '';
+      if (fotoReal(v) && (v === 'pf' || v === 'ax')) {
+        var nome = { pf: 'perfil', ax: 'axilar' }[v];
+        if (iaDisponivel() && !S.ia[v]) { var bi = el('button', { 'class': 'btn toque', type: 'button', 'data-g3': 'ia', text: IA.rodando ? 'A IA está olhando\u2026' : 'Sugestão da IA para o ' + nome }); bi.disabled = !!IA.rodando || !$('semId').checked; box.appendChild(bi); }
+        box.appendChild(el('button', { 'class': 'btn toque', type: 'button', 'data-g3': GUIA.loc ? 'pronto' : 'marcar', text: GUIA.loc ? 'Pronto: terminar a marcação' : 'Marcar os pontos do ' + nome }));
+      }
+      box.hidden = !box.firstChild;
+    } else {
+      var lx = $('lux').value, sg = C.iaSugere(S.ia);
+      setRadio('gLux', lx); setRadio('gHs', radio('hs'));
+      $('gLuxIA').hidden = !sg.lux.length; $('gLuxIA').textContent = sg.lux.length ? 'A IA sugere: ' + sg.lux.map(function (x) { return LUX_NOME[x.valor] + ' (' + C.VIEWS[x.v].nome + ')'; }).join('; ') + '. Ela não responde por você.' : '';
+      $('gHsIA').hidden = !sg.headsplit.length; $('gHsIA').textContent = sg.headsplit.length ? 'A IA sugere suspeita de head-split (' + sg.headsplit.map(function (x) { return C.VIEWS[x.v].nome; }).join(', ') + ').' : '';
+      $('gConfRow').hidden = !S.confirmar.length;
+    }
+  }
+  function renderG5() {
+    var res = S.res, f = readF(), ap = S.im.ap, cvm = $('gMini');
+    /* a) onde está: só o que a IA ou o médico marcaram */
+    if (ap && !S.sample) {
+      var k = 192 / Math.max(ap.w, ap.h), g = cvm.getContext('2d');
+      cvm.width = Math.max(1, Math.round(ap.w * k)); cvm.height = Math.max(1, Math.round(ap.h * k));
+      g.drawImage(ap.img, 0, 0, cvm.width, cvm.height);
+      caixasDe('ap').forEach(function (r) { g.lineWidth = 4; g.strokeStyle = 'rgba(5,7,9,.8)'; g.strokeRect(r.x1 * k, r.y1 * k, (r.x2 - r.x1) * k, (r.y2 - r.y1) * k); g.lineWidth = 2; g.strokeStyle = REGCORES[r.t] || REGCOL; g.strokeRect(r.x1 * k, r.y1 * k, (r.x2 - r.x1) * k, (r.y2 - r.y1) * k); });
+      cvm.hidden = false;
+    } else cvm.hidden = true;
+    var tipos = [], quem = { ia: 0, med: 0 };
+    S.reg.forEach(function (r) { if (tipos.indexOf(r.t) < 0) tipos.push(r.t); quem[r.sug ? 'ia' : 'med']++; });
+    var ia = S.ia.ap, onde = $('gOnde');
+    onde.textContent = tipos.length ? 'Traço ' + listaE(tipos.map(function (t) { return G_ONDE[t] || regNome(t); })) + (quem.ia && quem.med ? ' (caixas da IA e suas).' : (quem.ia ? ' (caixas da IA; confira).' : ' (marcado por você).'))
+      : (ia && ia.fratura === 'nao' ? 'A IA não viu traço, e nenhuma caixa foi marcada.' : 'Não marcado. Sem a sugestão da IA e sem a sua marcação, o app não aponta o local.');
+    /* b) Neer e as medidas que a justificam */
+    var NP = { 1: 'uma parte', 2: 'duas partes', 3: 'três partes', 4: 'quatro partes' };
+    $('gNeer').textContent = f.partes ? 'Neer ' + f.partes + ' (' + NP[f.partes] + ')' + (S.iaCampos.partes ? ', sugerido pela IA: confira' : '') : 'Neer não informado. Sem ele, o rascunho não sugere conduta.';
+    $('gNeerIr').hidden = !!f.partes;
+    var rows = C.interpret(S.m, C.T, f).filter(function (r) { return r.status !== 'na' && r.key !== 'escala' && r.key.indexOf('inclin') < 0 && r.label !== 'Inclinação da foto'; }), pref = ['nsa', 'transl', 'gt', 'pfang', 'pftransl', 'calcar'], ul = $('gMedidas'), LIMK = { pfang: 'pf' };
+    rows.sort(function (a, b) { var ia2 = pref.indexOf(a.key), ib = pref.indexOf(b.key); return (ia2 < 0 ? 99 : ia2) - (ib < 0 ? 99 : ib); });
+    ul.textContent = '';
+    rows.slice(0, 3).forEach(function (r) {
+      var li = el('li', {}, el('span', { text: r.label + ': ' }), el('b', { text: r.value }), el('span', { text: ' · ' + r.note.split(/\. |; /)[0] + (r.extra ? '; faixa ' + r.extra : '') }));
+      if ((res.limite || []).some(function (l) { return l.medida === (LIMK[r.key] || r.key); })) { li.appendChild(document.createTextNode(' ')); li.appendChild(el('span', { 'class': 'g-lim', text: 'limítrofe' })); }
+      ul.appendChild(li);
+    });
+    if (!ul.firstChild) ul.appendChild(el('li', { text: 'Nenhuma medida feita: marque os pontos no passo 2.' }));
+    /* c) a caixa e as opções da literatura, com o porquê, o número e a fonte (textos das regras; nada inventado) */
+    var cx = $('gCaixa'); cx.textContent = ''; cx.setAttribute('data-l', res.level);
+    cx.appendChild(el('strong', { text: res.title })); cx.appendChild(el('span', { text: res.lead }));
+    /* 0.23: o alerta vascular e o porquê do âmbar ficam dentro da caixa, antes das opções */
+    if (res.vascular) cx.appendChild(el('span', { 'class': 'g-vasc', text: res.vascular }));
+    var porque = (res.alertas || []).concat((res.limite || []).map(function (l) { return 'Limítrofe: ' + l.texto; }));
+    if (porque.length) { cx.appendChild(el('span', { 'class': 'g-porque', text: 'Por que o alerta:' })); var ulp = el('ul', { 'class': 'g-porque-l' }); porque.forEach(function (t) { ulp.appendChild(el('li', { text: t })); }); cx.appendChild(ulp); }
+    var ops = C.opcoesConduta(res), ol = $('gOpcoes'); ol.textContent = '';
+    ops.forEach(function (o) {
+      var sub = el('ul', {});
+      o.linhas.forEach(function (l) {
+        var meta = el('small', { 'class': 'meta' }, el('span', { 'class': 'ev', 'data-e': evClass(l.ev), text: l.ev }));
+        l.fontes.forEach(function (s) { meta.appendChild(document.createTextNode(' ')); meta.appendChild(el('a', { href: s.u, target: '_blank', rel: 'noopener', text: s.n })); });
+        sub.appendChild(el('li', {}, el('span', { text: l.texto + ' ' }), meta));
+      });
+      ol.appendChild(el('li', {}, el('span', { text: o.nome }), sub));
+    });
+    ol.hidden = !ops.length;
+    $('gOpcoesNota').textContent = C.opcoesNota(res, ops);   /* 0.23: "a primeira é a que a evidência apoia" só na caixa verde */
+    /* d) alertas */
+    var al = $('gAlertas'); al.textContent = '';
+    function poe(t, l) { al.appendChild(el('li', { 'data-l': l || 'warn', text: t })); }
+    (res.faltaLux || []).forEach(function (t) { poe(t, 'crit'); });
+    (res.estado === 'sem_medidas' ? [] : (res.minFalta || [])).forEach(function (t) { poe('Falta: ' + t + '.'); });
+    if (res.falta && res.falta.length) poe('Não medido: ' + res.falta.join(', ') + '. O que não foi medido não entra na sugestão.', 'info');
+    if (res.avisoIdade) poe(res.avisoIdade, 'info');
+    $('gAlertBox').hidden = !al.firstChild;
+    $('gDetalhes').setAttribute('aria-expanded', GUIA.detalhes ? 'true' : 'false');
+    $('gDetalhes').textContent = GUIA.detalhes ? 'Esconder os detalhes' : 'Ver detalhes: todas as regras, St. Gallen e a tabela de medidas';
+  }
 
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
   loadSample();

@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.21';
+  var VERSAO = '0.23';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -84,13 +84,19 @@ var Core = (function () {
     idadeECR: 60, varo: 120, varoAcentuado: 100, valgo: 150,
     translDesvio: 50, translSemContato: 100, tmDesvio: 5, tmCirurgia: 10,
     dti: 1.4, calcar: 8, dobradica: 2, angPerfil: 45,
-    inclinacao: 1.10, centroMin: 30, centroMax: 70, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180,
+    inclinacao: 1.10, centroMin: 30, centroMax: 70, hsaBom: 140, hsaRuim: 90, varoFuncao: 119, varoPlaca: 110, delphiVaro: 105, delphiValgo: 180, varoMatheron: 115,
     razaoCabecaMin: 1.5, razaoCabecaMax: 2.6, cordaMin: 0.75, mmPorPx: 0.25   /* checagem do círculo da cabeça e da resolução no osso: limiares de trabalho, a calibrar com os casos */
   };
   /* Posição do braço no AP. Regra empírica, dos dois estudos de medida já citados (rot1 e rot2): em tipoia ou rotação interna o ângulo aparece
      13° maior que em neutro em ombros sem fratura (145 contra 132°) e cerca de 19° maior em fraturas com placa (26,4 menos 7,6). Com o filme em
      tipoia, ou sem a posição informada, o app mostra a faixa equivalente em neutro (13 a 19° a menos). Limiar de trabalho; não há fórmula publicada. */
   var ROT = { min: 13, max: 19 };
+  /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
+     ângulo cervicodiafisário: limites de concordância de ±12° (dados do BLAB de Genebra, informados pelo responsável; a fonte ainda não está
+     na lista de evidências). Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
+     Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
+  var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -203,7 +209,14 @@ var Core = (function () {
     martinez: { n: 'Martínez 2021', u: 'https://doi.org/10.2106/JBJS.20.02137' },
     hoskins: { n: 'Hoskins & Haase 2026', u: 'https://doi.org/10.1016/j.injury.2026.113748' },
     nice: { n: 'NICE NG38', u: 'https://www.nice.org.uk/guidance/ng38/chapter/recommendations' },
-    fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' }
+    fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' },
+    green22: { n: 'Green 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/34648967/' },
+    mackenzie21: { n: 'Mackenzie 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/33755550/' },
+    robinson19: { n: 'Robinson 2019', u: 'https://pubmed.ncbi.nlm.nih.gov/31800426/' },
+    kriechling24: { n: 'Kriechling 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/39084641/' },
+    matheron24: { n: 'Matheron 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38517527/' },
+    miquel24: { n: 'Miquel 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38548095/' },
+    hanisch26: { n: 'Hanisch 2026', u: 'https://pubmed.ncbi.nlm.nih.gov/41768092/' }
   };
 
   function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
@@ -423,13 +436,18 @@ var Core = (function () {
   function evaluate(ctx) {
     var m = ctx.m, f = ctx.f, c = ctx.c, th = ctx.T || T, age = c.idade;
     var items = [];
-    function add(id, kind, text, ev, src) { items.push({ id: id, kind: kind, text: text, ev: ev, src: src || [] }); }
+    function add(id, kind, text, ev, src, curto) { var it = { id: id, kind: kind, text: text, ev: ev, src: src || [] }; if (curto) it.curto = curto; items.push(it); }
     /* escala em dúvida: os milímetros do AP ficam fora das regras, e a caixa não tranquiliza com eles */
     var escRuim = !!m.escalaAviso, gtBruto = m.gtMm;
     if (escRuim) m = Object.assign({}, m, { gtMm: undefined, calcarMm: undefined, hingeMm: undefined });
 
     if (f.exposta || f.neurovasc) add('R01', 'urg', 'Fratura exposta ou déficit neurovascular: avaliação imediata do ortopedista.', 'Prática padrão');
-    if (f.lux === 'anterior' || f.lux === 'posterior') add('R02', 'urg', 'Fratura-luxação: redução e avaliação por ombrista. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Consenso', [SRC.neer, SRC.cochrane]);
+    /* 0.23: fratura-luxação. Com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior, não reduzir no PS (Green 2022);
+       com fratura isolada da tuberosidade maior (só a caixa ou o traço da TM marcados, sem colo, sem TM menor, sem head-split), a redução no PS é aceitável (Mackenzie 2021). */
+    var fxLux = f.lux === 'anterior' || f.lux === 'posterior';
+    var soTM = !!f.fx_tm && !f.fx_cc && !f.fx_ca && !f.fx_tme && f.headsplit !== 'suspeita' && (!f.partes || f.partes === '1' || f.partes === '2');
+    if (fxLux && soTM) add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    else if (fxLux) add('R02', 'urg', 'Fratura-luxação com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior: não reduza no PS. Peça TC antes de qualquer redução e a avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Coorte', [SRC.green22, SRC.robinson19, SRC.neer]);
 
     if (f.headsplit === 'suspeita') add('R03', 'cir', 'Suspeita de head-split ou traço articular: peça TC. O RX não é confiável para isso, e head-split teve 100% de acordo como gatilho de cirurgia em dois consensos. Numa série de osteossínteses de head-split houve 88% de complicações e 42% de necrose.', 'Consenso', [SRC.dach, SRC.floyd, SRC.peters]);
     var TX04 = 'Só com o AP, a luxação posterior não pode ser excluída. Peça o perfil escapular ou a axilar.', TX04b = 'Luxação não avaliável nestas incidências: peça axilar, Velpeau ou TC.';
@@ -464,6 +482,15 @@ var Core = (function () {
     if (neu && has(m.nsa) && m.nsa > th.valgo && !valgoConta) add('R47', 'mod', 'Ângulo acima de 150° num AP em tipoia ou rotação interna: em neutro seria cerca de 13° a menos (' + FXNEU + ', 13 a 19° a menos). Em ombros sem fratura a média na tipoia foi de 145° com desvio padrão de 6°. Sozinho, este ângulo não conta como desvio em valgo.', 'Limiar de trabalho', [SRC.rot1, SRC.rot2]);
 
     var tr = Math.max(has(m.translPct) ? m.translPct : -1, has(m.pfTranslPct) ? m.pfTranslPct : -1), temTr = tr >= 0;
+    /* 0.23: alerta vascular (Kriechling 2024): diáfise medializada com translação de 100% ou mais no AP, ou fratura-luxação. Não muda a caixa; aparece em destaque. */
+    var vascMot = [];
+    if (has(m.translPct) && m.translPct >= th.translSemContato && m.translDir === 'medial') vascMot.push('diáfise medializada, com translação de ' + fmt(m.translPct, 0) + '% no AP');
+    if (fxLux) vascMot.push('fratura-luxação');
+    var vascular = '';
+    if (vascMot.length) {
+      vascular = 'Alerta vascular (' + vascMot.join(' e ') + '): cheque os pulsos e a perfusão distal e compare com o outro lado. A isquemia pode estar mascarada pela circulação colateral: pulso palpável não exclui lesão arterial. Se houver dúvida, considere angio-TC. Numa série de lesões arteriais em fratura do úmero proximal, a diáfise medializada com separação completa teve razão de chances de 39,5, e a fratura-luxação, de 5,0.';
+      add('R48', 'vasc', vascular, 'Coorte', [SRC.kriechling24]);
+    }
     if (temTr && tr >= th.translSemContato) add('R05', 'cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
     if (has(m.gtMm) && m.gtMm > th.tmCirurgia) add('R06', 'cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
     else if (has(m.gtMm) && m.gtMm >= th.tmDesvio) add('R07', 'mod', 'Tuberosidade maior desviada entre 5 e 10 mm: as fontes divergem. A AO considera significativo acima de 5 mm, e a posição canadense só recomenda cirurgia acima de 10 mm. A radiografia subestima o desvio posterior. Em paciente ativo, discuta com ombrista.', 'Opinião de especialistas', [SRC.ao, SRC.lapner, SRC.tmtc]);
@@ -478,18 +505,28 @@ var Core = (function () {
     var nMed = (has(m.nsa) ? 1 : 0) + (temTr ? 1 : 0) + (has(m.gtMm) ? 1 : 0) + (has(m.pfAng) ? 1 : 0);
 
     /* abaixo de 60 anos, o rascunho só tranquiliza com o conjunto mínimo medido e sem partes de Neer desviadas marcadas */
-    var minFalta = [];
+    /* 0.23: em qualquer idade, o verde só sai com as partes de Neer informadas e as medidas essenciais feitas (a decisão 6 da 0.21 dizia o contrário a partir de 60 anos) */
+    var minFalta = [], partesOk = f.partes === '1' || f.partes === '2' || f.partes === '3' || f.partes === '4';
+    if (!partesOk) minFalta.push('partes de Neer');
     if (!has(m.nsa)) minFalta.push('ângulo cervicodiafisário');
-    if (!has(m.translPct)) minFalta.push('translação no AP');
+    if (has(age) && age >= th.idadeECR) { if (!temTr) minFalta.push('translação (no AP ou no perfil)'); }
+    else if (!has(m.translPct)) minFalta.push('translação no AP');
     if (f.fx_tm && !has(m.gtMm)) minFalta.push('desvio da tuberosidade maior' + (escRuim && has(gtBruto) ? ' (escala a conferir)' : ''));
+    /* 0.22: perfil informado e não marcado não tranquiliza (0.23: em qualquer idade; o desvio no perfil pode ser o único) */
+    if (f.v_y && !has(m.pfAng)) minFalta.push('angulação e translação no perfil (o perfil foi informado e não foi marcado)');
     var partesDesv = f.partes === '2' || f.partes === '3' || f.partes === '4', graveDelphi = false;
 
     if (has(age) && age >= th.idadeECR) {
       add('R08', 'cons', 'A partir de 60 anos, o tratamento não operatório é o padrão: nos ensaios randomizados a cirurgia não deu melhor função em 1 e 2 anos e pode aumentar reoperações.', 'ECR', [SRC.cochrane, SRC.profher]);
+      /* 0.23: 3 ou 4 partes a partir de 60 anos: dois ECRs de reversa contra não operatório (Miquel 2024, acima de 70; Hanisch 2026, 60 a 90) */
+      if (f.partes === '3' || f.partes === '4') add('R49', 'op', 'Em fratura de 3 ou 4 partes, dois ensaios randomizados compararam a artroplastia reversa com o tratamento não operatório. Acima de 70 anos, Constant de 61,2 contra 52,4 com a reversa (diferença de 8,8, perto da diferença mínima importante). De 60 a 90 anos, WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 pacientes que migraram para cirurgia no grupo não operatório; o estudo é pequeno.', 'ECR', [SRC.miquel24, SRC.hanisch26],
+        'Em 3 ou 4 partes, a reversa contra o não operatório: Constant de 61,2 contra 52,4 acima de 70 anos; WOOS de 76,9 contra 56,2 de 60 a 90 anos (estudo pequeno).');
       var temMed = has(m.nsa) || has(m.pfAng) || temTr;
       var grave = (has(m.nsa) && (m.nsa <= th.delphiVaro || m.nsa >= th.delphiValgo)) || (has(m.pfAng) && m.pfAng > th.angPerfil) || (temTr && tr > th.translDesvio);
       graveDelphi = age >= 65 && age <= 85 && !!grave;
-      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + (temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : ''), 'ECR', [SRC.delphi]);
+      var r09fim = temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : '';
+      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + r09fim, 'ECR', [SRC.delphi],
+        'Entre 65 e 85 anos, com desvio grave, a reversa superou a placa (Constant 68,0 contra 54,6).' + r09fim);
       if (age >= 65) add('R34', 'op', 'Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.', 'ECR', [SRC.kussad]);
       add('R10', 'op', 'A placa em fraturas de 3 ou 4 partes, a partir de 60 anos, teve 45% de complicações e 22% de revisão.', 'ECR', [SRC.nitep]);
       if (age >= 80) add('R11', 'op', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.', 'ECR', [SRC.lopiz19]);
@@ -529,11 +566,13 @@ var Core = (function () {
       if (temTr && m.nsa <= th.hsaRuim && tr >= th.translDesvio) { pt = 'Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia.'; r30ruim = true; }
       else if (temTr && m.nsa > th.hsaRuim && tr < th.translDesvio) pt = 'Ângulo acima de 90° com translação abaixo de 50%: pseudartrose em torno de 1% sem cirurgia.';
       else if (m.nsa > th.hsaBom) pt = 'Ângulo acima de 140°: pseudartrose de 0,8% sem cirurgia.';
-      else pt = 'Ângulo até 140°: pseudartrose de 12,4% sem cirurgia, no conjunto desse grupo.';
+      /* 0.22: sem a translação medida, o ângulo até 90° (ou a faixa em neutro que chega a 90°) não exclui o grupo de 83,7% */
+      else if (!temTr && (m.nsa <= th.hsaRuim || (neu && neu.lo <= th.hsaRuim))) pt = 'Ângulo ' + (m.nsa <= th.hsaRuim ? 'até 90°' : 'que pode chegar a 90° em neutro') + ' e translação não medida: o grupo de pseudartrose de 83,7% sem cirurgia (ângulo até 90° com translação de 50% ou mais) não foi excluído. Meça a translação.';
+      else pt = 'Ângulo até 140°: pseudartrose de 12,4% sem cirurgia, no conjunto desse grupo.' + (temTr ? '' : ' A translação não foi medida.');
       /* o grupo segue pelo ângulo medido; quando a faixa em neutro cruza um corte da regra (90° ou 140°), a frase leva a ressalva */
       var cortesR30 = neu ? [th.hsaRuim, th.hsaBom].filter(function (k) { return m.nsa > k && neu.lo <= k; }) : [];
       var ressalva = cortesR30.length ? ' Ressalva: ' + neu.filme + '; em neutro o ângulo seria de cerca de ' + FXNEU + ', faixa que cruza o corte de ' + cortesR30.join('° e o de ') + '° desta regra, e não se sabe em que posição do braço o estudo mediu. O percentual acima vale para o ângulo medido neste filme.' : '';
-      add('R30', 'prog', pt + ' Coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.' + ressalva, 'Coorte', [SRC.goudie]);
+      add('R30', 'prog', pt + ' Coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.' + ressalva, 'Coorte', [SRC.goudie], pt);
       /* o corte de 119° de Jacxsens foi medido no AP em rotação interna: a regra só vale nesse filme */
       if (m.nsa < th.varoFuncao && f.rot === 'interna') add('R33', 'prog', 'Varo abaixo de 119° neste AP em tipoia ou rotação interna. O corte foi medido no AP em rotação interna, e por isso o rascunho só o aplica a esse filme: somado a tuberosidade maior alta no perfil, foi o pior grupo de função sem cirurgia numa coorte de 272 pacientes. Lido só no resumo.', 'Coorte', [SRC.jacxsens]);
     }
@@ -552,7 +591,7 @@ var Core = (function () {
     if (!has(m.gtMm) && (f.fx_tm || (escRuim && has(gtBruto)))) falta.push('desvio da tuberosidade maior' + (escRuim && has(gtBruto) ? ' (escala a conferir)' : ''));
     if (!has(m.dti)) falta.push('DTI');
 
-    /* Precedência da caixa: urgência > falta excluir luxação > dados que faltam > critério de cirurgia > alerta (âmbar) > varo não excluído pela posição do braço > verde. */
+    /* Precedência da caixa: urgência > falta excluir luxação > dados que faltam > critério de cirurgia > alerta (âmbar) > falta a translação (a partir de 60) > varo não excluído pela posição do braço > medida limítrofe > verde. */
     var urg = items.some(function (i) { return i.kind === 'urg'; });
     var faltaLux = [];
     if (f.lux === 'nao_avaliavel') faltaLux.push(TX04b);
@@ -564,8 +603,61 @@ var Core = (function () {
     var alertas = [];
     if (has(age) && age >= th.idadeECR && r30ruim) alertas.push('Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia numa coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.');
     if (graveDelphi) alertas.push('As medidas atingem o desvio grave do ensaio DelPhi (65 a 85 anos), em que a artroplastia reversa superou a placa (Constant 68,0 contra 54,6). Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.');
+
+    /* 0.22, trava 2: a partir de 60 anos, ângulo no corte de varo ou abaixo sem a translação medida não tranquiliza (o grupo de 83,7% não foi excluído) */
+    var faltaTr = has(age) && age >= th.idadeECR && has(m.nsa) && m.nsa <= th.varo && !temTr;
+    var TXTR = 'Com ângulo até 90° e translação de 50% ou mais, a pseudartrose sem cirurgia foi de 83,7% numa coorte de 2.230 pacientes; com ângulo acima de 90° e translação abaixo de 50%, em torno de 1%. Sem a translação, o grupo de 83,7% não está excluído.';
+    /* 0.22, trava 1: varo não excluído pela posição do braço vale em qualquer idade. Abaixo de 60 anos, o corte é o de varo (120°); a partir de 60,
+       os cortes de ângulo que mudam a caixa nessa idade: 105° do desvio grave do DelPhi (65 a 85 anos) e 90° do grupo de 83,7% (com translação de 50% ou mais).
+       Num AP em tipoia, ou sem a posição informada, sem o ângulo medido, a partir de 60 anos o varo também não está excluído. */
+    var cortesVaro60 = [], idMatheron = has(age) && age >= th.idadeECR && age < 65;
+    /* 0.23: de 60 a 64 anos (fora da faixa do DelPhi), o corte de 115° em neutro de Matheron 2024: abaixo dele, pior resultado funcional sem cirurgia */
+    var varoRel = idMatheron && has(m.nsa) && m.nsa < th.varoMatheron;
+    if (varoRel) add('R50', 'mod', 'Varo abaixo de 115° (ângulo de ' + fmt(m.nsa, 0) + '° neste AP' + (neu ? ', ainda menor em neutro' : '') + '): numa coorte de tratamento não operatório, o ângulo abaixo de 115° teve pior Oxford Shoulder Score. Entre 60 e 64 anos não há ensaio randomizado que decida.', 'Coorte', [SRC.matheron24]);
+    if (has(age) && age >= th.idadeECR && neu) {
+      if (idMatheron && m.nsa >= th.varoMatheron && neu.lo < th.varoMatheron) cortesVaro60.push(th.varoMatheron);
+      if (age >= 65 && age <= 85 && m.nsa > th.delphiVaro && neu.lo <= th.delphiVaro) cortesVaro60.push(th.delphiVaro);
+      if (temTr && tr >= th.translDesvio && m.nsa > th.hsaRuim && neu.lo <= th.hsaRuim) cortesVaro60.push(th.hsaRuim);
+    }
+    var semAngTipoia = has(age) && age >= th.idadeECR && !has(m.nsa) && f.rot !== 'neutra' && f.rot !== 'externa';
+    var CORTE_NOME = {}; CORTE_NOME[th.delphiVaro] = th.delphiVaro + '° do desvio grave do ensaio DelPhi (65 a 85 anos)'; CORTE_NOME[th.hsaRuim] = th.hsaRuim + '° do grupo de pseudartrose de 83,7%'; CORTE_NOME[th.varoMatheron] = th.varoMatheron + '° de Matheron 2024 (varo com pior resultado sem cirurgia, aplicado de 60 a 64 anos)';
+
+    /* 0.22, trava 4: medida dentro do erro de medida de um corte que muda a caixa nesta idade. Para o varo, vale o menor valor plausível
+       (a faixa em neutro, quando o filme é de tipoia ou sem a posição informada). */
+    var limite = [], E = ERRO_MED, angEf = has(m.nsa) ? (neu ? neu.lo : m.nsa) : null, vistos = {};
+    function lim(chave, nome, v, corte, banda, un, d) {
+      if (!has(v) || Math.abs(v - corte) > banda || vistos[chave + corte]) return;
+      vistos[chave + corte] = true;
+      limite.push({ medida: chave, valor: v, corte: corte, banda: banda,
+        texto: nome + ' de ' + fmt(v, d) + un + ', a ' + fmt(Math.abs(v - corte), d) + un + ' do corte de ' + corte + un + ': dentro do erro de medida entre especialistas (±' + fmt(banda, d) + un + ').' });
+    }
+    var NOME_ANG = neu ? 'Ângulo em neutro estimado' : 'Ângulo cervicodiafisário';
+    if (has(age) && age < th.idadeECR) {
+      lim('nsa', NOME_ANG, angEf, th.varo, E.anguloGraus, '°', 0);
+      lim('nsa', 'Ângulo cervicodiafisário', m.nsa, (neu && neu.tipoia) ? th.valgo + ROT.max : th.valgo, E.anguloGraus, '°', 0);
+      lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+      lim('transl', 'Translação', temTr ? tr : null, th.translSemContato, E.translacaoPct, '%', 0);
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmDesvio, E.distanciaMm, ' mm', 1);
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmCirurgia, E.distanciaMm, ' mm', 1);
+      lim('pf', 'Angulação no perfil', m.pfAng, th.angPerfil, E.perfilGraus, '°', 0);
+    } else if (has(age)) {
+      lim('gt', 'Desvio da tuberosidade maior', m.gtMm, th.tmCirurgia, E.distanciaMm, ' mm', 1);
+      lim('transl', 'Translação', temTr ? tr : null, th.translSemContato, E.translacaoPct, '%', 0);
+      if (idMatheron) lim('nsa', NOME_ANG, angEf, th.varoMatheron, E.anguloGraus, '°', 0);
+      if (age >= 65 && age <= 85) {
+        lim('nsa', NOME_ANG, angEf, th.delphiVaro, E.anguloGraus, '°', 0);
+        lim('nsa', 'Ângulo cervicodiafisário', m.nsa, th.delphiValgo, E.anguloGraus, '°', 0);
+        lim('pf', 'Angulação no perfil', m.pfAng, th.angPerfil, E.perfilGraus, '°', 0);
+        lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+      }
+      if (temTr && tr >= th.translDesvio - E.translacaoPct) lim('nsa', NOME_ANG, angEf, th.hsaRuim, E.anguloGraus, '°', 0);
+      if (has(angEf) && angEf <= th.hsaRuim + E.anguloGraus) lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
+    }
     var level, title, lead, estado;
-    if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.'; }
+    if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.';
+      /* 0.23: o que fazer na fratura-luxação vai na própria caixa (reduzir ou não no PS) */
+      var urgTx = items.filter(function (i) { return i.kind === 'urg'; }).map(function (i) { return i.text; });
+      if (urgTx.length) lead = urgTx.join(' ') + ' O restante da análise fica em segundo plano.'; }
     else if (faltaLux.length) { estado = 'falta_luxacao'; level = 'warn'; title = 'Falta excluir luxação'; lead = 'O rascunho não sugere conduta enquanto a luxação não for excluída.'; }
     else if (!has(age)) { estado = 'sem_idade'; level = 'na'; title = 'Informe a idade para ver a sugestão'; lead = 'A evidência muda aos 60 anos, então o rascunho não sugere nada sem a idade.'; }
     else if (!luxMed || !hsMed) {
@@ -574,18 +666,26 @@ var Core = (function () {
       else { title = 'Responda sobre luxação e head-split'; lead = 'São os dois achados que mais mudam a conduta e os que o AP e o perfil mais deixam passar. O rascunho não sugere nada sem essas duas respostas.'; }
     }
     else if (semVista) { estado = 'sem_incidencias'; level = 'na'; title = 'Informe as incidências disponíveis'; lead = 'Sem saber quais incidências existem, o rascunho não considera a luxação excluída e não sugere nada.'; }
-    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Abaixo de 60 anos a sugestão depende das medidas de desvio.'; }
+    else if (f.headsplit === 'suspeita') { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
+    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); }
     else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.'; }
     else if (temCir) { estado = 'discutir_cirurgia'; level = 'warn'; title = 'Discutir cirurgia com ombrista'; lead = 'Há critério de desvio numa faixa etária em que os consensos favorecem operar.'; }
     else if (escRuim && has(gtBruto)) { estado = 'sem_escala'; level = 'na'; title = 'Confira a escala para ver a sugestão'; lead = 'O círculo da cabeça (H1 a H3) parece errado, e o desvio da tuberosidade maior em milímetros não é confiável. Confira os três pontos: o rascunho não sugere conduta com a escala em dúvida.'; }
+    else if (faltaTr) { estado = 'falta_translacao'; level = 'warn'; title = 'Falta medir a translação'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°, no corte de varo (' + th.varo + '°) ou abaixo, e a translação entre a cabeça e a diáfise não foi medida. ' + TXTR + ' Marque S1, S2 e a diáfise (P1, P2, X1, X4) no AP, ou os pontos do perfil: o rascunho não sugere conduta sem a translação.'; }
     else if (alertas.length) { estado = 'alerta'; level = 'warn'; title = 'Padrão não operatório, com alerta'; lead = 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados, mas as medidas deste caso pedem atenção antes de decidir.'; }
-    else if (age < th.idadeECR && minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam medidas para ver a sugestão'; lead = 'Abaixo de 60 anos a sugestão depende das medidas de desvio. Falta medir: ' + minFalta.join(', ') + '.'; }
+    else if (minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam dados para ver a sugestão'; lead = 'O rascunho só sugere tratamento não operatório como padrão com as partes de Neer informadas e as medidas essenciais feitas. Falta: ' + minFalta.join(', ') + '.'; }
+    else if (age >= th.idadeECR && (f.partes === '3' || f.partes === '4')) { estado = 'decisao_compartilhada'; level = 'warn'; title = 'Decisão compartilhada: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente: em dois ensaios randomizados recentes a reversa deu melhor função, com ganho perto da diferença mínima importante.' + ((c.demanda === 'baixa' || c.indep === 'dependente' || c.cog === 'grave' || c.comorb) ? ' Baixa demanda, dependência, cognição comprometida ou comorbidade grave pesam a favor do não operatório.' : ''); }
+    else if (varoRel) { estado = 'varo_relevante'; level = 'warn'; title = 'Varo relevante: discuta antes de decidir'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°' + (neu ? ' neste AP (em neutro seria ainda menor)' : ' em neutro') + ', abaixo de 115°. Numa coorte de tratamento não operatório, o varo abaixo de 115° teve pior resultado funcional. Entre 60 e 64 anos não há ensaio randomizado que decida: o rascunho não sugere o não operatório como padrão neste caso.'; }
     else if (age < th.idadeECR && partesDesv) { estado = 'nao_bate'; level = 'warn'; title = 'Achados e medidas não batem: confira'; lead = 'Você marcou ' + { '2': 'duas', '3': 'três', '4': 'quatro' }[f.partes] + ' partes de Neer (segmento desviado mais de 1 cm ou 45°), mas nenhuma das medidas feitas atinge o limiar de desvio. Confira os pontos e as partes antes de seguir; o rascunho não sugere conduta com essa diferença.'; }
     else if (age < th.idadeECR && varoNaoExcl) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    else if (cortesVaro60.length) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    else if (semAngTipoia) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (f.rot === 'interna' ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + ', e o ângulo cervicodiafisário não foi medido. Nesse filme o ângulo aparece 13 a 19° maior que em neutro, e o varo passa despercebido. Marque a cabeça (H1 a H3) e a diáfise, ou repita o AP em neutro: o rascunho não sugere tratamento não operatório sem excluir o varo.'; }
+    else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
     else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.'; }
 
     return { estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),
-      faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: estado === 'alerta' ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR };
+      faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: (estado === 'alerta' || estado === 'falta_translacao') ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR,
+      limite: limite, faltaTranslacao: faltaTr, minFalta: has(age) ? minFalta : [], vascular: vascular };
   }
 
   /* Linha fixa sob a caixa: o que o St. Gallen indicaria e, quando ele e a caixa apontam para lados diferentes, o motivo. */
@@ -597,6 +697,59 @@ var Core = (function () {
     if (naoOp && opera) frase = 'Diverge da caixa. ' + (res.ecr ? 'A caixa segue os ensaios randomizados, em que operar não deu melhor função nesta idade; ' : 'A caixa segue as medidas deste caso, que não atingem os limiares de desvio, numa idade sem ensaio randomizado que oriente; ') + SGA;
     else if (cir && !opera) frase = 'Diverge da caixa. A caixa aponta critério de consenso para discutir cirurgia, e o St. Gallen indicaria não operar; ' + SGA;
     return { linha: 'St. Gallen 2019 indicaria: ' + sg.conduta.charAt(0).toLowerCase() + sg.conduta.slice(1) + ' (via ' + sg.via + ').', opera: opera, diverge: !!frase, frase: frase };
+  }
+
+  /* 0.22: a conduta da tela de resultado, em lista curta e ordenada. Não cria regra nem número: agrupa as regras que já dispararam
+     (res.items) por opção de tratamento, com uma frase curta tirada do texto da própria regra, a fonte e o tipo de evidência.
+     A ordem segue a caixa: estado sem sugestão (ou urgência) devolve lista vazia. */
+  var SEM_SUGESTAO = ['falta_luxacao', 'nao_bate', 'varo_nao_excluido', 'falta_translacao', 'tc_antes'];
+  var OPCOES = {
+    naoop: 'Tratamento não operatório', fix: 'Redução e fixação, discutida com ombrista', cir: 'Discutir cirurgia com ombrista',
+    reversa: 'Artroplastia reversa', placa: 'Osteossíntese com placa'
+  };
+  var CONDUTA_LINHA = {
+    R08: ['naoop', 'A partir de 60 anos, operar não deu melhor função em 1 e 2 anos nos ensaios randomizados e pode aumentar reoperações.'],
+    R13c: ['naoop', 'Nenhuma das medidas feitas atinge o limiar de desvio.'],
+    R07c: ['naoop', 'Tuberosidade maior desviada menos de 5 mm: 97% de resultados bons ou excelentes sem cirurgia (135 pacientes).'],
+    R30: ['naoop', null],
+    R32: ['naoop', 'Sem cirurgia, consolidação de 98% e Constant médio de 74 (650 pacientes).'],
+    R31: ['naoop', 'Tabagismo é preditor independente de pseudartrose.'],
+    R13b: ['fix', 'Fratura desviada abaixo de 60 anos: no Delphi do Neer Circle houve consenso para operar quase todos os padrões desviados em jovens saudáveis.'],
+    R05: ['cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.'],
+    R06: ['cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.'],
+    R03: ['cir', 'Suspeita de head-split: peça TC. Gatilho de cirurgia com 100% de acordo em dois consensos; na osteossíntese, 88% de complicações e 42% de necrose numa série.'],
+    R09: ['reversa', null],
+    R49: ['reversa', null],
+    R34: ['reversa', 'Contra o não operatório, a reversa somou 8,5 pontos de Constant em 12 meses, abaixo da diferença mínima importante de 9,3.'],
+    R11: ['reversa', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.'],
+    R20b: ['reversa', 'Acima de 70 anos, a reversa foi a preferência num levantamento com 340 cirurgiões.'],
+    R12: ['reversa', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.'],
+    R20: ['placa', 'Abaixo de 50 anos, a placa foi a preferência num levantamento com 340 cirurgiões.'],
+    R10: ['placa', 'Placa em 3 ou 4 partes a partir de 60 anos: 45% de complicações e 22% de revisão.'],
+    R35: ['placa', 'Ângulo abaixo de 110° antes da cirurgia: fator independente de perda de redução depois de placa.']
+  };
+  function opcoesConduta(res) {
+    if (!res || res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '')) return [];
+    var por = {};
+    res.items.forEach(function (i) {
+      var d = CONDUTA_LINHA[i.id]; if (!d) return;
+      var txt = d[1] || i.curto || i.text;
+      (por[d[0]] = por[d[0]] || []).push({ id: i.id, texto: txt, ev: i.ev, fontes: i.src.map(function (q) { return { n: q.n, u: q.u }; }) });
+    });
+    var ordem;
+    if (res.estado === 'discutir_cirurgia') ordem = ['fix', 'cir', 'placa', 'naoop'];
+    else if (res.estado === 'excecao_cirurgia') ordem = ['naoop', 'cir', 'reversa', 'placa'];
+    else if (res.ecr) ordem = ['naoop', 'reversa', 'placa'];
+    else ordem = ['naoop', 'fix', 'placa'];
+    return ordem.filter(function (k) { return por[k] && por[k].length; }).map(function (k) { return { id: k, nome: OPCOES[k], linhas: por[k].slice(0, 3) }; });
+  }
+  /* 0.23: a frase sob a lista. "A primeira é a que a evidência apoia" só na caixa verde; nos estados âmbar (alerta, limítrofe, decisão compartilhada,
+     varo relevante, critério de cirurgia) as opções são apresentadas como equivalentes, a discutir. */
+  function opcoesNota(res, ops) {
+    ops = ops || opcoesConduta(res);
+    if (!ops.length) return res && res.estado === 'urgente' ? 'Urgência: as opções de tratamento ficam para depois do atendimento da urgência.' : 'O app não lista opções enquanto faltar o que está acima.';
+    if (res.level === 'ok') return 'Em ordem: a primeira é a que a evidência apoia para este quadro; as seguintes são as alternativas a discutir.';
+    return 'Opções equivalentes, a discutir com o paciente e com ombrista: nenhuma é o padrão para este quadro, e a ordem da lista não é de preferência.';
   }
 
   /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
@@ -784,6 +937,11 @@ var Core = (function () {
     { n: 'Platzer 2005', u: SRC.platzer.u, quem: '135 fraturas da tuberosidade maior com desvio de 1 a 5 mm, sem cirurgia.', achado: '97% de resultados bons ou excelentes.' },
     { n: 'Iyengar 2011 e Martínez 2021', u: SRC.martinez.u, quem: 'Revisão de 650 pacientes sem cirurgia, e ensaio de imobilização por uma ou três semanas.', achado: 'Consolidação de 98% e Constant médio de 74. Uma semana de imobilização não mudou dor nem função até dois anos.' },
     { n: 'Hoskins & Haase 2026', u: SRC.hoskins.u, quem: 'Revisão dos limiares em uso.', achado: 'Nenhum corte em milímetros ou graus foi validado como critério de tratamento em ensaio randomizado.' },
+    { n: 'Green 2022', u: SRC.green22.u, quem: 'Fratura-luxação do úmero proximal com tentativa de redução fechada no PS.', achado: 'Com traço no colo sem desvio, a redução no PS desviou o traço em 6 de 8 casos. Não reduzir no PS com traço no colo; TC antes.' },
+    { n: 'Mackenzie 2021', u: SRC.mackenzie21.u, quem: 'Luxação anterior com fratura isolada da tuberosidade maior, reduzida no PS.', achado: 'Redução no PS bem-sucedida em 86%, com propagação do traço para o colo em 0,5%. Raio-X depois da redução.' },
+    { n: 'Kriechling 2024', u: SRC.kriechling24.u, quem: 'Lesão arterial em fratura do úmero proximal.', achado: 'Diáfise medializada com separação completa: razão de chances de 39,5; fratura-luxação: 5,0. Os sinais clássicos de isquemia distal muitas vezes faltam.' },
+    { n: 'Matheron 2024', u: SRC.matheron24.u, quem: 'Fraturas de 3 ou 4 partes tratadas sem cirurgia.', achado: 'Varo abaixo de 115° e tuberosidade maior desviada mais de 5 mm associados a pior Oxford Shoulder Score.' },
+    { n: 'Miquel 2024 e Hanisch 2026', u: SRC.miquel24.u, quem: 'Dois ensaios randomizados: reversa contra não operatório em 3 ou 4 partes (acima de 70 anos; de 60 a 90 anos).', achado: 'Constant de 61,2 contra 52,4 (diferença de 8,8); WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 migrações para cirurgia no não operatório. O segundo é pequeno.' },
     { n: 'NICE NG38', u: SRC.nice.u, quem: 'Diretriz britânica, recomendação 1.4.8.', achado: 'Tratamento não cirúrgico para fraturas desviadas de baixa energia sem complicação. Considerar cirurgia com ferida aberta, pele em tenda, lesão vascular, fratura-luxação ou head-split.' }
   ];
 
@@ -1156,7 +1314,7 @@ var Core = (function () {
   /* Fila de envio. O rascunho fica sempre no aparelho; a marca "fila" no registro diz que ele ainda tem de ir para o banco
      (destino 'central' = banco do projeto; 'nuvem' = banco da página) e de quem é. Registro sem a marca nunca é enviado:
      é o caso guardado no aparelho pela 0.20 ou no modo local. */
-  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem'] };
+  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao'] };
   function filaVistas(l) { return VISTA_ORDEM.filter(function (v) { return Array.isArray(l) && l.indexOf(v) >= 0; }); }
   function filaDoCtx(rec, ctx) {
     var f = rec && rec.fila;
@@ -1194,7 +1352,8 @@ var Core = (function () {
       proibido: 'o banco diz que este caso é de outra pessoa. Exporte o caso e avise o responsável pelo projeto.',
       pedido_invalido: 'o servidor não aceitou este caso. Exporte o caso e avise o responsável pelo projeto.',
       sem_imagem: 'o servidor não recebeu a imagem. Exporte o caso e avise o responsável pelo projeto.',
-      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.' };
+      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
+      sem_declaracao: 'o servidor só aceita o caso com a declaração de que as imagens não identificam o paciente. Marque a declaração junto da foto.' };
     return { texto: t[c] || 'o envio falhou (' + String(c || 'erro').slice(0, 30) + ').', definitivo: FILA.definitivos.indexOf(c) >= 0 };
   }
   /* cópia no aparelho de um caso que já está inteiro no banco e não está aberto: pode sair do aparelho */
@@ -1265,7 +1424,7 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 

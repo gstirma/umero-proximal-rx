@@ -6,14 +6,18 @@ Protótipo de pesquisa para fraturas do úmero proximal. O médico fotografa a r
 
 Site: https://gstirma.github.io/umero-proximal-rx/ (no celular, abra o endereço e escolha "Adicionar à tela de início").
 
-## O que o app faz hoje (versão 0.20)
+## O que o app faz hoje (versão 0.23)
 
+- Abre num passo a passo de cinco telas, uma pergunta por vez: 1) foto do AP, com a posição do braço e a declaração de que nada identifica o paciente; 2) onde está a fratura, pela IA (com o código de acesso) ou pela marcação do médico, um ponto por vez; 3) perfil escapular e axilar (foto ou "Não tenho"), luxação e head-split; 4) paciente; 5) resultado: onde está, Neer com as medidas que a justificam, a conduta da literatura com a fonte, e os alertas. "Modo completo" mantém as abas de antes.
+- 0.23: fratura-luxação com traço no colo, ou sem certeza de que é só a tuberosidade maior, diz "não reduza no PS; TC antes de qualquer redução"; com fratura isolada da tuberosidade maior, a redução no PS é aceitável, com raio-X depois. Alerta vascular na diáfise medializada (100% ou mais) e em toda fratura-luxação. A caixa nunca sai verde sem as partes de Neer e as medidas essenciais, em qualquer idade. Varo abaixo de 115° de 60 a 64 anos, decisão compartilhada (reversa ou não operatório) a partir de 60 anos com 3 ou 4 partes, e head-split suspeito trava em "Peça TC antes de decidir". No passo 2: pontos, depois a caixa do traço (ou "Não vejo traço"), depois o Neer obrigatório; perfil e axilar deixaram de ser "opcionais" (responda os dois); bandeiras vermelhas no passo 1. Decisões a aprovar em REVISAO-0.23.md.
+- Travas novas na caixa de conduta: varo não excluído também a partir de 60 anos (AP em tipoia ou posição não informada), "falta medir a translação" com ângulo no corte de varo ou abaixo, perfil informado e não marcado abaixo de 60 anos, e o estado "limítrofe" quando a medida está dentro do erro de medida entre especialistas de um corte.
+- O servidor só grava um caso no banco do projeto com a declaração de não identificação.
 - A triagem "Tem fratura?" (segunda opinião para o residente, em qualquer região, com o modelo do projeto no aparelho) virou um app separado e saiu deste. Um endereço antigo terminado em `#fratura` abre a tela do úmero proximal, com uma linha avisando.
 - A tela Treino mostra várias imagens por caso e aceita casos visíveis só para o administrador (o MURA, cujo termo não permite repassar as imagens).
 
 - Tem uma tela "Treino" em que especialistas em ombro classificam, cada um sozinho, os mesmos casos de bases externas (código `RBF-`) para ensinar a máquina: se há fratura, quais partes estão fraturadas, as partes de Neer, a luxação, ou "não serve para treino". Cada leitor informa o nome, e a classificação exportada leva esse nome. Os casos vêm sem pré-marcação. Ficam num banco próprio no aparelho, separado dos casos do serviço; a aba Casos e o importador do banco recusam os `RBF-`. O endereço terminado em `#treino` abre direto nela. No servidor do projeto (Cloudflare), o especialista entra com o código, os casos vêm do servidor e cada resposta é gravada lá; sem servidor, os casos entram por arquivo e as respostas saem por arquivo. Lotes, envio à Cloudflare, respostas e consenso (maioria dos leitores, kappa de Fleiss e de Cohen) com `tools/base_externa.py`; ver `servidor/LEIA-ME.md`.
 
-- Lê a foto no próprio aparelho. A imagem não é enviada a lugar nenhum.
+- Lê a foto no próprio aparelho. A imagem fica no aparelho, a menos que o médico peça a sugestão da IA ou que o caso seja salvo no banco de casos do projeto: nesses casos ela vai para o servidor do projeto (Cloudflare) e, na sugestão, também para a IA (Claude). O app só envia depois da declaração de que a imagem não mostra nome, registro nem data de nascimento.
 - Checa a foto: nitidez, área estourada, escuridão, resolução e moiré (as ondas de foto de tela), com limiares provisórios.
 - Checa a inclinação da foto pelos quatro cantos da radiografia (opcional).
 - Guia a marcação de 13 pontos no AP, 6 no perfil escapular e 7 no axilar.

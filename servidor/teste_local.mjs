@@ -182,6 +182,15 @@ if (process.argv.includes("--serve")) {
   const chaveNova = [...env.FOTOS.m.keys()].find((k) => k.includes("/ap/"));
   r = await pede("/api/casos/abrir", { codigo: "codigo-teste-1", id: "caso-ana-1" });
   confere("salvar de novo: troca só o AP, apaga a imagem antiga e guarda o conferido", env.FOTOS.m.size === 2 && chaveNova !== chaveAntiga && !env.FOTOS.m.has(chaveAntiga) && r.json.imagens.ap === imagem2 && r.json.caso.conferido === true && r.json.caso.mini === caso.mini, `KV ${env.FOTOS.m.size} | conferido ${r.json.caso.conferido}`);
+  { /* 0.22: o banco exige a declaração de não identificação dentro dos dados do caso */
+    const kv0 = env.FOTOS.m.size;
+    for (const [nome, dados] of [["sem a declaração", { app: "umero-proximal-rx", pontos: {} }], ["com a declaração falsa", { ...caso.dados, semIdentificacao: false }], ["com a declaração em texto", { ...caso.dados, semIdentificacao: "true" }]]) {
+      r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, id: "caso-sem-declaracao", dados }, imagens: { ap: imagem } });
+      confere("salvar: caso " + nome + " é recusado, sem gravar imagem", r.status === 400 && r.json.erro === "sem_declaracao" && typeof r.json.mensagem === "string" && env.FOTOS.m.size === kv0, r.status + " " + r.json.erro);
+    }
+    r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, dados: { app: "umero-proximal-rx" } }, imagens: {} });
+    confere("salvar: caso já gravado também não é sobrescrito sem a declaração", r.status === 400 && r.json.erro === "sem_declaracao", r.status + " " + r.json.erro);
+  }
   r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, id: "caso-sem-imagem" }, imagens: {} });
   confere("salvar: caso novo sem imagem é recusado", r.status === 400 && r.json.erro === "sem_imagem", r.json.erro);
   r = await pede("/api/casos/salvar", { codigo: "codigo-teste-1", caso: { ...caso, id: "../x" }, imagens: { ap: imagem } });

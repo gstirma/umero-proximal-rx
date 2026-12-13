@@ -62,12 +62,15 @@ chk('pontos colineares -> sem cabeça', C.computeMeasures({ H1: { x: 0, y: 0 }, 
 
 // --- regras
 const F0 = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: true };
-const ev = (m, f, c) => C.evaluate({ m, f: Object.assign({}, F0, f), c: Object.assign({ idade: null }, c) });
+const ev = (m, f, c) => C.evaluate({ m, f: Object.assign({ partes: '1' }, F0, f), c: Object.assign({ idade: null }, c) });   // 0.23: o verde exige as partes de Neer; estes testes são de outras regras
 r = ev(ms, {}, { idade: 72 });
-chk('72 anos, exemplo -> não operatório', r.level === 'ok' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.level + ' ' + r.fired.join(','));
+// 0.22: o exemplo (108°) com a posição do braço em branco cai em 89 a 95° em neutro, abaixo do corte de 105° do DelPhi aos 72 anos: varo não excluído
+chk('72 anos, exemplo, posição do braço em branco -> varo não excluído (0.22: a trava vale a partir de 60 anos)', r.estado === 'varo_nao_excluido' && r.level === 'warn' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07', 'R24b'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.estado + ' ' + r.fired.join(','));
+r = ev(Object.assign({}, ms, { nsa: 125 }), { rot: 'neutra' }, { idade: 72 });
+chk('72 anos, exemplo com 125° em neutro -> não operatório', r.level === 'ok' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.level + ' ' + r.fired.join(','));
 r = ev(ms, {}, { idade: 40 });
 chk('40 anos, exemplo -> discutir cirurgia', r.level === 'warn' && r.fired.includes('R13b'), r.title + ' | ' + r.desvio.join(','));
-r = ev(ms, { lux: 'posterior' }, { idade: 72 });
+r = ev(ms, { lux: 'posterior', fx_cc: true }, { idade: 72 });   // 0.23: com traço no colo (sem ele, só a TM marcada, vira a R02b)
 chk('luxação -> urgente', r.level === 'crit' && r.fired.includes('R02'), r.level);
 r = ev(ms, {}, {});
 chk('sem idade -> faltam dados', r.level === 'na', r.title);
@@ -172,7 +175,7 @@ r = ev(ms, { v_ax: true, lux: 'nao' }, { idade: 60 });
 chk('axilar centrado -> reforça exclusão de luxação', r.fired.includes('R41') && !r.fired.includes('R40'), r.fired.filter(x => /R4[012]/.test(x)).join(','));
 r = ev(axil(84), { v_ax: true, lux: 'nao' }, { idade: 60 });
 chk('axilar descentrado -> avalie subluxação', r.fired.includes('R42'), r.fired.filter(x => /R4[012]/.test(x)).join(','));
-r = ev(axil(220), { v_ax: true, lux: 'posterior' }, { idade: 60 });
+r = ev(axil(220), { v_ax: true, lux: 'posterior', fx_cc: true }, { idade: 60 });
 chk('axilar fora com luxação informada -> sem pedido de conferência', !r.fired.includes('R40') && r.fired.includes('R02'), r.fired.filter(x => /R4[012]|R02/.test(x)).join(','));
 
 // --- quatro partes
@@ -346,7 +349,7 @@ try {
 } catch (e) { chk('Treino 0.21: os testes do formulário novo rodam', false, e && e.message); }
 // --- 0.21: travas da caixa de conduta (auditoria de 06/12/2026, AC-1)
 {
-  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false };
+  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, rot: 'neutra', partes: '1' };   // 0.22: AP em neutro, para a trava da posição do braço não entrar nestes testes; 0.23: Neer informado
   const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FX, f), c: Object.assign({ idade: null }, c) });
   const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title;
   let x = cx({ nsa: 130, translPct: 10 }, { lux: 'nao_avaliavel' }, { idade: 70 });
@@ -357,7 +360,7 @@ try {
   chk('caixa: 70 anos, convulsão sem axilar -> falta excluir luxação', x.estado === 'falta_luxacao' && x.faltaLux.some(t => t.startsWith('Convulsão')), diz(x));
   x = cx({ nsa: 130 }, { mec: true, v_y: false }, { idade: 30 });
   chk('caixa: 30 anos, convulsão, só o AP -> falta excluir luxação, com os dois motivos', x.estado === 'falta_luxacao' && x.faltaLux.length === 2, diz(x) + ' | ' + x.faltaLux.length);
-  x = cx({ nsa: 130, translPct: 10 }, { mec: true, v_ax: true }, { idade: 70 });
+  x = cx({ nsa: 130, translPct: 10, pfAng: 20 }, { mec: true, v_ax: true }, { idade: 70 });   // 0.23: perfil informado precisa estar medido em qualquer idade
   chk('caixa: convulsão com axilar feito -> a trava sai', x.estado === 'padrao' && x.level === 'ok', diz(x));
   x = cx({ nsa: 130, translPct: 10, axCentro: 128 }, { v_ax: true }, { idade: 70 });
   chk('caixa: axilar com o centro a 128% e "luxação: não" -> falta excluir luxação', x.estado === 'falta_luxacao' && x.fired.includes('R40') && x.faltaLux.some(t => t.includes('128%')), diz(x));
@@ -369,11 +372,11 @@ try {
   chk('caixa: mesmo caso aos 59 anos -> discutir cirurgia (regra dos consensos, não o alerta)', x.estado === 'discutir_cirurgia', diz(x));
   x = cx({ nsa: 132 }, { partes: '3' }, { idade: 45 });
   chk('caixa: 45 anos, 3 partes, só o ângulo medido -> faltam medidas, sem R13c', x.estado === 'sem_medidas' && x.level === 'na' && x.lead.includes('translação no AP') && !x.fired.includes('R13c'), diz(x));
-  x = cx({ nsa: 132, translPct: 8 }, { partes: '3' }, { idade: 45 });
+  x = cx({ nsa: 132, translPct: 8, pfAng: 20 }, { partes: '3' }, { idade: 45 });   // 0.22: com o perfil informado, a angulação no perfil entra no conjunto mínimo
   chk('caixa: 45 anos, 3 partes, medidas sem desvio -> achados e medidas não batem', x.estado === 'nao_bate' && x.level === 'warn' && x.title.startsWith('Achados e medidas não batem') && !x.fired.includes('R13c'), diz(x));
   x = cx({ nsa: 132, translPct: 8 }, { fx_tm: true }, { idade: 45 });
   chk('caixa: 45 anos, tuberosidade maior marcada e não medida -> faltam medidas', x.estado === 'sem_medidas' && x.lead.includes('tuberosidade maior'), diz(x));
-  x = cx({ nsa: 132, translPct: 8, gtMm: 2 }, { fx_tm: true, partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3)
+  x = cx({ nsa: 135, translPct: 8, gtMm: 2, pfAng: 20 }, { fx_tm: true, partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3); 0.22: perfil medido e ângulo fora da banda de ±12° de 120°
   chk('caixa: 45 anos, conjunto mínimo medido, uma parte, sem desvio -> verde', x.estado === 'padrao' && x.level === 'ok' && x.fired.includes('R13c'), diz(x));
   const m7 = { nsa: 100, translPct: 60, pfAng: 50, dti: 1.2 }, f7 = Object.assign({}, FX, { partes: '3', impac: 'nao' }), c7 = { idade: 70, demanda: 'alta', indep: 'independente' };
   x = cx(m7, f7, c7);
@@ -381,10 +384,10 @@ try {
   chk('caixa: 70 anos ativa, desvio grave do DelPhi -> âmbar com o texto do ensaio', x.estado === 'alerta' && x.alertas.some(t => t.includes('DelPhi') && t.includes('8,5 pontos')), diz(x));
   chk('St. Gallen: linha fixa com a conduta e a via', l7.linha === 'St. Gallen 2019 indicaria: artroplastia reversa (via 14).', l7.linha);
   chk('St. Gallen: caixa não operatória com o algoritmo indicando operar -> frase de divergência', l7.diverge === true && l7.frase.includes('ensaios randomizados') && l7.frase.includes('nível III') && l7.frase.includes('43%'), l7.frase);
-  x = cx({ nsa: 100, translPct: 60 }, {}, { idade: 90 });
+  x = cx({ nsa: 104, translPct: 60, pfAng: 20 }, {}, { idade: 90 });   // 0.22: 104° (a 14° de 90°, fora da banda de erro); com 100° a caixa seria limítrofe
   chk('caixa: desvio do DelPhi fora de 65 a 85 anos não acende o alerta', x.estado === 'padrao', diz(x));
-  let a = cx({ nsa: 112, translPct: 55 }, {}, { idade: 59 }), b = cx({ nsa: 112, translPct: 55 }, {}, { idade: 60 }), c0 = cx({ nsa: 112, translPct: 55 }, {}, { idade: 54 }), d0 = cx({ nsa: 112, translPct: 8 }, {}, { idade: 66 });
-  chk('idade no limite: 59 e 60 anos mantêm a regra dos 60 e ganham o aviso', a.estado === 'discutir_cirurgia' && b.estado === 'padrao' && a.avisoIdade.startsWith('Idade no limite das populações dos ensaios') && b.avisoIdade === a.avisoIdade && a.fired.includes('R43') && b.fired.includes('R43'), a.estado + ' / ' + b.estado);
+  let a = cx({ nsa: 112, translPct: 55, pfAng: 20 }, {}, { idade: 59 }), b = cx({ nsa: 112, translPct: 55, pfAng: 20 }, {}, { idade: 60 }), c0 = cx({ nsa: 112, translPct: 55 }, {}, { idade: 54 }), d0 = cx({ nsa: 112, translPct: 8 }, {}, { idade: 66 });
+  chk('idade no limite: 59 e 60 anos mantêm a regra dos 60 e ganham o aviso (0.23: aos 60, 112° em neutro é varo relevante pelo corte de 115° de Matheron)', a.estado === 'discutir_cirurgia' && b.estado === 'varo_relevante' && a.avisoIdade.startsWith('Idade no limite das populações dos ensaios') && b.avisoIdade === a.avisoIdade && a.fired.includes('R43') && b.fired.includes('R43'), a.estado + ' / ' + b.estado);
   chk('idade no limite: fora de 55 a 65 anos não há aviso', c0.avisoIdade === '' && d0.avisoIdade === '' && !c0.fired.includes('R43') && !d0.fired.includes('R43'), 'ok');
   x = cx({ nsa: 130, translPct: 120 }, { v_y: false }, { idade: 70 });
   chk('precedência: falta excluir luxação vem antes do critério de cirurgia', x.estado === 'falta_luxacao' && x.fired.includes('R05'), diz(x));
@@ -396,14 +399,14 @@ try {
   chk('caixa: sem incidência informada -> pede as incidências, sem sugestão', x.estado === 'sem_incidencias' && x.level === 'na', diz(x));
   x = cx({ nsa: 130, translPct: 10 }, { confirmar: ['lux'] }, { idade: 70 });
   chk('caixa: luxação de caso antigo ainda não confirmada pelo médico -> não sugere', x.estado === 'sem_resposta' && x.level === 'na' && x.title.startsWith('Confirme'), diz(x));
-  x = cx({ nsa: 130, translPct: 10 }, { confirmar: [] }, { idade: 70 });
+  x = cx({ nsa: 130, translPct: 10, pfAng: 20 }, { confirmar: [] }, { idade: 70 });
   chk('caixa: depois da confirmação, a sugestão volta', x.estado === 'padrao', diz(x));
   const verde = cx({ nsa: 130, translPct: 10 }, {}, { idade: 70 }), cir = cx({ nsa: 130, translPct: 120 }, {}, { idade: 70 });
   const naoOp = { via: '8', conduta: 'Não operatório' }, opera = { via: '9', conduta: 'Osteossíntese com placa bloqueada' };
   chk('St. Gallen: caixa e algoritmo do mesmo lado -> sem frase', C.sgaLinha(verde, naoOp).diverge === false && C.sgaLinha(verde, naoOp).frase === '' && C.sgaLinha(cir, opera).diverge === false, C.sgaLinha(verde, naoOp).linha);
   chk('St. Gallen: caixa de cirurgia com o algoritmo indicando não operar -> frase de divergência', C.sgaLinha(cir, naoOp).diverge === true && C.sgaLinha(cir, naoOp).frase.includes('43%'), C.sgaLinha(cir, naoOp).frase);
   chk('St. Gallen: sem dados para a árvore, a linha diz o que falta', C.sgaLinha(verde, { falta: ['DTI'] }).linha.includes('faltam dados') && C.sgaLinha(verde, { falta: ['DTI'] }).linha.includes('DTI') && C.sgaLinha(verde, { falta: ['DTI'] }).diverge === false, C.sgaLinha(verde, { falta: ['DTI'] }).linha);
-  const j45 = cx({ nsa: 132, translPct: 8 }, { partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3)
+  const j45 = cx({ nsa: 135, translPct: 8, pfAng: 20 }, { partes: '1', rot: 'neutra' }, { idade: 45 });   // AP em neutro (WP3); 0.22: perfil medido, ângulo fora da banda
   chk('St. Gallen: verde abaixo de 60 anos com o algoritmo indicando operar -> frase própria, sem citar ensaio', C.sgaLinha(j45, opera).diverge === true && C.sgaLinha(j45, opera).frase.includes('sem ensaio randomizado') && !C.sgaLinha(j45, opera).frase.includes('nesta idade;'), C.sgaLinha(j45, opera).frase);
 }
 // --- 0.21: a IA não responde luxação nem head-split (AC-faltou-1)
@@ -445,9 +448,9 @@ try {
   const AX = [{}, { axCentro: 50 }, { axCentro: 128 }, { axCentro: 50, ltMm: 8 }], LUX = ['nao', 'nao_avaliavel'], VISTAS = [[false, false], [true, false], [true, true]], MEC = [false, true], PARTES = [null, '1', '3'], FXTM = [false, true], IMPAC = ['nao', 'valgo'], ROTS = ['neutra', 'interna'];   // posição do braço no AP (WP3)
   const DIM = [IDADES, NSA, TR, PF, GT, AX, LUX, VISTAS, MEC, PARTES, FXTM, IMPAC, ROTS].map(l => l.length), TOTAL = DIM.reduce((p, q) => p * q, 1);
   const PASSO = []; { let k = 1; for (let d = DIM.length - 1; d >= 0; d--) { PASSO[d] = k; k *= DIM[d]; } }
-  const ORDEM = { urgente: 4, falta_luxacao: 3, excecao_cirurgia: 2, discutir_cirurgia: 2, alerta: 1, nao_bate: 1, varo_nao_excluido: 1, padrao: 0 };   // sem_*: sem sugestão, fora da comparação
+  const ORDEM = { urgente: 4, falta_luxacao: 3, excecao_cirurgia: 2, discutir_cirurgia: 2, alerta: 1, nao_bate: 1, varo_nao_excluido: 1, limitrofe: 1, decisao_compartilhada: 1, varo_relevante: 1, padrao: 0 };   // 0.23: decisão compartilhada e varo relevante são âmbar   // 0.22: limítrofe é âmbar; falta_translacao fica sem sugestão   // sem_*: sem sugestão, fora da comparação
   const nota = new Int8Array(TOTAL).fill(-2);   // -2: combinação fora da grade; -1: sem sugestão por falta de dado
-  const viol = { lux: 0, soAP: 0, mec: 0, fora: 0, r30: 0, sga: 0, mono: 0, varo: 0, r33: 0, valgo: 0 }, pend = { verdes: 0, vermelha: 0, tubMenor: 0, semMedida60: 0, amarela: 0 }, estados = {};
+  const viol = { lux: 0, soAP: 0, mec: 0, fora: 0, r30: 0, sga: 0, mono: 0, varo: 0, r33: 0, valgo: 0, varo60: 0, semTr60: 0, perfil: 0, banda: 0, neer: 0, minimo: 0, matheron: 0, partes60: 0 }, pend = { verdes: 0, vermelha: 0, tubMenor: 0, semMedida60: 0, amarela: 0 }, estados = {};
   let primeiro = '', feitos = 0;
   const falha = (qual, txt) => { viol[qual]++; if (!primeiro) primeiro = qual + ': ' + txt; };
   const ix = new Array(DIM.length).fill(0);
@@ -467,6 +470,20 @@ try {
     if (res.level !== 'ok') continue;
     const onde = JSON.stringify({ idade, m, f });
     if (idade < 60 && f.rot !== 'neutra' && m.nsa >= 120 && m.nsa - 19 < 120) falha('varo', onde);
+    /* 0.22: travas 1 a 4, conferidas aqui por uma conta independente da do núcleo */
+    const trv = Math.max(m.translPct === undefined ? -1 : m.translPct, -1);   // a grade só tem translação no AP
+    if (idade >= 60 && f.rot !== 'neutra' && (m.nsa === undefined || (idade >= 65 && idade <= 85 && m.nsa > 105 && m.nsa - 19 <= 105) || (trv >= 50 && m.nsa > 90 && m.nsa - 19 <= 90))) falha('varo60', onde);
+    if (idade >= 60 && m.nsa !== undefined && m.nsa <= 120 && m.translPct === undefined) falha('semTr60', onde);
+    if (idade < 60 && f.v_y && m.pfAng === undefined) falha('perfil', onde);
+    /* 0.23: verde só com Neer e o conjunto mínimo, em qualquer idade; varo de 60 a 64 anos; 3 ou 4 partes a partir de 60 anos */
+    if (!f.partes) falha('neer', onde);
+    if (m.nsa === undefined || m.translPct === undefined || (f.v_y && m.pfAng === undefined) || (f.fx_tm && m.gtMm === undefined)) falha('minimo', onde);
+    if (idade >= 60 && idade <= 64 && (f.rot === 'neutra' ? m.nsa : m.nsa - 19) <= 127) falha('matheron', onde);
+    if (idade >= 60 && (f.partes === '3' || f.partes === '4')) falha('partes60', onde);
+    { const ang = m.nsa === undefined ? undefined : (f.rot === 'neutra' ? m.nsa : m.nsa - 19), perto = (v, k, b) => v !== undefined && Math.abs(v - k) <= b;
+      const nl = idade < 60 ? (perto(ang, 120, 12) || perto(m.nsa, f.rot === 'neutra' ? 150 : 169, 12) || perto(m.translPct, 50, 10) || perto(m.translPct, 100, 10) || perto(m.gtMm, 5, 2.5) || perto(m.gtMm, 10, 2.5) || perto(m.pfAng, 45, 12))
+        : (perto(m.gtMm, 10, 2.5) || perto(m.translPct, 100, 10) || (idade >= 65 && idade <= 85 && (perto(ang, 105, 12) || perto(m.nsa, 180, 12) || perto(m.pfAng, 45, 12) || perto(m.translPct, 50, 10))) || (trv >= 40 && perto(ang, 90, 12)) || (ang !== undefined && ang <= 102 && perto(m.translPct, 50, 10)));
+      if (nl) falha('banda', onde); }
     pend.verdes++;
     if (f.lux === 'nao_avaliavel') falha('lux', onde);
     if (!f.v_y && !f.v_ax) falha('soAP', onde);
@@ -510,6 +527,14 @@ try {
   chk('varredura: abaixo de 60 anos, nenhuma caixa verde com a faixa em neutro cruzando 120° (tipoia ou posição não informada)', viol.varo === 0 && estados.varo_nao_excluido > 0, viol.varo + ' | varo_nao_excluido: ' + estados.varo_nao_excluido + (viol.varo ? ' | ' + primeiro : ''));
   chk('varredura: R33 só dispara no AP em rotação interna', viol.r33 === 0, viol.r33 + (viol.r33 ? ' | ' + primeiro : ''));
   chk('varredura: valgo que some na faixa em neutro nunca conta como desvio', viol.valgo === 0, viol.valgo + (viol.valgo ? ' | ' + primeiro : ''));
+  chk('trava 1 (varredura): a partir de 60 anos, nenhuma caixa verde em AP de tipoia com o ângulo sem medir ou com a faixa em neutro cruzando 105° (65 a 85 anos) ou 90° (com translação de 50% ou mais)', viol.varo60 === 0, viol.varo60 + (viol.varo60 ? ' | ' + primeiro : ''));
+  chk('trava 2 (varredura): a partir de 60 anos, nenhuma caixa verde com ângulo de 120° ou menos e translação não medida', viol.semTr60 === 0 && estados.falta_translacao > 0, viol.semTr60 + ' | falta_translacao: ' + estados.falta_translacao + (viol.semTr60 ? ' | ' + primeiro : ''));
+  chk('trava 3 (varredura): abaixo de 60 anos, nenhuma caixa verde com o perfil informado e não marcado', viol.perfil === 0, viol.perfil + (viol.perfil ? ' | ' + primeiro : ''));
+  chk('trava 4 (varredura): nenhuma caixa verde com medida dentro da banda de erro (12°, 2,5 mm, 10%) de um corte que muda a caixa', viol.banda === 0 && estados.limitrofe > 0, viol.banda + ' | limitrofe: ' + estados.limitrofe + (viol.banda ? ' | ' + primeiro : ''));
+  chk('0.23 A3 (varredura): nenhuma caixa verde sem as partes de Neer', viol.neer === 0, viol.neer + (viol.neer ? ' | ' + primeiro : ''));
+  chk('0.23 A3 (varredura): nenhuma caixa verde, em qualquer idade, sem ângulo, translação, perfil informado medido ou TM marcada medida', viol.minimo === 0, viol.minimo + (viol.minimo ? ' | ' + primeiro : ''));
+  chk('0.23 A4 (varredura): de 60 a 64 anos, nenhuma caixa verde com o ângulo em neutro (ou a faixa da tipoia) abaixo de 115° ou a 12° dele', viol.matheron === 0 && estados.varo_relevante > 0, viol.matheron + ' | varo_relevante: ' + estados.varo_relevante + (viol.matheron ? ' | ' + primeiro : ''));
+  chk('0.23 B5 (varredura): a partir de 60 anos, nenhuma caixa verde com 3 ou 4 partes', viol.partes60 === 0 && estados.decisao_compartilhada > 0, viol.partes60 + ' | decisao_compartilhada: ' + estados.decisao_compartilhada + (viol.partes60 ? ' | ' + primeiro : ''));
   chk('varredura: piorar uma medida nunca melhora a caixa (' + comparados + ' comparações)', viol.mono === 0 && comparados > 100000, viol.mono + (viol.mono ? ' | ' + primeiro : ''));
   console.log('     pendências para o consenso (não falham o teste), em ' + pend.verdes + ' caixas verdes de ' + feitos + ' combinações:');
   console.log('     - verde com linha vermelha na tabela de medidas: ' + pend.vermelha);
@@ -517,12 +542,245 @@ try {
   console.log('     - verde com tuberosidade menor de 5 mm ou mais (medida colorida que nenhuma regra usa): ' + pend.tubMenor);
   console.log('     - verde a partir de 60 anos sem nenhuma medida de desvio: ' + pend.semMedida60);
 }
+// --- 0.22: travas novas da caixa (achados de segurança da auditoria) e a lista de conduta da tela de resultado
+{
+  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, partes: '1' };   // 0.23: Neer informado
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FX, f), c: Object.assign({ idade: null }, c) });
+  const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title;
+  const r30 = (x) => (x.items.find(i => i.id === 'R30') || { text: '' }).text;
+  let x;
+  // trava 1: varo não excluído em qualquer idade
+  for (const idade of [62, 70, 88]) for (const rot of ['interna', null, 'nao_sei']) {
+    x = cx({ translPct: 10, pfAng: 20 }, { rot }, { idade });
+    chk('trava 1: ' + idade + ' anos, AP ' + (rot || 'sem posição') + ', ângulo não medido -> não verde (0.23: faltam dados, com o ângulo na lista)', x.estado === 'sem_medidas' && x.level === 'na' && x.minFalta.includes('ângulo cervicodiafisário'), diz(x));
+  }
+  x = cx({ translPct: 10, pfAng: 20 }, { rot: 'neutra' }, { idade: 70 });
+  chk('trava 1: 70 anos, AP em neutro, ângulo não medido -> faltam dados (0.23 revoga a decisão A da 0.21)', x.estado === 'sem_medidas' && x.level === 'na' && x.lead.includes('ângulo cervicodiafisário'), diz(x));
+  x = cx({ nsa: 112, translPct: 10, pfAng: 20 }, { rot: 'interna' }, { idade: 70 });
+  chk('trava 1: 70 anos, 112° em tipoia (93 a 99° em neutro) cruza 105° do DelPhi -> varo não excluído', x.estado === 'varo_nao_excluido' && x.lead.includes('105° do desvio grave do ensaio DelPhi'), diz(x) + ' | ' + x.lead);
+  x = cx({ nsa: 100, translPct: 55, pfAng: 20 }, { rot: 'interna' }, { idade: 88 });   // 0.23: aos 62 anos, 100° já é varo relevante (Matheron); aos 88, fora do DelPhi, vale o corte de 90°
+  chk('trava 1: 88 anos, 100° em tipoia (81 a 87°) com translação de 55% cruza 90° -> varo não excluído', x.estado === 'varo_nao_excluido' && x.lead.includes('83,7%'), diz(x) + ' | ' + x.lead);
+  x = cx({ nsa: 128, translPct: 10, pfAng: 20 }, { rot: 'interna' }, { idade: 45 });
+  chk('trava 1: abaixo de 60 anos continua igual (128° em tipoia -> varo não excluído pelo corte de 120°)', x.estado === 'varo_nao_excluido' && x.lead.includes('corte de varo de 120°'), diz(x));
+  // trava 2: ângulo no corte de varo ou abaixo, sem translação medida
+  for (const idade of [62, 88]) {
+    x = cx({ nsa: 85, pfAng: 20 }, { rot: 'neutra' }, { idade });
+    chk('trava 2: ' + idade + ' anos, 85° sem translação medida -> falta medir a translação, não verde', x.estado === 'falta_translacao' && x.level === 'warn' && x.faltaTranslacao === true && x.lead.includes('83,7%') && x.lead.includes('S1, S2'), diz(x));
+    chk('trava 2: ' + idade + ' anos, 85° sem translação -> a R30 diz que o grupo de 83,7% não foi excluído e não mostra 12,4%', r30(x).includes('83,7%') && r30(x).includes('não foi excluído') && !r30(x).includes('12,4%'), r30(x));
+  }
+  x = cx({ nsa: 118, pfAng: 20 }, { rot: 'neutra' }, { idade: 70 });
+  chk('trava 2: 70 anos, 118° sem translação -> falta medir a translação', x.estado === 'falta_translacao', diz(x));
+  x = cx({ nsa: 85, translPct: 20, pfAng: 20 }, { rot: 'neutra' }, { idade: 62 });
+  chk('trava 2: com a translação medida (20%) a trava sai e a R30 volta ao grupo do estudo', x.estado !== 'falta_translacao' && !r30(x).includes('não foi excluído'), diz(x) + ' | ' + r30(x));
+  x = cx({ nsa: 85, pfTranslPct: 20, pfAng: 20 }, { rot: 'neutra' }, { idade: 62 });
+  chk('trava 2: a translação medida só no perfil também conta', x.estado !== 'falta_translacao', diz(x));
+  x = cx({ nsa: 125, pfAng: 20 }, { rot: 'neutra' }, { idade: 70 });
+  chk('trava 2: acima do corte de varo (125°) sem translação -> faltam dados (0.23), e a R30 avisa que a translação não foi medida', x.estado === 'sem_medidas' && x.lead.includes('translação') && r30(x).includes('12,4%') && r30(x).includes('translação não foi medida'), diz(x) + ' | ' + r30(x));
+  // trava 3: perfil informado e não marcado
+  x = cx({ nsa: 135, translPct: 10 }, { rot: 'neutra' }, { idade: 45 });
+  chk('trava 3: 45 anos, perfil informado e não marcado -> faltam medidas, não verde', x.estado === 'sem_medidas' && x.level === 'na' && x.lead.includes('perfil foi informado e não foi marcado') && !x.fired.includes('R13c'), diz(x) + ' | ' + x.lead);
+  x = cx({ nsa: 135, translPct: 10, pfAng: 20 }, { rot: 'neutra' }, { idade: 45 });
+  chk('trava 3: com o perfil marcado -> verde', x.estado === 'padrao' && x.fired.includes('R13c'), diz(x));
+  x = cx({ nsa: 135, translPct: 10 }, { rot: 'neutra', v_y: false, v_ax: true }, { idade: 45 });
+  chk('trava 3: sem perfil informado (axilar feito) -> a trava do perfil não se aplica', x.estado === 'padrao', diz(x));
+  // trava 4: medida dentro do erro de medida de um corte
+  chk('trava 4: a banda é a declarada (12°, 12° no perfil, 2,5 mm e 10%)', C.ERRO_MED && C.ERRO_MED.anguloGraus === 12 && C.ERRO_MED.perfilGraus === 12 && C.ERRO_MED.distanciaMm === 2.5 && C.ERRO_MED.translacaoPct === 10, JSON.stringify(C.ERRO_MED));
+  const base45 = { nsa: 135, translPct: 10, pfAng: 20 }, f45 = { rot: 'neutra', fx_tm: true };
+  const casos4 = [
+    ['45 anos, tuberosidade maior de 4,0 mm (corte de 5 mm)', Object.assign({}, base45, { gtMm: 4.0 }), 45, 'limitrofe'],
+    ['45 anos, tuberosidade maior de 2,4 mm', Object.assign({}, base45, { gtMm: 2.4 }), 45, 'padrao'],
+    ['45 anos, translação de 42% (corte de 50%)', Object.assign({}, base45, { translPct: 42, gtMm: 1 }), 45, 'limitrofe'],
+    ['45 anos, translação de 39%', Object.assign({}, base45, { translPct: 39, gtMm: 1 }), 45, 'padrao'],
+    ['45 anos, angulação no perfil de 40° (corte de 45°)', Object.assign({}, base45, { pfAng: 40, gtMm: 1 }), 45, 'limitrofe'],
+    ['70 anos, tuberosidade maior de 7,6 mm (corte de 10 mm)', Object.assign({}, base45, { gtMm: 7.6 }), 70, 'limitrofe'],
+    ['70 anos, tuberosidade maior de 7,4 mm', Object.assign({}, base45, { gtMm: 7.4 }), 70, 'padrao'],
+    ['62 anos, translação de 92% (corte de 100%)', Object.assign({}, base45, { translPct: 92, gtMm: 1 }), 62, 'limitrofe'],
+    ['70 anos, 115° em neutro (corte de 105° do DelPhi)', Object.assign({}, base45, { nsa: 115, gtMm: 1 }), 70, 'limitrofe'],
+    ['90 anos, 115° em neutro (o DelPhi não vale nesta idade)', Object.assign({}, base45, { nsa: 115, gtMm: 1 }), 90, 'falta_translacao'.replace('falta_translacao', 'padrao')]
+  ];
+  for (const [nome, m, idade, esperado] of casos4) {
+    x = cx(m, f45, { idade });
+    chk('trava 4: ' + nome + ' -> ' + esperado, x.estado === esperado && (esperado !== 'limitrofe' || (x.level === 'warn' && x.limite.length > 0 && x.limite[0].texto.includes('erro de medida'))), diz(x) + ' | ' + x.limite.map(l => l.texto).join(' '));
+  }
+  x = cx(Object.assign({}, base45, { gtMm: 11 }), f45, { idade: 45 });
+  chk('trava 4: medida perto do corte num caso que já é de cirurgia -> a caixa não muda, mas a lista de limítrofes vem junto', x.estado === 'discutir_cirurgia' && x.limite.some(l => l.medida === 'gt' && l.corte === 10), diz(x));
+  // lista de conduta da tela de resultado
+  const op = (x) => C.opcoesConduta(x).map(o => o.id).join(',');
+  x = cx({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { rot: 'neutra', partes: '2' }, { idade: 72 });
+  chk('conduta: 72 anos, 2 partes, verde -> não operatório primeiro, depois reversa e placa', x.estado === 'padrao' && op(x) === 'naoop,reversa,placa', op(x));
+  chk('conduta: cada linha tem fonte (autor e ano) e tipo de evidência', C.opcoesConduta(x).every(o => o.linhas.length && o.linhas.every(l => l.texto && l.ev && l.fontes.length && l.fontes.every(f => /\d{4}|Calculadora/.test(f.n)))), JSON.stringify(C.opcoesConduta(x).map(o => o.linhas.map(l => l.fontes.map(f => f.n)))));
+  {
+    let novos = [];
+    const varre = (res) => C.opcoesConduta(res).forEach(o => o.linhas.forEach(l => {
+      const regra = res.items.find(i => i.id === l.id), nums = (l.texto.match(/\d+(?:[.,]\d+)?/g) || []);
+      nums.forEach(n => { if (!regra.text.includes(n)) novos.push(l.id + ': ' + n); });
+    }));
+    for (const idade of [30, 45, 59, 62, 70, 82, 90]) for (const m of [{ nsa: 135, translPct: 10, pfAng: 20, gtMm: 3, dti: 1.2 }, { nsa: 85, translPct: 120, pfAng: 50, gtMm: 12, dti: 1.5 }, { nsa: 108, translPct: 60, pfAng: 20, gtMm: 7 }])
+      for (const f of [{ rot: 'neutra', partes: '3', fx_tm: true }, { rot: 'neutra', headsplit: 'suspeita' }]) varre(cx(m, f, { idade, tabaco: true, comorb: true }));
+    chk('conduta: nenhum número novo (todo número da frase curta está no texto da regra)', novos.length === 0, novos.slice(0, 5).join('; ') || 'nenhum');
+  }
+  x = cx({ nsa: 112, translPct: 55, pfAng: 20 }, { rot: 'neutra' }, { idade: 45 });
+  chk('conduta: 45 anos com desvio -> redução e fixação primeiro', x.estado === 'discutir_cirurgia' && op(x).startsWith('fix'), op(x));
+  x = cx({ nsa: 135, translPct: 120, pfAng: 20 }, { rot: 'neutra' }, { idade: 75 });
+  chk('conduta: 75 anos com critério de exceção -> não operatório e "discutir cirurgia" logo depois', x.estado === 'excecao_cirurgia' && op(x).startsWith('naoop,cir'), op(x));
+  chk('conduta: sem sugestão (urgência, falta excluir luxação, falta translação, varo não excluído) -> lista vazia',
+    C.opcoesConduta(cx(base45, { lux: 'posterior' }, { idade: 70 })).length === 0 && C.opcoesConduta(cx(base45, { v_y: false }, { idade: 70 })).length === 0 &&
+    C.opcoesConduta(cx({ nsa: 85, pfAng: 20 }, { rot: 'neutra' }, { idade: 70 })).length === 0 && C.opcoesConduta(cx({ translPct: 10, pfAng: 20 }, { rot: 'interna' }, { idade: 70 })).length === 0 && C.opcoesConduta(cx(base45, {}, {})).length === 0, 'ok');
+}
+// --- 0.23: riscos clínicos (fratura-luxação, alerta vascular, dados mínimos, varo de 60 a 64 anos) e lógica (decisão compartilhada, opções equivalentes, head-split)
+{
+  const FB = { v_ap: true, v_y: true, v_ax: true, lux: 'nao', headsplit: 'nao', fx_tm: false, rot: 'neutra' };
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FB, f), c: Object.assign({ idade: null }, c) });
+  const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title;
+  const txt = (x, id) => (x.items.find(i => i.id === id) || { text: '' }).text;
+  const fontes = (x, id) => ((x.items.find(i => i.id === id) || { src: [] }).src).map(s => s.n).join(',');
+  const BASE = { nsa: 130, translPct: 20, pfAng: 15, pfTranslPct: 15, dti: 1.5, calcarMm: 12, hingeMm: 1 };   // base das vinhetas do revisor
+  const op = (x) => C.opcoesConduta(x).map(o => o.id).join(',');
+  let x;
+  // A1. fratura-luxação
+  x = cx(BASE, { lux: 'anterior', fx_cc: true, partes: '2' }, { idade: 66 });   // V07a
+  chk('0.23 A1 (V07a): 66 anos, fratura-luxação anterior com traço no colo -> urgente, não reduzir no PS, TC antes de qualquer redução, ombrista', x.estado === 'urgente' && x.fired.includes('R02') && !x.fired.includes('R02b') && txt(x, 'R02').includes('não reduza no PS') && txt(x, 'R02').includes('TC antes de qualquer redução') && txt(x, 'R02').includes('ombrista') && !/redução e avaliação/.test(txt(x, 'R02')), diz(x) + ' | ' + txt(x, 'R02'));
+  chk('0.23 A1: na urgência, a caixa traz o texto da fratura-luxação (não reduzir no PS)', x.lead.includes('não reduza no PS') && x.lead.includes('TC antes de qualquer redução'), x.lead);
+  chk('0.23 A1: a R02 cita Green 2022 e Robinson 2019', fontes(x, 'R02').includes('Green 2022') && fontes(x, 'R02').includes('Robinson 2019') && C.SRC.green22.u.includes('34648967') && C.SRC.robinson19.u.includes('31800426'), fontes(x, 'R02'));
+  x = cx(BASE, { lux: 'posterior', fx_cc: true, mec: true }, { idade: 58 });   // X5
+  chk('0.23 A1 (X5): 58 anos, luxação posterior depois de convulsão, traço no colo -> R02 sem redução no PS', x.estado === 'urgente' && x.fired.includes('R02') && txt(x, 'R02').includes('não reduza no PS'), diz(x));
+  x = cx(BASE, { lux: 'anterior' }, { idade: 50 });
+  chk('0.23 A1: fratura-luxação sem traço marcado (sem certeza de que é só a TM) -> R02, não a redução no PS', x.fired.includes('R02') && !x.fired.includes('R02b'), x.fired.filter(i => /^R02/.test(i)).join(','));
+  x = cx(BASE, { lux: 'anterior', fx_tm: true, partes: '2' }, { idade: 45 });   // V07b
+  chk('0.23 A1 (V07b): 45 anos, luxação com fratura isolada da tuberosidade maior -> redução no PS aceitável, com raio-X depois (Mackenzie 2021)', x.estado === 'urgente' && x.fired.includes('R02b') && !x.fired.includes('R02') && txt(x, 'R02b').includes('redução fechada no PS') && txt(x, 'R02b').includes('raio-X depois da redução') && fontes(x, 'R02b').includes('Mackenzie 2021') && C.SRC.mackenzie21.u.includes('33755550'), diz(x) + ' | ' + x.fired.join(','));
+  for (const extra of [{ fx_cc: true }, { fx_ca: true }, { fx_tme: true }, { partes: '3' }, { headsplit: 'suspeita' }]) {
+    x = cx(BASE, Object.assign({ lux: 'anterior', fx_tm: true }, extra), { idade: 45 });
+    chk('0.23 A1: luxação com TM e ' + JSON.stringify(extra) + ' -> não é TM isolada: R02', x.fired.includes('R02') && !x.fired.includes('R02b'), x.fired.filter(i => /^R02/.test(i)).join(','));
+  }
+  // A2. alerta vascular
+  x = cx(Object.assign({}, BASE, { translPct: 110, translDir: 'medial' }), { partes: '2', fx_cc: true }, { idade: 58 });   // V07c
+  chk('0.23 A2 (V07c): 58 anos, diáfise medializada com 110% -> alerta vascular (pulsos, perfusão, colateral, angio-TC), Kriechling 2024', x.fired.includes('R48') && x.vascular.includes('pulsos') && x.vascular.includes('perfusão distal') && x.vascular.includes('circulação colateral') && x.vascular.includes('angio-TC') && fontes(x, 'R48').includes('Kriechling 2024') && C.SRC.kriechling24.u.includes('39084641'), x.vascular);
+  chk('0.23 A2: o alerta vascular não muda a caixa (continua discutir cirurgia)', x.estado === 'discutir_cirurgia', diz(x));
+  x = cx(Object.assign({}, BASE, { translPct: 100, translDir: 'medial' }), { partes: '2' }, { idade: 70 });
+  chk('0.23 A2: 100% medial também acende', x.fired.includes('R48'), x.fired.join(','));
+  x = cx(Object.assign({}, BASE, { translPct: 110, translDir: 'lateral' }), { partes: '2' }, { idade: 58 });
+  chk('0.23 A2: 110% para lateral não acende o alerta vascular', !x.fired.includes('R48') && x.vascular === '', x.fired.join(','));
+  x = cx(Object.assign({}, BASE, { translPct: 90, translDir: 'medial' }), { partes: '2' }, { idade: 58 });
+  chk('0.23 A2: 90% medial não acende', !x.fired.includes('R48'), x.fired.join(','));
+  for (const f of [{ lux: 'anterior', fx_cc: true }, { lux: 'posterior', fx_tm: true }]) {
+    x = cx(BASE, f, { idade: 70 });
+    chk('0.23 A2: toda fratura-luxação acende o alerta vascular ' + JSON.stringify(f), x.fired.includes('R48') && x.vascular.includes('fratura-luxação'), x.fired.join(','));
+  }
+  // A3. nunca verde sem dados mínimos
+  x = cx({}, { partes: null }, { idade: 70 });   // V12a
+  chk('0.23 A3 (V12a): 70 anos, neutro, perfil e axilar sem marcar, nenhuma medida, Neer em branco -> faltam dados, não verde', x.estado === 'sem_medidas' && x.level === 'na' && x.minFalta.includes('partes de Neer') && x.minFalta.includes('ângulo cervicodiafisário'), diz(x) + ' | ' + x.lead);
+  x = cx({ nsa: 130, translPct: 20 }, { partes: '2' }, { idade: 70 });   // V09b
+  chk('0.23 A3 (V09b): 70 anos, perfil informado e não marcado -> faltam dados', x.estado === 'sem_medidas' && x.lead.includes('perfil'), diz(x));
+  x = cx({ nsa: 130 }, { partes: '3', v_y: false }, { idade: 70 });   // X6
+  chk('0.23 A3 (X6): 70 anos, 3 partes, 130°, sem translação nem perfil -> faltam dados', x.estado === 'sem_medidas' && x.lead.includes('translação'), diz(x));
+  x = cx({ nsa: 135, translPct: 10, pfAng: 20 }, { partes: null }, { idade: 45 });   // X2
+  chk('0.23 A3 (X2): 45 anos, Neer em branco, medidas normais -> faltam dados (Neer)', x.estado === 'sem_medidas' && x.lead.includes('partes de Neer'), diz(x));
+  x = cx({ nsa: 135, pfAng: 20, pfTranslPct: 10 }, { partes: '1' }, { idade: 70 });
+  chk('0.23 A3: a partir de 60 anos a translação medida só no perfil conta para o conjunto mínimo', x.estado === 'padrao', diz(x));
+  {
+    let ruins = [], bons = [];
+    for (const idade of [30, 45, 59, 60, 62, 64, 66, 70, 82, 90]) {
+      const m = { nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 };
+      const sem = cx(m, { partes: null }, { idade }), com = cx(m, { partes: '1' }, { idade });
+      if (sem.level === 'ok') ruins.push(idade); if (com.estado !== 'padrao') bons.push(idade + ':' + com.estado);
+      for (const tira of ['nsa', 'translPct', 'pfAng']) { const m2 = Object.assign({}, m); delete m2[tira]; const y = cx(m2, { partes: '1' }, { idade }); if (y.level === 'ok') ruins.push(idade + ' sem ' + tira); }
+    }
+    chk('0.23 A3: em qualquer idade, sem Neer ou sem ângulo, translação ou perfil (informado) a caixa nunca sai verde', ruins.length === 0, ruins.join(', ') || 'nenhuma');
+    chk('0.23 A3: com Neer e as medidas essenciais, 135° em neutro sai verde em toda idade', bons.length === 0, bons.join(', ') || 'todas verdes');
+  }
+  // A4. varo de 60 a 64 anos (Matheron 2024)
+  x = cx({ nsa: 118, translPct: 30, pfAng: 15 }, { rot: 'interna', partes: '2' }, { idade: 62 });   // V04d
+  chk('0.23 A4 (V04d): 62 anos, 118° em tipoia (99 a 105° em neutro), 30% -> não verde: varo não excluído pelo corte de 115°', x.estado === 'varo_nao_excluido' && x.level === 'warn' && x.lead.includes('115° de Matheron'), diz(x) + ' | ' + x.lead);
+  x = cx({ nsa: 112, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 62 });
+  chk('0.23 A4: 62 anos, 112° em neutro -> âmbar "varo relevante", com Matheron 2024', x.estado === 'varo_relevante' && x.level === 'warn' && x.title.startsWith('Varo relevante') && fontes(x, 'R50').includes('Matheron 2024') && C.SRC.matheron24.u.includes('38517527'), diz(x));
+  x = cx({ nsa: 125, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 63 });
+  chk('0.23 A4: 63 anos, 125° em neutro (a 10° de 115°) -> limítrofe, não verde', x.estado === 'limitrofe' && x.limite.some(l => l.corte === 115), diz(x));
+  x = cx({ nsa: 135, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 64 });
+  chk('0.23 A4: 64 anos, 135° em neutro -> verde', x.estado === 'padrao', diz(x));
+  x = cx({ nsa: 112, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 66 });
+  chk('0.23 A4: aos 66 anos o corte de 115° não se aplica (vale o DelPhi: 112° fica limítrofe pelos 105°)', x.estado === 'limitrofe' && !x.fired.includes('R50') && x.limite.some(l => l.corte === 105), diz(x));
+  x = cx({ nsa: 112, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 50 });
+  chk('0.23 A4: abaixo de 60 anos a trava de varo de 120° continua (112° -> discutir cirurgia)', x.estado === 'discutir_cirurgia' && x.desvio.includes('varo'), diz(x));
+  // B5. idoso com 3 ou 4 partes: decisão compartilhada
+  x = cx({ nsa: 125, translPct: 30, pfAng: 15, dti: 1.5 }, { partes: '4' }, { idade: 74, demanda: 'alta', indep: 'independente' });   // V05a sem a TM
+  chk('0.23 B5 (V05a): 74 anos, 4 partes, ativa -> decisão compartilhada (âmbar), não verde', x.estado === 'decisao_compartilhada' && x.level === 'warn' && x.title.includes('artroplastia reversa'), diz(x));
+  chk('0.23 B5: a reversa aparece ao lado do não operatório, com Miquel 2024 e Hanisch 2026', op(x).startsWith('naoop,reversa') && C.opcoesConduta(x).find(o => o.id === 'reversa').linhas[0].id === 'R49' && fontes(x, 'R49').includes('Miquel 2024') && fontes(x, 'R49').includes('Hanisch 2026') && C.SRC.miquel24.u.includes('38548095') && C.SRC.hanisch26.u.includes('41768092'), op(x));
+  x = cx({ nsa: 160, translPct: 10, pfAng: 15, gtMm: 6, dti: 1.5 }, { partes: '3', fx_tm: true }, { idade: 74 });   // V05b
+  chk('0.23 B5 (V05b): 74 anos, 3 partes, valgo de 160°, TM de 6 mm -> decisão compartilhada', x.estado === 'decisao_compartilhada', diz(x));
+  x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '3' }, { idade: 82, demanda: 'baixa', indep: 'dependente' });
+  chk('0.23 B5: 82 anos, baixa demanda e dependente, 3 partes -> decisão compartilhada, com a ressalva a favor do não operatório', x.estado === 'decisao_compartilhada' && x.lead.includes('pesam a favor do não operatório'), diz(x));
+  x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '3' }, { idade: 45 });
+  chk('0.23 B5: abaixo de 60 anos, 3 partes sem desvio medido -> continua "não batem" (sem decisão compartilhada)', x.estado === 'nao_bate' && !x.fired.includes('R49'), diz(x));
+  x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '2' }, { idade: 74 });
+  chk('0.23 B5: 74 anos, 2 partes -> não operatório como padrão (verde)', x.estado === 'padrao' && !x.fired.includes('R49'), diz(x));
+  // B6. opções equivalentes fora do verde
+  const NOTA_VERDE = 'a primeira é a que a evidência apoia';
+  const vinh = [['V03a 72 anos, 85° e 60% (alerta)', cx({ nsa: 85, translPct: 60, pfAng: 15 }, { partes: '2' }, { idade: 72 }), 'alerta'],
+    ['70 anos, TM de 7,6 mm (limítrofe)', cx({ nsa: 135, translPct: 10, pfAng: 15, gtMm: 7.6 }, { partes: '2', fx_tm: true }, { idade: 70 }), 'limitrofe'],
+    ['74 anos, 4 partes (decisão compartilhada)', cx({ nsa: 125, translPct: 30, pfAng: 15 }, { partes: '4' }, { idade: 74 }), 'decisao_compartilhada'],
+    ['62 anos, 112° (varo relevante)', cx({ nsa: 112, translPct: 30, pfAng: 15 }, { partes: '2' }, { idade: 62 }), 'varo_relevante'],
+    ['75 anos, translação de 120% (exceção)', cx({ nsa: 135, translPct: 120, pfAng: 15 }, { partes: '2' }, { idade: 75 }), 'excecao_cirurgia'],
+    ['45 anos com desvio (discutir cirurgia)', cx({ nsa: 112, translPct: 55, pfAng: 15 }, { partes: '2' }, { idade: 45 }), 'discutir_cirurgia']];
+  for (const [nome, r, est] of vinh) {
+    const nota = C.opcoesNota(r);
+    chk('0.23 B6: ' + nome + ' -> opções equivalentes, sem "a primeira é a que a evidência apoia"', r.estado === est && C.opcoesConduta(r).length > 0 && !nota.includes(NOTA_VERDE) && nota.includes('equivalentes'), r.estado + ' | ' + nota);
+  }
+  chk('0.23 B6 (V03a): no alerta de 83,7% a reversa aparece na lista', op(vinh[0][1]).includes('reversa'), op(vinh[0][1]));
+  x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '2' }, { idade: 74 });
+  chk('0.23 B6: na caixa verde, a frase "a primeira é a que a evidência apoia" continua', C.opcoesNota(x).includes(NOTA_VERDE), C.opcoesNota(x));
+  chk('0.23 B6: sem lista (urgência ou dado faltando) a nota explica', C.opcoesNota(cx(BASE, { lux: 'anterior' }, { idade: 70 })).startsWith('Urgência') && C.opcoesNota(cx({}, {}, { idade: 70 })).includes('faltar'), 'ok');
+  // B7. head-split: TC antes de decidir
+  x = cx(BASE, { headsplit: 'suspeita', partes: '3' }, { idade: 55 });   // V08a
+  chk('0.23 B7 (V08a): 55 anos, head-split suspeito -> "Peça TC antes de decidir", sem lista de opções', x.estado === 'tc_antes' && x.level === 'warn' && x.fired.includes('R03') && C.opcoesConduta(x).length === 0 && C.SEM_SUGESTAO.includes('tc_antes'), diz(x));
+  x = cx(BASE, { headsplit: 'suspeita', partes: '4' }, { idade: 78, demanda: 'baixa' });   // V08b
+  chk('0.23 B7 (V08b): 78 anos, head-split -> TC antes de decidir', x.estado === 'tc_antes', diz(x));
+  { let verde = 0; for (const idade of [30, 59, 60, 62, 70, 90]) for (const m of [BASE, { nsa: 135, translPct: 5, pfAng: 10 }, {}]) for (const partes of [null, '1', '4']) { if (cx(m, { headsplit: 'suspeita', partes }, { idade }).level === 'ok') verde++; }
+    chk('0.23 B7: head-split suspeito nunca sai verde', verde === 0, verde); }
+  x = cx(BASE, { headsplit: 'suspeita', lux: 'posterior' }, { idade: 60 });
+  chk('0.23 B7: com fratura-luxação, a urgência vem antes da TC', x.estado === 'urgente', diz(x));
+}
+// --- 0.22: passo a passo (texto da interface; o comportamento foi conferido no navegador)
+{
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const fn = (nome, n) => { const i = ui.indexOf('function ' + nome + '('); return i < 0 ? '' : ui.slice(i, i + (n || 3000)); };
+  chk('guia: cinco passos, com "Passo N de 5", Voltar e Continuar de 52 px', html.includes('id="gPasso"') && ui.includes("'Passo ' + p + ' de 5'") && html.includes('id="gVoltar"') && html.includes('id="gContinuar"') && /\.btn\.g-grande\{min-height:52px/.test(html), '');
+  chk('guia: é o padrão, e "Modo completo" volta às abas (guardado em uprx-modo)', ui.includes("GUIA.on = localStorage.getItem('uprx-modo') !== 'completo'") && html.includes('id="gCompleto"') && html.includes('id="gVoltaGuia"'), '');
+  chk('guia: #treino e a lista de casos continuam fora do passo a passo', fn('guiaAtivo', 200).includes("t !== 'treino' && t !== 'casos'"), 'guiaAtivo');
+  chk('guia: refresh e go atualizam o passo a passo', fn('refresh', 600).includes('renderGuia()') && fn('go', 2000).includes('renderGuia()'), '');
+  chk('guia passo 1: abre com Fotografar AP e Escolher imagem; o exemplo virou link', html.includes('id="gCamAP"') && html.includes('id="gPickAP"') && html.includes('id="gExemplo"') && html.indexOf('id="gCamAP"') < html.indexOf('id="gExemplo"'), '');
+  chk('guia passo 1: continuar exige o AP, a posição do braço e a declaração', /if \(!fotoReal\('ap'\)\)[\s\S]{0,120}if \(!radio\('rot'\)\)[\s\S]{0,120}if \(!\$\('semId'\)\.checked\)/.test(fn('guiaFalta')), '');
+  chk('privacidade: a frase falsa saiu e o texto diz quando a imagem vai para o servidor (Cloudflare)', !html.includes('não é enviada') && html.includes('servidor do projeto (Cloudflare)') && fn('renderG1').includes('servidor do projeto (Cloudflare)'), '');
+  chk('guia passo 2: a IA roda sozinha só com código ou na página do Claude, depois da declaração, uma vez por foto', /podeIA && !ia && !IA\.rodando && \$\('semId'\)\.checked && GUIA\.iaTentada !== S\.im\.ap[^\n]*setTimeout\(sugere, 0\)/.test(fn('renderGLoc')) && fn('iaDisponivel', 200).includes("IA.modo === 'servidor' && !!IA.codigo && IA.iaOk"), '');
+  chk('guia passo 2: sem IA e sem marcação o app diz que não aponta o local (nada inventado)', fn('renderGLoc').includes('Sem a IA, o app não aponta onde está a fratura') && fn('renderG5', 4000).includes('o app não aponta o local'), '');
+  chk('guia passo 2: "Está certo", "Ajustar" e "Marcar eu mesmo", com um ponto por vez e sem os cantos', html.includes('id="gCerto"') && html.includes('id="gAjustar"') && html.includes('id="gMarcar"') && fn('proxGuia', 300).includes("LM[id].g !== 'quadro'"), '');
+  chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
+  chk('guia passo 3: "Não tenho perfil" desmarca o perfil e a trava de falta de perfil continua valendo', html.includes('id="gSemPF"') && ui.includes("if (GUIA.semPf) { $('v_y').checked = false;"), '');
+  chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
+  chk('guia passo 4: o essencial na tela e a cognição em "Mais dados"', /id="gMais"[\s\S]{0,200}name="cog"/.test(html) && html.indexOf('id="comorb"') < html.indexOf('id="gMais"'), '');
+  chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 6000).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
+  chk('rótulo velho "Rascunho 0.9" saiu', !html.includes('Rascunho 0.9'), '');
+  chk('caixa: falta da translação e varo não excluído aparecem como "Sem sugestão"; limítrofe como "Sugestão com ressalva"', (ui.match(/res\.estado === 'falta_translacao'/g) || []).length === 2 && ui.includes("'Sugestão com ressalva'"), '');
+  chk('fila: a recusa do servidor sem a declaração é definitiva e tem texto', /definitivos: \[[^\]]*'sem_declaracao'/.test(html) && html.includes("sem_declaracao: 'o servidor só aceita o caso com a declaração") && C.filaErro('sem_declaracao').definitivo === true, JSON.stringify(C.filaErro('sem_declaracao')));
+  chk('acessibilidade: botões do passo a passo com 44 px ou mais', /\.g-link\{[^}]*min-height:44px/.test(html) && /\.btn\.g-grande\{min-height:52px/.test(html), '');
+  // 0.23: passo 2 refeito (pontos -> caixa do traço -> Neer), um só avanço na marcação manual, "Responder Neer" no resultado
+  chk('0.23 C8: depois dos 11 pontos do AP, a próxima instrução é "Mostre onde está o traço", com os chips dentro do quadro e "Não vejo traço"', html.includes('id="gTracoBox"') && html.includes('>Mostre onde está o traço<') && html.includes('id="gTracos"') && html.includes('id="gSemTraco"') && fn('gFase', 600).includes("if (!bx && !GUIA.semTraco) return 'traco';") && fn('renderPrompt', 3000).includes("'Mostre onde está o traço'") && fn('renderGLoc', 6000).includes('data-greg'), '');
+  chk('0.23 C8: sem a caixa ou "Não vejo traço", o Continuar fica bloqueado', /if \(fz === 'traco'\) return 'Mostre onde está o traço/.test(fn('guiaFalta', 2000)), '');
+  chk('0.23 C8: no passo a passo, os cantos do filme saem da sequência de pontos', fn('nextPending', 600).includes("LM[q].g !== 'quadro'"), '');
+  chk('0.23 C9: o Neer vem depois da caixa, pré-sugerido pelas caixas e obrigatório', fn('neerSugerido', 300).includes("r.t !== 'hs'") && /return radio\('partes'\) \? '' : 'Responda as partes de Neer\.'/.test(fn('guiaFalta', 2000)) && html.includes('id="gNeerSug"') && fn('renderGLoc', 6000).includes("$('gNeerBox').hidden = !(fz === 'neer'"), '');
+  chk('0.23 C9: no resultado, botão "Responder Neer" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && !ui.includes('responda no passo 2') && ui.includes("GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);") && ui.includes("if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }") && ui.includes("'Voltar ao resultado'"), '');
+  chk('0.23 C10: na marcação manual não há "Pronto" nem "Está certo" (só para a IA)', fn('renderGLoc', 6000).includes("$('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia;") && fn('renderGLoc', 6000).includes("$('gPronto').hidden = GUIA.loc !== 'ajuste';"), '');
+  chk('0.23 C11: sem IA e sem marcação, o botão principal é "Marcar os pontos" e "Seguir sem medir" é link', html.includes('class="g-link" id="gSemMedir"') && ui.includes("marcarPrim ? 'Marcar os pontos'") && ui.includes("$('gSemMedir').addEventListener('click', function () { guiaVai(3, 'fotos'); });"), '');
+  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 6000).includes('C.opcoesNota(res, ops)') && !fn('renderG5', 6000).includes("'Em ordem: a primeira"), '');
+  chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 6000).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 6000).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
+  chk('0.23 D: bandeiras vermelhas no passo 1; passo 3 sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gp1"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="gp3a"') && !ui.includes("'Opcionais.") && ui.includes('Responda os dois'), '');
+  chk('caixas: uma cor por traço e o nome sempre visível no passo a passo', ui.includes("REGCORES = { cc: '#ff6b5e', tm: '#ffc857'") && fn('paintReg', 600).includes('REGCORES[r.t], gu'), '');
+}
 // --- 0.21: ângulo com sinal, checagem do círculo, escala, dobradiça em dois componentes e resolução no osso (AC-2, PT-1, PT-faltou-1 e 2, FOTO-faltou-2)
 {
   const linha = (m, k, f) => C.interpret(m, C.T, f || {}).find(x => x.key === k);
   const troca = (p, a, b) => { const o = Object.assign({}, p); o[a] = p[b]; o[b] = p[a]; return o; };
   const inverte = (p) => troca(troca(troca(troca(p, 'P1', 'X1'), 'P2', 'X4'), 'X2', 'X2'), 'X3', 'X3');   // diáfise marcada de cabeça para baixo: X1 e X4 acima de P1 e P2
-  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({ v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false }, f), c: Object.assign({ idade: null }, c) });
+  const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({ v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, partes: '1' }, f), c: Object.assign({ idade: null }, c) });
   for (const mir of [false, true]) {
     const lado = mir ? ' (esquerdo)' : ' (direito)';
     for (const th of [185, 190, 200]) {
@@ -608,7 +866,7 @@ try {
 }
 // --- 0.21 (WP3): posição do braço no AP e intervalo de marcação (AC-faltou-2, AC-5 item 3, AC-6 / PT-4 item 1)
 {
-  const FX = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, partes: '1' };
+  const FX = { v_ap: true, v_y: false, v_ax: true, lux: 'nao', headsplit: 'nao', fx_tm: false, partes: '1' };   // 0.22: axilar em vez do perfil, para o perfil não marcado não entrar nestes testes
   const cx = (m, f, c) => C.evaluate({ m, f: Object.assign({}, FX, f), c: Object.assign({ idade: null }, c) });
   const diz = (x) => x.estado + ' / ' + x.level + ' / ' + x.title + ' / ' + x.desvio.join(',');
   const txt = (x, id) => (x.items.find(i => i.id === id) || { text: '' }).text;
@@ -627,17 +885,20 @@ try {
     x = cx({ nsa: 128, translPct: 10 }, { rot }, { idade: 45 });
     chk('varo escondido: posição ' + (rot || 'em branco') + ' -> também não dá verde, e pede a posição', x.estado === 'varo_nao_excluido' && x.fired.includes('R24b') && x.lead.includes('não foi informada'), diz(x));
   }
+  x = cx({ nsa: 135, translPct: 10 }, { rot: 'neutra' }, { idade: 45 });
+  chk('135° em neutro, translação de 10% -> verde, como antes', x.estado === 'padrao' && x.fired.includes('R13c') && !x.fired.includes('R24') && !x.fired.includes('R24b'), diz(x));
   x = cx({ nsa: 128, translPct: 10 }, { rot: 'neutra' }, { idade: 45 });
-  chk('128° em neutro, translação de 10% -> verde, como antes', x.estado === 'padrao' && x.fired.includes('R13c') && !x.fired.includes('R24') && !x.fired.includes('R24b'), diz(x));
-  x = cx({ nsa: 128, translPct: 10 }, { rot: 'externa' }, { idade: 45 });
-  chk('128° em rotação externa -> verde (a faixa só vale para tipoia ou posição não informada)', x.estado === 'padrao', diz(x));
+  chk('128° em neutro -> limítrofe (0.22: a 8° do corte de 120°, dentro de ±12°), sem a faixa da tipoia', x.estado === 'limitrofe' && x.level === 'warn' && !x.fired.includes('R24') && x.limite.some(l => l.medida === 'nsa' && l.corte === 120), diz(x));
+  x = cx({ nsa: 135, translPct: 10 }, { rot: 'externa' }, { idade: 45 });
+  chk('135° em rotação externa -> verde (a faixa só vale para tipoia ou posição não informada)', x.estado === 'padrao', diz(x));
   x = cx({ nsa: 138, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
   const x139 = cx({ nsa: 139, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
-  chk('limite: 138° em tipoia (119 a 125°) cruza 120°; 139° (120 a 126°) não cruza', x.estado === 'varo_nao_excluido' && x139.estado === 'padrao', diz(x) + ' | ' + diz(x139));
+  const x152 = cx({ nsa: 152, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
+  chk('limite: 138° em tipoia (119 a 125°) cruza 120°; 139° (120 a 126°) não cruza, mas fica limítrofe; 152° (133 a 139°) é verde', x.estado === 'varo_nao_excluido' && x139.estado === 'limitrofe' && x152.estado === 'padrao', diz(x) + ' | ' + diz(x139) + ' | ' + diz(x152));
   x = cx({ nsa: 118, translPct: 10 }, { rot: 'interna' }, { idade: 45 });
   chk('varo medido em tipoia continua valendo: 118° -> discutir cirurgia', x.estado === 'discutir_cirurgia' && x.desvio.includes('varo'), diz(x));
-  x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 70 });
-  chk('a partir de 60 anos a caixa não muda pela posição do braço, e a faixa aparece no aviso', x.estado === 'padrao' && txt(x, 'R24').includes('109 a 115°'), diz(x) + ' | ' + txt(x, 'R24'));
+  x = cx({ nsa: 145, translPct: 10 }, { rot: 'interna' }, { idade: 70 });
+  chk('a partir de 60 anos, 145° em tipoia (126 a 132°) fica longe dos cortes da idade -> verde, e a faixa aparece no aviso', x.estado === 'padrao' && txt(x, 'R24').includes('126 a 132°'), diz(x) + ' | ' + txt(x, 'R24'));
   x = cx({ nsa: 128, translPct: 60 }, { rot: 'interna' }, { idade: 45 });
   chk('precedência: critério de cirurgia vem antes de "varo não excluído"', x.estado === 'discutir_cirurgia', diz(x));
   x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna', lux: 'nao_avaliavel' }, { idade: 45 });
@@ -647,7 +908,7 @@ try {
   chk('St. Gallen: "varo não excluído" não leva frase de divergência (a caixa não sugere conduta)', C.sgaLinha(cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 45 }), { via: '3', conduta: 'Osteossíntese com placa terço de tubo' }).diverge === false, 'ok');
   // valgo falso
   x = cx({ nsa: 151, translPct: 5 }, { rot: 'interna' }, { idade: 45 });
-  chk('valgo falso: 45 anos, 151° em tipoia, translação de 5% -> não vira "discutir cirurgia"', x.estado === 'padrao' && !x.desvio.includes('valgo') && !x.fired.includes('R13b') && x.fired.includes('R47'), diz(x));
+  chk('valgo falso: 45 anos, 151° em tipoia, translação de 5% -> não vira "discutir cirurgia" (0.22: fica limítrofe, 132° em neutro a 12° de 120°)', x.estado === 'limitrofe' && !x.desvio.includes('valgo') && !x.fired.includes('R13b') && x.fired.includes('R47'), diz(x));
   chk('valgo falso: a regra diz "em neutro seria cerca de 13° a menos"', txt(x, 'R47').includes('em neutro seria cerca de 13° a menos') && txt(x, 'R47').includes('132 a 138°'), txt(x, 'R47'));
   x = cx({ nsa: 155, translPct: 10 }, { rot: null }, { idade: 45 });
   chk('valgo sem a posição informada: 155° continua contando (dado ausente não tranquiliza)', x.estado === 'discutir_cirurgia' && x.desvio.includes('valgo') && !x.fired.includes('R47') && x.fired.includes('R24b'), diz(x));
@@ -828,10 +1089,10 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.21b?'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.23'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
-      chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21', b.apagados.join()); }
+      chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
     let a = monta(); a.loja.set('index.html', res('pagina-do-cache'));
     let ev = a.pede('https://site/app/', 'navigate');
     const antes = await corre(ev.resposta);
@@ -867,7 +1128,7 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.21', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.23', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
