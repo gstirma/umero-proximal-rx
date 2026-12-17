@@ -713,6 +713,17 @@ try {
   chk('0.23 B5: abaixo de 60 anos, 3 partes sem desvio medido -> continua "não batem" (sem decisão compartilhada)', x.estado === 'nao_bate' && !x.fired.includes('R49'), diz(x));
   x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '2' }, { idade: 74 });
   chk('0.23 B5: 74 anos, 2 partes -> não operatório como padrão (verde)', x.estado === 'padrao' && !x.fired.includes('R49'), diz(x));
+  // 0.24: AP inclinado com o ângulo medido não sai verde
+  { const inc = { h: 1.18, v: 1.02, max: 1.18 };
+    x = cx({ nsa: 130, translPct: 20, pfAng: 15, tiltAP: inc }, { partes: '2' }, { idade: 74 });
+    chk('0.24: 74 anos, 2 partes, AP inclinado 18% -> limítrofe pela foto, não verde', x.estado === 'limitrofe' && x.level === 'warn' && x.limite.some(l => l.medida === 'foto') && x.lead.includes('foto do AP está inclinada') && x.fired.includes('R28AP'), diz(x));
+    x = cx({ nsa: 130, translPct: 20, pfAng: 15, tiltAP: { h: 1.05, v: 1.02, max: 1.05 } }, { partes: '2' }, { idade: 74 });
+    chk('0.24: AP com 5% de diferença (abaixo de 10%) continua verde', x.estado === 'padrao', diz(x));
+    x = cx({ translPct: 20, pfAng: 15, tiltAP: inc }, { partes: '2' }, { idade: 74 });
+    chk('0.24: AP inclinado sem o ângulo medido não cria a ressalva da foto', !(x.limite || []).some(l => l.medida === 'foto'), diz(x));
+    x = cx({ nsa: 128, translPct: 20, pfAng: 15, gtMm: 1, tiltAP: inc }, { partes: '1' }, { idade: 45 });
+    chk('0.24: com medida na banda e foto inclinada, o texto geral do limítrofe continua', x.estado === 'limitrofe' && x.lead.includes('erro de medida') && x.limite.length >= 2, diz(x));
+    chk('0.24: R28 traz os números da simulação na BLAB', /3,6° \(até 8,5°\)/.test(x.items.find(i => i.id === 'R28AP').text), ''); }
   // B6. opções equivalentes fora do verde
   const NOTA_VERDE = 'a primeira é a que a evidência apoia';
   const vinh = [['V03a 72 anos, 85° e 60% (alerta)', cx({ nsa: 85, translPct: 60, pfAng: 15 }, { partes: '2' }, { idade: 72 }), 'alerta'],
@@ -1089,7 +1100,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.23b?'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.24'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1128,7 +1139,7 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.23', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.24', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

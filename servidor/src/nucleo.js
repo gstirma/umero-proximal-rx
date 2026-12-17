@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.23';
+  var VERSAO = '0.24';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -466,7 +466,7 @@ var Core = (function () {
     if (f.mec && !f.v_ax) add('R25', 'img', TX25, 'Regra de segurança');
     if ((f.partes === '3' || f.partes === '4' || f.fx_ca) && f.headsplit !== 'suspeita') add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
     [['AP', m.tiltAP], ['perfil', m.tiltPF], ['axilar', m.tiltAX]].forEach(function (t) {
-      if (t[1] && t[1].max > th.inclinacao) add('R28' + t[0], 'img', 'A foto do ' + t[0] + ' está inclinada: os lados opostos do quadro diferem ' + fmt((t[1].max - 1) * 100, 0) + '%. Refaça de frente para a tela. Em simulação, 10° de inclinação somam cerca de 2° de erro no ângulo.', 'Limiar de trabalho', [SRC.fotoinc]);
+      if (t[1] && t[1].max > th.inclinacao) add('R28' + t[0], 'img', 'A foto do ' + t[0] + ' está inclinada: os lados opostos do quadro diferem ' + fmt((t[1].max - 1) * 100, 0) + '%. Refaça de frente para a tela. Em simulação com 64 radiografias (pontos da base BLAB), 10° de inclinação mudaram o ângulo cervicodiafisário em 1,7° em média e 20°, em 3,6° (até 8,5°); de lado a foto empurra para o varo, e de cima esconde o varo.', 'Limiar de trabalho', [SRC.fotoinc]);
     });
     if (escRuim) add('R44', 'img', 'Confira H1 a H3: a escala parece errada (' + escalaMotivo(m) + '). As medidas em milímetros do AP ficam fora das regras até a conferência.', 'Limiar de trabalho');
     if (has(m.mmPerPx) && m.mmPerPx > th.mmPorPx) add('R45', 'img', 'Radiografia pequena na foto: amplie no visor e aproxime; medidas em milímetros pouco confiáveis. A escala está em ' + fmt(m.mmPerPx, 2) + ' mm por pixel, e 2 px de erro de marcação valem ' + fmt(2 * m.mmPerPx) + ' mm.', 'Limiar de trabalho');
@@ -653,6 +653,11 @@ var Core = (function () {
       if (temTr && tr >= th.translDesvio - E.translacaoPct) lim('nsa', NOME_ANG, angEf, th.hsaRuim, E.anguloGraus, '°', 0);
       if (has(angEf) && angEf <= th.hsaRuim + E.anguloGraus) lim('transl', 'Translação', temTr ? tr : null, th.translDesvio, E.translacaoPct, '%', 0);
     }
+    /* 0.24: AP inclinado (cantos do filme marcados, lados opostos diferindo mais de 10%) com o ângulo medido: a caixa não sai verde.
+       Simulação na base BLAB (64 AP): a 20° de inclinação o ângulo muda 3,6° em média e até 8,5°, e 4 radiografias cruzam o corte de varo. */
+    if (m.tiltAP && m.tiltAP.max > th.inclinacao && has(m.nsa)) limite.push({ medida: 'foto', valor: m.tiltAP.max, corte: th.inclinacao, banda: 0,
+      texto: 'Foto do AP inclinada (lados opostos do quadro diferindo ' + fmt((m.tiltAP.max - 1) * 100, 0) + '%): a inclinação muda o ângulo cervicodiafisário (3,6° em média a 20°, até 8,5°). Refaça a foto de frente para a tela.' });
+    var soFoto = limite.length > 0 && limite.every(function (l) { return l.medida === 'foto'; });
     var level, title, lead, estado;
     if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.';
       /* 0.23: o que fazer na fratura-luxação vai na própria caixa (reduzir ou não no PS) */
@@ -680,7 +685,7 @@ var Core = (function () {
     else if (age < th.idadeECR && varoNaoExcl) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
     else if (cortesVaro60.length) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
     else if (semAngTipoia) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (f.rot === 'interna' ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + ', e o ângulo cervicodiafisário não foi medido. Nesse filme o ângulo aparece 13 a 19° maior que em neutro, e o varo passa despercebido. Marque a cabeça (H1 a H3) e a diáfise, ou repita o AP em neutro: o rascunho não sugere tratamento não operatório sem excluir o varo.'; }
-    else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
+    else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = soFoto ? 'Sem essa ressalva, a sugestão seria tratamento não operatório como padrão. Mas a foto do AP está inclinada, e a inclinação muda o ângulo o bastante para trocar a sugestão. Refaça a foto de frente para a tela e marque de novo.' : 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
     else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.'; }
 
     return { estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),

@@ -3,7 +3,7 @@
 // ou falha, o app abre do cache e a resposta da rede, quando chegar, atualiza o cache para a próxima abertura.
 // Demais arquivos (ícones, fontes): cache primeiro, com atualização em segundo plano. O servidor do projeto (/api/) nunca passa pelo cache.
 // O nome do cache leva a versão do app: ao publicar versão nova, troque aqui, e o cache antigo é apagado na ativação.
-const CACHE = 'uprx-0.23b';  // 0.23b: guia sem os cantos do filme no perfil e no axilar. 0.23: travas clínicas (fratura-luxação, alerta vascular, dados mínimos) e passo 2 refeito
+const CACHE = 'uprx-0.24';  // 0.24: aviso de brilho e enquadramento antes da foto; AP inclinado não sai verde. 0.23b: guia sem os cantos do filme no perfil e no axilar. 0.23: travas clínicas (fratura-luxação, alerta vascular, dados mínimos) e passo 2 refeito
 const LIMITE_MS = 3000;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
