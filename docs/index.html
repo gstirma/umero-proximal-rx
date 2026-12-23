@@ -129,6 +129,9 @@ input.toque,select.toque{min-height:44px}
 .seg label{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
 .seg input:checked+label{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
 .seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+.seg input:disabled+label{opacity:.65;cursor:default}
+.estudo{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.estudo .lbl{margin:8px 0 4px}
 .checks{display:flex;flex-direction:column;gap:6px}
 .checks label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
 .checks input{margin-top:3px;accent-color:var(--accent)}
@@ -646,6 +649,37 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
               </div>
             </fieldset>
           </details>
+          <fieldset class="field estudo" id="estudoAntes">
+            <legend>Para o estudo: a sua leitura antes de ver a caixa (opcional)</legend>
+            <label class="lbl" for="nivel">Seu nível</label>
+            <select id="nivel">
+              <option value="">Não informar</option>
+              <option value="R1">R1</option>
+              <option value="R2">R2</option>
+              <option value="R3">R3</option>
+              <option value="R4">R4 ou fellow</option>
+              <option value="ombro">Cirurgião de ombro</option>
+              <option value="ortopedista">Ortopedista</option>
+              <option value="outro">Outro</option>
+            </select>
+            <p class="lbl" id="antesCondL">Que conduta você indicaria?</p>
+            <div class="seg toque" role="radiogroup" aria-labelledby="antesCondL">
+              <input type="radio" name="antesCond" id="antesCond_no" value="nao_operatorio"><label for="antesCond_no">Não operatório</label>
+              <input type="radio" name="antesCond" id="antesCond_fx" value="fixacao"><label for="antesCond_fx">Placa ou haste</label>
+              <input type="radio" name="antesCond" id="antesCond_hemi" value="hemiartroplastia"><label for="antesCond_hemi">Hemiartroplastia</label>
+              <input type="radio" name="antesCond" id="antesCond_rev" value="reversa"><label for="antesCond_rev">Reversa</label>
+              <input type="radio" name="antesCond" id="antesCond_ns" value="nao_sei"><label for="antesCond_ns">Não sei</label>
+            </div>
+            <p class="lbl" id="antesCertL">Sua certeza (1 = nenhuma, 5 = total)</p>
+            <div class="seg toque" role="radiogroup" aria-labelledby="antesCertL">
+              <input type="radio" name="antesCert" id="antesCert_1" value="1"><label for="antesCert_1">1</label>
+              <input type="radio" name="antesCert" id="antesCert_2" value="2"><label for="antesCert_2">2</label>
+              <input type="radio" name="antesCert" id="antesCert_3" value="3"><label for="antesCert_3">3</label>
+              <input type="radio" name="antesCert" id="antesCert_4" value="4"><label for="antesCert_4">4</label>
+              <input type="radio" name="antesCert" id="antesCert_5" value="5"><label for="antesCert_5">5</label>
+            </div>
+            <small id="antesNota">Fica travada quando o resultado abre, para comparar a sua leitura antes e depois da sugestão.</small>
+          </fieldset>
           <div class="row c-so"><button class="btn primary" type="button" data-go="resultado">Ver resultado</button></div>
         </form>
       </div>
@@ -661,6 +695,8 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
             <p class="g-neer" id="gNeer"></p>
             <div class="row"><button class="btn toque" id="gNeerIr" type="button" hidden>Responder Neer</button></div>
             <ul class="g-medidas" id="gMedidas"></ul>
+            <p class="hint" id="gDuplaNota" hidden></p>
+            <div class="row"><button class="btn toque" id="gDupla" type="button" hidden>Marcar de novo a cabeça e a diáfise</button></div>
           </section>
           <section aria-labelledby="gCondT">
             <h3 id="gCondT">Conduta sugerida pela literatura</h3>
@@ -719,6 +755,18 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
               </select>
               <small>A conduta que o serviço adotou, não a sugestão do rascunho.</small>
             </div>
+            <fieldset class="field estudo" id="estudoDepois">
+              <legend>Para o estudo: sua certeza depois de ver a caixa (opcional)</legend>
+              <p class="hint" id="antesResumo"></p>
+              <div class="seg toque" role="radiogroup" aria-label="Certeza depois de ver a caixa, de 1 a 5">
+                <input type="radio" name="depCert" id="depCert_1" value="1"><label for="depCert_1">1</label>
+                <input type="radio" name="depCert" id="depCert_2" value="2"><label for="depCert_2">2</label>
+                <input type="radio" name="depCert" id="depCert_3" value="3"><label for="depCert_3">3</label>
+                <input type="radio" name="depCert" id="depCert_4" value="4"><label for="depCert_4">4</label>
+                <input type="radio" name="depCert" id="depCert_5" value="5"><label for="depCert_5">5</label>
+              </div>
+              <small>Com a certeza de antes, mostra quanto a sugestão mudou a sua leitura.</small>
+            </fieldset>
             <div class="field">
               <label class="lbl" for="obs">Observação (opcional)</label>
               <input type="text" id="obs" class="wide" maxlength="200" autocomplete="off">
@@ -879,7 +927,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.24';
+  var VERSAO = '0.25';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -967,11 +1015,25 @@ var Core = (function () {
      tipoia, ou sem a posição informada, o app mostra a faixa equivalente em neutro (13 a 19° a menos). Limiar de trabalho; não há fórmula publicada. */
   var ROT = { min: 13, max: 19 };
   /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
-     ângulo cervicodiafisário: limites de concordância de ±12° (dados do BLAB de Genebra, informados pelo responsável; a fonte ainda não está
-     na lista de evidências). Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     ângulo cervicodiafisário: limites de concordância de ±12°. Fonte (0.25): base BLAB de Genebra (Zenodo 25039697, 33 fraturas de 3 ou 4 partes,
+     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026: ICC 0,96; entre pares de observadores, diferença de até 17°;
+     o mesmo observador, remarcando, de −6,2° a +4,8°. Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
      no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
      Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
   var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
+  /* 0.25: marcação dupla. A cabeça (H1–H3) e a diáfise (P1, P2, X1, X4) dão o ângulo; marcadas duas vezes, o app usa o ponto médio de cada par
+     (a média de duas marcações reduz o erro de marcação por um fator de cerca de 1/√2). O ângulo não depende da escala. */
+  var DUPLA_IDS = ['H1', 'H2', 'H3', 'P1', 'P2', 'X1', 'X4'];
+  function mediaPontos(a, b, ids) { var o = {}; (ids || DUPLA_IDS).forEach(function (id) { if (a && b && a[id] && b[id]) o[id] = { x: (a[id].x + b[id].x) / 2, y: (a[id].y + b[id].y) / 2 }; }); return o; }
+  function marcacaoDupla(p1, p2) {
+    var pm = Object.assign({}, p2, mediaPontos(p1, p2)), n1 = computeMeasures(p1).nsa, n2 = computeMeasures(p2).nsa, nm = computeMeasures(pm).nsa;
+    var dif = has(n1) && has(n2) ? Math.abs(n1 - n2) : null;
+    return { nsa1: has(n1) ? n1 : null, nsa2: has(n2) ? n2 : null, nsaMedia: has(nm) ? nm : null, diferenca: dif, acimaDoErro: dif !== null && dif > ERRO_MED.anguloGraus, pontos: pm };
+  }
+  /* 0.25: estudo com residentes. Segundos entre dois carimbos ISO (null se faltar um ou se a ordem estiver trocada). */
+  function segundosEntre(a, b) { var x = Date.parse(a), y = Date.parse(b); return (isNaN(x) || isNaN(y) || y < x) ? null : Math.round((y - x) / 1000); }
+  var NIVEIS = ['R1', 'R2', 'R3', 'R4', 'ombro', 'ortopedista', 'outro'];
+  var CONDUTA_ANTES = ['nao_operatorio', 'fixacao', 'hemiartroplastia', 'reversa', 'nao_sei'];
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -1085,6 +1147,7 @@ var Core = (function () {
     hoskins: { n: 'Hoskins & Haase 2026', u: 'https://doi.org/10.1016/j.injury.2026.113748' },
     nice: { n: 'NICE NG38', u: 'https://www.nice.org.uk/guidance/ng38/chapter/recommendations' },
     fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' },
+    blab: { n: 'BLAB, Genebra 2026', u: 'https://zenodo.org/records/25039697' },
     green22: { n: 'Green 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/34648967/' },
     mackenzie21: { n: 'Mackenzie 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/33755550/' },
     robinson19: { n: 'Robinson 2019', u: 'https://pubmed.ncbi.nlm.nih.gov/31800426/' },
@@ -1790,6 +1853,7 @@ var Core = (function () {
   }
 
   var EVID = [
+    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana. Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,96 entre observadores, mas a diferença entre dois deles chegou a 17°; o mesmo observador, remarcando, variou de −6,2° a +4,8°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
     { n: 'PROFHER 2015, com 5 anos', u: SRC.profher.u, quem: '250 pacientes de 32 hospitais britânicos, fratura desviada com colo cirúrgico. Cirurgia contra não operatório.', achado: 'Oxford Shoulder Score em 2 anos: 39,07 contra 38,32. Sem diferença em complicações, reoperações ou mortalidade, e nada mudou em 5 anos.' },
     { n: 'Cochrane 2022', u: SRC.cochrane.u, quem: '10 ensaios, 717 participantes, 66% com 3 ou 4 partes. Cirurgia contra não operatório.', achado: 'Certeza alta ou moderada de que a cirurgia não é melhor em 1 e 2 anos e pode aumentar reoperações. Evidência insuficiente abaixo de 60 anos, em trauma de alta energia, tuberosidade isolada e fratura-luxação.' },
     { n: 'NITEP 2023', u: SRC.nitep.u, quem: '160 pacientes a partir de 60 anos, 3 ou 4 partes. Não operatório, placa ou hemiartroplastia.', achado: 'DASH em 2 anos sem diferença. Complicações de 5,8%, 45% e 10%; 22% de revisão na placa.' },
@@ -2304,7 +2368,7 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -2320,7 +2384,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var cv = $('cv'), wrap = $('viewer'), guide = $('guide');
   var S = { sample: true, cur: 'ap', im: { ap: null, pf: null, ax: null }, pts: {}, skipped: {}, active: null,
     cw: 0, ch: 0, dpr: 1, loupe: null, ghost: null, hist: [], m: {}, res: null,
-    reg: [], regMode: null, caseId: null, criado: null, exportado: null, salvoJson: null, salvoEm: null, mini: null, sug: {}, ia: {}, nuvemIds: {}, iaCampos: {}, confirmar: [], escala: { origem: 'sexo', antigoMm: null }, esc: null, fila: null };   /* fila: a marca de envio do rascunho deste caso (ver Core.filaMarca); escala.origem: 'sexo', 'visor' ou 'antigo' (caso salvo antes da 0.21); esc: a escala em uso; iaCampos: achados que a IA preencheu e o médico ainda não tocou; confirmar: luxação ou head-split de caso antigo, a confirmar */
+    reg: [], regMode: null, caseId: null, criado: null, exportado: null, salvoJson: null, salvoEm: null, mini: null, sug: {}, ia: {}, nuvemIds: {}, iaCampos: {}, confirmar: [], escala: { origem: 'sexo', antigoMm: null }, esc: null, fila: null, estudo: { tempos: {}, antes: null, dupla: null, nivel: null }, duplaPend: null, estudoPausa: false };   /* fila: a marca de envio do rascunho deste caso (ver Core.filaMarca); escala.origem: 'sexo', 'visor' ou 'antigo' (caso salvo antes da 0.21); esc: a escala em uso; iaCampos: achados que a IA preencheu e o médico ainda não tocou; confirmar: luxação ou head-split de caso antigo, a confirmar */
   function I() { return S.im[S.cur]; }
 
   function el(tag, attrs) {
@@ -2501,6 +2565,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
   function fillForms(sample) {
     $('fAchados').reset(); $('fPaciente').reset(); $('fBanco').reset(); $('caso').value = ''; $('semId').checked = false;
+    try { var nv = localStorage.getItem('uprx-nivel'); if (nv && C.NIVEIS.indexOf(nv) >= 0) $('nivel').value = nv; } catch (e) {}
     if (sample) {
       setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('v_ax').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
       setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
@@ -2918,7 +2983,74 @@ if (typeof module !== 'undefined') module.exports = Core;
       regioes: C.regioesSaida(S.reg), banco: readB(), conferido: $('conferido').checked,
       achadosIA: Object.keys(S.iaCampos).sort(), pontosSugeridos: Object.keys(S.sug).filter(function (k) { return !!S.pts[k]; }).sort(), sugestaoIA: Object.keys(S.ia).length ? S.ia : null, semIdentificacao: $('semId').checked,
       sugestao: res.title, estadoCaixa: res.estado, regrasDisparadas: res.fired,
-      stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta, diverge: !!(S.sgaL && S.sgaL.diverge) } : null };
+      stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta, diverge: !!(S.sgaL && S.sgaL.diverge) } : null,
+      estudo: estudoSaida() };
+  }
+  /* 0.25: o que o estudo com residentes precisa por caso: nível do leitor, hora de cada passo, leitura e certeza antes da caixa (travadas ao abrir o resultado),
+     certeza depois e a marcação dupla. Nada identifica o paciente. */
+  function estudoSaida() {
+    var E = S.estudo || {}, t = E.tempos || {}, dc = radio('depCert');
+    return { nivelLeitor: E.nivel || $('nivel').value || null, tempos: Object.keys(t).length ? t : null,
+      segundosAteResultado: C.segundosEntre(t.foto, t.resultado), leituraAntes: E.antes || null,
+      certezaDepois: dc ? parseInt(dc, 10) : null, marcacaoDupla: E.dupla || null, legado: E.legado === true || undefined };
+  }
+  function marcaTempo(k) { var t = S.estudo.tempos; if (!t[k]) t[k] = new Date().toISOString(); }
+  function travaAntes() {
+    if (S.estudo.antes) return;
+    var c = radio('antesCert');
+    S.estudo.nivel = $('nivel').value || null;
+    S.estudo.antes = { conduta: radio('antesCond'), certeza: c ? parseInt(c, 10) : null, partes: radio('partes'), luxacao: $('lux').value || null, headSplit: radio('hs'),
+      iaUsada: Object.keys(S.ia).length > 0, hora: new Date().toISOString() };
+  }
+  /* carimbos de hora: foto do AP, entrada em cada passo e primeira vez que o resultado aparece (aí a leitura de antes trava) */
+  function estudoTick() {
+    if (!S.estudo || S.estudoPausa || S.estudo.legado || S.sample || !S.im.ap) return;
+    marcaTempo('foto');
+    var noRes;
+    if (typeof GUIA !== 'undefined' && guiaAtivo()) { if (GUIA.passo > 1 && GUIA.passo < 5) marcaTempo('passo' + GUIA.passo); noRes = GUIA.passo === 5; }
+    else noRes = $('work').getAttribute('data-tab') === 'resultado';
+    if (noRes) { marcaTempo('resultado'); travaAntes(); }
+  }
+  function renderEstudo() {
+    var A = S.estudo && S.estudo.antes, trava = !!A;
+    if (trava) { setRadio('antesCond', A.conduta); setRadio('antesCert', A.certeza ? String(A.certeza) : null); if (S.estudo.nivel) $('nivel').value = S.estudo.nivel; }
+    Array.prototype.forEach.call(document.querySelectorAll('#estudoAntes input, #estudoAntes select'), function (n) { n.disabled = trava; });
+    var hm = function (iso) { var d = new Date(iso); return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+    $('antesNota').textContent = trava ? 'Travada às ' + hm(A.hora) + ', quando o resultado abriu. Para refazer, comece um caso novo.' : 'Fica travada quando o resultado abre, para comparar a sua leitura antes e depois da sugestão.';
+    var NC = { nao_operatorio: 'não operatório', fixacao: 'placa ou haste', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', nao_sei: 'não sabia' };
+    $('antesResumo').textContent = trava ? ('Sua leitura antes da caixa: ' + (A.conduta ? NC[A.conduta] : 'conduta não respondida') + (A.certeza ? ', certeza ' + A.certeza : '') + '.') : 'A leitura de antes fica no passo do paciente, antes de abrir o resultado.';
+  }
+  /* 0.25: marcação dupla da cabeça e da diáfise. Fecha quando nenhum dos 7 pontos está pendente, ou quando o médico sai do passo 2. */
+  function duplaFecha() {
+    var D = S.duplaPend; if (!D) return false;
+    var pend = C.DUPLA_IDS.some(function (id) { return !S.pts[id] && !S.skipped[id]; });
+    var noPasso2 = typeof GUIA !== 'undefined' && guiaAtivo() && GUIA.passo === 2;
+    if (pend && (noPasso2 || !guiaAtivo())) return false;
+    var completa = C.DUPLA_IDS.every(function (id) { return !!S.pts[id]; });
+    var igual = completa && C.DUPLA_IDS.every(function (id) { return S.pts[id].x === D.primeira[id].x && S.pts[id].y === D.primeira[id].y; });
+    S.duplaPend = null;
+    if (!completa || igual) {
+      C.DUPLA_IDS.forEach(function (id) { if (!S.pts[id] || S.skipped[id]) { S.pts[id] = D.primeira[id]; delete S.skipped[id]; } });
+      S.duplaAviso = igual ? '' : 'A segunda marcação ficou incompleta: voltei aos pontos da primeira.';
+      return true;
+    }
+    var p1 = Object.assign({}, S.pts, D.primeira), r = C.marcacaoDupla(p1, S.pts);
+    C.DUPLA_IDS.forEach(function (id) { if (r.pontos[id]) S.pts[id] = r.pontos[id]; });
+    S.estudo.dupla = { nsa1: r.nsa1 === null ? null : round(r.nsa1, 1), nsa2: r.nsa2 === null ? null : round(r.nsa2, 1), nsaMedia: r.nsaMedia === null ? null : round(r.nsaMedia, 1),
+      diferenca: r.diferenca === null ? null : round(r.diferenca, 1), acimaDoErro: r.acimaDoErro, pontos: C.DUPLA_IDS.slice(), hora: new Date().toISOString() };
+    S.duplaAviso = '';
+    return true;
+  }
+  function duplaComeca() {
+    if (!S.im.ap || S.sample || S.duplaPend) return;
+    var prim = {}; if (!C.DUPLA_IDS.every(function (id) { if (S.pts[id]) prim[id] = { x: S.pts[id].x, y: S.pts[id].y }; return !!S.pts[id]; })) return;
+    pushHist();
+    S.duplaPend = { primeira: prim };
+    C.DUPLA_IDS.forEach(function (id) { delete S.pts[id]; delete S.sug[id]; });
+    if (guiaAtivo()) { GUIA.voltaRes = true; guiaVai(2); GUIA.loc = 'manual'; }
+    else go('pontos');
+    if (S.cur !== 'ap') setView('ap');
+    S.active = 'H1'; mostra('pts'); refresh();
   }
   function summaryText() {
     var rows = C.interpret(S.m, C.T, readF()), res = S.res, parts = rows.filter(function (r) { return r.status !== 'na'; }).map(function (r) { return r.label + ' ' + r.value; });
@@ -2943,9 +3075,10 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   function renderRot() { setRadio('rotFoto', radio('rot')); $('rotFotoBox').hidden = S.cur !== 'ap'; }
   function refresh() {
+    duplaFecha(); estudoTick();
     S.m = medir(); S.m.ic = C.incerteza(S.pts, { headDiameterMm: S.esc.diametroMm, tolMm: S.esc.tolMm });   /* intervalo de marcação: 500 sorteios, só aqui (não durante o arraste) */
     renderRot(); renderProx();
-    renderEscala(); renderPrompt(); renderList(); renderReg(); renderIaCampos(); var rows = renderReadout(); renderQuality(); renderResult(rows); renderGuia(); paintGuide(); draw(); scheduleSave();
+    renderEscala(); renderPrompt(); renderList(); renderReg(); renderIaCampos(); var rows = renderReadout(); renderQuality(); renderResult(rows); renderEstudo(); renderGuia(); paintGuide(); draw(); scheduleSave();
   }
   var adjTimer = 0;
   function onAdj() {
@@ -3054,6 +3187,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     } catch (e) {}
     if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
+    if (duplaFecha()) { refresh(); } else { estudoTick(); renderEstudo(); }
     renderGuia();
     if (tab === 'pontos' || guiaAtivo()) requestAnimationFrame(resize);
   }
@@ -3082,6 +3216,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     refresh(); if (S.regMode && window.matchMedia('(max-width:899px)').matches) wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
   $('semId').addEventListener('change', function () { refresh(); });
+  $('nivel').addEventListener('change', function () { try { localStorage.setItem('uprx-nivel', $('nivel').value); } catch (e) {} });
+  $('gDupla').addEventListener('click', duplaComeca);
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
   var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
@@ -3333,7 +3469,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- casos guardados neste aparelho (IndexedDB) ---------- */
   var DB = null, dbErr = null, VS = ['ap', 'pf', 'ax'], VN = { ap: 'ap', pf: 'perfil', ax: 'axilar' };
-  function zeraCaso() { S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; S.sug = {}; S.ia = {}; S.nuvemIds = {}; S.iaCampos = {}; S.confirmar = []; S.fila = null; }
+  function zeraCaso() { S.estudo = { tempos: {}, antes: null, dupla: null, nivel: null }; S.duplaPend = null; S.estudoPausa = false; S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; S.sug = {}; S.ia = {}; S.nuvemIds = {}; S.iaCampos = {}; S.confirmar = []; S.fila = null; }
   function readB() { return { sexo: radio('sexo'), conduta: $('conduta').value || null, obs: ($('obs').value || '').trim().slice(0, 200) || null }; }
   function dbOpen() {
     if (DB) return Promise.resolve(DB);
@@ -3680,6 +3816,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function limpaCod(v) { return typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) : ''; }
   function loadData(d, imgs, meta) {
     d = (d && typeof d === 'object') ? d : {};
+    S.estudoPausa = true; S.duplaPend = null; S.duplaAviso = '';
+    S.estudo = estudoEntrada(d.estudo);
     var tem = {}, fl = (meta.fila && typeof meta.fila === 'object') ? meta.fila : null; VS.forEach(function (v) { tem[v] = typeof imgs[v] === 'string'; });
     var vs = C.vistasDoCaso(d, tem);   /* incidência cuja foto foi desfeita (0.21 em diante) não volta */
     if (!vs.length) return Promise.reject(new Error('caso sem imagem'));
@@ -3709,6 +3847,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.iaCampos = {}; (Array.isArray(d.achadosIA) ? d.achadosIA : []).forEach(function (k) { if (C.IA_CAMPOS.indexOf(k) >= 0) S.iaCampos[k] = true; });
       S.confirmar = C.iaConfirmar(d);
       fillForms(false); writeF(d.achados); writeC(d.paciente); writeB(d.banco);
+      if (d.estudo && typeof d.estudo === 'object' && [1, 2, 3, 4, 5].indexOf(d.estudo.certezaDepois) >= 0) setRadio('depCert', String(d.estudo.certezaDepois));
       if (!radio('sexo') && d.paciente && typeof d.paciente === 'object' && (d.paciente.sexo === 'F' || d.paciente.sexo === 'M')) setRadio('sexo', d.paciente.sexo);   /* arquivos antigos traziam o sexo em paciente */
       $('semId').checked = d.semIdentificacao === true || meta.daNuvem === true;
       $('caso').value = limpaCod(meta.codigo || d.caso);
@@ -3732,7 +3871,15 @@ if (typeof module !== 'undefined') module.exports = Core;
       var doAparelho = !remoto() || r.local === true;
       return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem,
         daNuvem: remoto() && !doAparelho, local: doAparelho, fila: doAparelho ? r.rec.fila : (r.fila || null) });
-    }).then(function () { filaLimpa(); GUIA.loc = null; GUIA.detalhes = false; GUIA.passo = passoDoCaso(); });
+    }).then(function () { filaLimpa(); GUIA.loc = null; GUIA.detalhes = false; GUIA.passo = passoDoCaso(); S.estudoPausa = false; }, function (e) { S.estudoPausa = false; throw e; });
+  }
+  /* caso salvo antes da 0.25 não tem tempos: fica marcado como legado e não ganha carimbos de hora falsos ao ser reaberto */
+  function estudoEntrada(e) {
+    if (!e || typeof e !== 'object') return { tempos: {}, antes: null, dupla: null, nivel: null, legado: true };
+    var t = {}, tp = (e.tempos && typeof e.tempos === 'object') ? e.tempos : {};
+    ['foto', 'passo2', 'passo3', 'passo4', 'resultado'].forEach(function (k) { if (typeof tp[k] === 'string' && !isNaN(Date.parse(tp[k]))) t[k] = tp[k]; });
+    var a = (e.leituraAntes && typeof e.leituraAntes === 'object') ? e.leituraAntes : null;
+    return { tempos: t, antes: a, dupla: (e.marcacaoDupla && typeof e.marcacaoDupla === 'object') ? e.marcacaoDupla : null, nivel: C.NIVEIS.indexOf(e.nivelLeitor) >= 0 ? e.nivelLeitor : null, legado: e.legado === true };
   }
   function newCase() {
     return guardaAntes().then(function (segue) {
@@ -4516,6 +4663,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       ul.appendChild(li);
     });
     if (!ul.firstChild) ul.appendChild(el('li', { text: 'Nenhuma medida feita: marque os pontos no passo 2.' }));
+    var Dp = S.estudo && S.estudo.dupla, dn = $('gDuplaNota');
+    if (Dp && Dp.nsa1 !== null && Dp.nsa2 !== null) dn.textContent = 'Marcação dupla: ângulo de ' + C.fmt(Dp.nsa1, 0) + '° na primeira e ' + C.fmt(Dp.nsa2, 0) + '° na segunda; o app usa o ponto médio de cada par (' + C.fmt(Dp.nsaMedia, 0) + '°).' + (Dp.acimaDoErro ? ' A diferença de ' + C.fmt(Dp.diferenca, 0) + '° passa do erro entre especialistas (12°): confira a cabeça e a diáfise.' : '');
+    else dn.textContent = S.duplaAviso || '';
+    dn.hidden = !dn.textContent;
+    $('gDupla').hidden = !(C.has(S.m.nsa) && S.im.ap && !S.sample && !Dp && !S.duplaPend);
     /* c) a caixa e as opções da literatura, com o porquê, o número e a fonte (textos das regras; nada inventado) */
     var cx = $('gCaixa'); cx.textContent = ''; cx.setAttribute('data-l', res.level);
     cx.appendChild(el('strong', { text: res.title })); cx.appendChild(el('span', { text: res.lead }));

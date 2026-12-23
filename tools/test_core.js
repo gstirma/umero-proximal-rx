@@ -724,7 +724,24 @@ try {
     x = cx({ nsa: 128, translPct: 20, pfAng: 15, gtMm: 1, tiltAP: inc }, { partes: '1' }, { idade: 45 });
     chk('0.24: com medida na banda e foto inclinada, o texto geral do limítrofe continua', x.estado === 'limitrofe' && x.lead.includes('erro de medida') && x.limite.length >= 2, diz(x));
     chk('0.24: R28 traz os números da simulação na BLAB', /3,6° \(até 8,5°\)/.test(x.items.find(i => i.id === 'R28AP').text), ''); }
-  // B6. opções equivalentes fora do verde
+  // 0.25: marcação dupla, tempos e campos do estudo
+{ const p1 = JSON.parse(JSON.stringify(C.SAMPLE_PTS)), p2 = JSON.parse(JSON.stringify(C.SAMPLE_PTS));
+  p2.H3 = { x: p2.H3.x + 6, y: p2.H3.y - 4 }; p2.P1 = { x: p2.P1.x + 3, y: p2.P1.y };
+  const r = C.marcacaoDupla(p1, p2), mp = C.mediaPontos(p1, p2);
+  chk('0.25: média dos pontos é o ponto médio de cada par', Math.abs(mp.H3.x - (p1.H3.x + 3)) < 1e-9 && Math.abs(mp.H3.y - (p1.H3.y - 2)) < 1e-9 && C.DUPLA_IDS.every(id => mp[id]), JSON.stringify(mp.H3));
+  chk('0.25: marcação dupla dá os dois ângulos e o da média entre eles', C.has(r.nsa1) && C.has(r.nsa2) && r.nsaMedia >= Math.min(r.nsa1, r.nsa2) - 0.5 && r.nsaMedia <= Math.max(r.nsa1, r.nsa2) + 0.5 && Math.abs(r.diferenca - Math.abs(r.nsa1 - r.nsa2)) < 1e-9, JSON.stringify([r.nsa1, r.nsa2, r.nsaMedia]));
+  chk('0.25: diferença pequena não passa do erro entre especialistas', r.acimaDoErro === (r.diferenca > 12), r.diferenca);
+  const p3 = JSON.parse(JSON.stringify(C.SAMPLE_PTS)); p3.H3 = { x: p3.H3.x - 60, y: p3.H3.y + 40 };
+  const r3 = C.marcacaoDupla(p1, p3);
+  chk('0.25: diferença acima de 12° é sinalizada', !C.has(r3.diferenca) || r3.diferenca <= 12 || r3.acimaDoErro === true, r3.diferenca);
+  chk('0.25: sem um dos pontos, não há ângulo nem diferença', C.marcacaoDupla(p1, Object.assign({}, p2, { H1: undefined })).diferenca === null, '');
+  chk('0.25: segundos entre carimbos', C.segundosEntre('2026-12-23T10:00:00.000Z', '2026-12-23T10:02:05.000Z') === 125 && C.segundosEntre(null, '2026-12-23T10:00:00Z') === null && C.segundosEntre('2026-12-23T10:05:00Z', '2026-12-23T10:00:00Z') === null, '');
+  chk('0.25: a faixa de ±12° cita a base BLAB na lista de evidências', C.EVID[0].u === 'https://zenodo.org/records/25039697' && /ICC 0,96/.test(C.EVID[0].achado) && /±12°/.test(C.EVID[0].achado), C.EVID[0].n);
+  chk('0.25: tela tem nível, leitura e certeza antes, certeza depois e o botão da marcação dupla', ['id="nivel"', 'name="antesCond"', 'id="antesCert_5"', 'id="depCert_1"', 'id="gDupla"', 'id="antesNota"'].every(x => html.includes(x)), '');
+  chk('0.25: o caso exportado leva o bloco do estudo', html.includes('estudo: estudoSaida()') && html.includes('segundosAteResultado') && html.includes('leituraAntes'), '');
+  chk('0.25: níveis e condutas de antes', C.NIVEIS.includes('R2') && C.NIVEIS.includes('ombro') && C.CONDUTA_ANTES.length === 5, ''); }
+
+// B6. opções equivalentes fora do verde
   const NOTA_VERDE = 'a primeira é a que a evidência apoia';
   const vinh = [['V03a 72 anos, 85° e 60% (alerta)', cx({ nsa: 85, translPct: 60, pfAng: 15 }, { partes: '2' }, { idade: 72 }), 'alerta'],
     ['70 anos, TM de 7,6 mm (limítrofe)', cx({ nsa: 135, translPct: 10, pfAng: 15, gtMm: 7.6 }, { partes: '2', fx_tm: true }, { idade: 70 }), 'limitrofe'],
@@ -1100,7 +1117,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.24'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.25'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1139,7 +1156,7 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.24', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.25', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

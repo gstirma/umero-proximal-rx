@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.24';
+  var VERSAO = '0.25';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -92,11 +92,25 @@ var Core = (function () {
      tipoia, ou sem a posição informada, o app mostra a faixa equivalente em neutro (13 a 19° a menos). Limiar de trabalho; não há fórmula publicada. */
   var ROT = { min: 13, max: 19 };
   /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
-     ângulo cervicodiafisário: limites de concordância de ±12° (dados do BLAB de Genebra, informados pelo responsável; a fonte ainda não está
-     na lista de evidências). Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     ângulo cervicodiafisário: limites de concordância de ±12°. Fonte (0.25): base BLAB de Genebra (Zenodo 25039697, 33 fraturas de 3 ou 4 partes,
+     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026: ICC 0,96; entre pares de observadores, diferença de até 17°;
+     o mesmo observador, remarcando, de −6,2° a +4,8°. Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
      no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
      Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
   var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
+  /* 0.25: marcação dupla. A cabeça (H1–H3) e a diáfise (P1, P2, X1, X4) dão o ângulo; marcadas duas vezes, o app usa o ponto médio de cada par
+     (a média de duas marcações reduz o erro de marcação por um fator de cerca de 1/√2). O ângulo não depende da escala. */
+  var DUPLA_IDS = ['H1', 'H2', 'H3', 'P1', 'P2', 'X1', 'X4'];
+  function mediaPontos(a, b, ids) { var o = {}; (ids || DUPLA_IDS).forEach(function (id) { if (a && b && a[id] && b[id]) o[id] = { x: (a[id].x + b[id].x) / 2, y: (a[id].y + b[id].y) / 2 }; }); return o; }
+  function marcacaoDupla(p1, p2) {
+    var pm = Object.assign({}, p2, mediaPontos(p1, p2)), n1 = computeMeasures(p1).nsa, n2 = computeMeasures(p2).nsa, nm = computeMeasures(pm).nsa;
+    var dif = has(n1) && has(n2) ? Math.abs(n1 - n2) : null;
+    return { nsa1: has(n1) ? n1 : null, nsa2: has(n2) ? n2 : null, nsaMedia: has(nm) ? nm : null, diferenca: dif, acimaDoErro: dif !== null && dif > ERRO_MED.anguloGraus, pontos: pm };
+  }
+  /* 0.25: estudo com residentes. Segundos entre dois carimbos ISO (null se faltar um ou se a ordem estiver trocada). */
+  function segundosEntre(a, b) { var x = Date.parse(a), y = Date.parse(b); return (isNaN(x) || isNaN(y) || y < x) ? null : Math.round((y - x) / 1000); }
+  var NIVEIS = ['R1', 'R2', 'R3', 'R4', 'ombro', 'ortopedista', 'outro'];
+  var CONDUTA_ANTES = ['nao_operatorio', 'fixacao', 'hemiartroplastia', 'reversa', 'nao_sei'];
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -210,6 +224,7 @@ var Core = (function () {
     hoskins: { n: 'Hoskins & Haase 2026', u: 'https://doi.org/10.1016/j.injury.2026.113748' },
     nice: { n: 'NICE NG38', u: 'https://www.nice.org.uk/guidance/ng38/chapter/recommendations' },
     fotoinc: { n: 'Fotos inclinadas de radiografia', u: 'https://pubmed.ncbi.nlm.nih.gov/40722076/' },
+    blab: { n: 'BLAB, Genebra 2026', u: 'https://zenodo.org/records/25039697' },
     green22: { n: 'Green 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/34648967/' },
     mackenzie21: { n: 'Mackenzie 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/33755550/' },
     robinson19: { n: 'Robinson 2019', u: 'https://pubmed.ncbi.nlm.nih.gov/31800426/' },
@@ -915,6 +930,7 @@ var Core = (function () {
   }
 
   var EVID = [
+    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana. Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,96 entre observadores, mas a diferença entre dois deles chegou a 17°; o mesmo observador, remarcando, variou de −6,2° a +4,8°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
     { n: 'PROFHER 2015, com 5 anos', u: SRC.profher.u, quem: '250 pacientes de 32 hospitais britânicos, fratura desviada com colo cirúrgico. Cirurgia contra não operatório.', achado: 'Oxford Shoulder Score em 2 anos: 39,07 contra 38,32. Sem diferença em complicações, reoperações ou mortalidade, e nada mudou em 5 anos.' },
     { n: 'Cochrane 2022', u: SRC.cochrane.u, quem: '10 ensaios, 717 participantes, 66% com 3 ou 4 partes. Cirurgia contra não operatório.', achado: 'Certeza alta ou moderada de que a cirurgia não é melhor em 1 e 2 anos e pode aumentar reoperações. Evidência insuficiente abaixo de 60 anos, em trauma de alta energia, tuberosidade isolada e fratura-luxação.' },
     { n: 'NITEP 2023', u: SRC.nitep.u, quem: '160 pacientes a partir de 60 anos, 3 ou 4 partes. Não operatório, placa ou hemiartroplastia.', achado: 'DASH em 2 anos sem diferença. Complicações de 5,8%, 45% e 10%; 22% de revisão na placa.' },
@@ -1429,7 +1445,7 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3 };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 
