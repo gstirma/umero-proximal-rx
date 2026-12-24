@@ -829,7 +829,7 @@ try {
   chk('0.26b: o aviso dos casos fora do banco não manda o residente "sair do código de acesso"', /toque em Sair/.test(C.soAquiTexto({ n: 0, outros: 1 }, 'central', true, true)) && /código de acesso/.test(C.soAquiTexto({ n: 0, outros: 1 }, 'central', true, false)), '');
   chk('0.26b: caso retirado não sobe mais (recusa definitiva); limite de imagens tenta de novo', C.filaErro('retirado').definitivo && !C.filaErro('limite_fotos').definitivo && /limite de imagens/.test(C.filaErro('limite_fotos').texto) && !C.filaErro('aguarde').definitivo, '');
   const tem = (x, nome) => chk('0.26b tela: ' + nome, html.includes(x), x.slice(0, 90));
-  tem("if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) return 'Marque a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';", 'o residente não abre o resultado sem a conduta e a certeza de antes');
+  tem("if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) {", 'o residente não abre o resultado sem a conduta e a certeza de antes');
   tem("return readC().idade === null ? 2 : ((S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio) ? 4 : 5);", 'caso reaberto sem a trava volta ao passo 4');
   tem("$('gCompleto').hidden = dentro;", 'o residente não vê o "Modo completo"');
   tem("if (!S.estudo || S.estudoPausa || S.estudoAlheio || S.estudo.legado || S.sample || !S.im.ap) return;", 'o caso de outra pessoa aberto pelo responsável não trava a leitura');
@@ -953,7 +953,7 @@ try {
   chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
   chk('guia passo 3: "Não tenho perfil" desmarca o perfil e a trava de falta de perfil continua valendo', html.includes('id="gSemPF"') && ui.includes("if (GUIA.semPf) { $('v_y').checked = false;"), '');
   chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
-  chk('guia passo 4: o essencial na tela e a cognição em "Mais dados"', /id="gMais"[\s\S]{0,200}name="cog"/.test(html) && html.indexOf('name="comorb"') > 0 && html.indexOf('name="comorb"') < html.indexOf('id="gMais"'), '');
+  chk('0.28, guia passo 4: a cognição saiu de "Mais dados" e fica na tela, depois da comorbidade (sem ela a lista não tem papéis)', html.indexOf('name="comorb"') > 0 && html.indexOf('name="comorb"') < html.indexOf('name="cog"') && html.indexOf('name="cog"') < html.indexOf('id="gMais"') && html.includes('id="reservaNota"') && ui.includes("rv.faltam.join(', ')"), '');
   chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 6000).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
   chk('rótulo velho "Rascunho 0.9" saiu', !html.includes('Rascunho 0.9'), '');
   chk('caixa: falta da translação e varo não excluído aparecem como "Sem sugestão"; limítrofe como "Sugestão com ressalva"', (ui.match(/res\.estado === 'falta_translacao'/g) || []).length === 2 && ui.includes("'Sugestão com ressalva'"), '');
@@ -966,7 +966,8 @@ try {
   chk('0.23 C9: o Neer vem depois da caixa, pré-sugerido pelas caixas e obrigatório', fn('neerSugerido', 300).includes("r.t !== 'hs'") && /return radio\('partes'\) \? '' : 'Responda as partes de Neer\.'/.test(fn('guiaFalta', 2000)) && html.includes('id="gNeerSug"') && fn('renderGLoc', 6000).includes("$('gNeerBox').hidden = !(fz === 'neer'"), '');
   chk('0.23 C9: no resultado, botão "Responder Neer" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && !ui.includes('responda no passo 2') && ui.includes("GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);") && ui.includes("if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }") && ui.includes("'Voltar ao resultado'"), '');
   chk('0.23 C10: na marcação manual não há "Pronto" nem "Está certo" (só para a IA)', fn('renderGLoc', 6000).includes("$('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia;") && fn('renderGLoc', 6000).includes("$('gPronto').hidden = GUIA.loc !== 'ajuste';"), '');
-  chk('0.23 C11: sem IA e sem marcação, o botão principal é "Marcar os pontos" e "Seguir sem medir" é link', html.includes('class="g-link" id="gSemMedir"') && ui.includes("marcarPrim ? 'Marcar os pontos'") && ui.includes("$('gSemMedir').addEventListener('click', function () { guiaVai(3, 'fotos'); });"), '');
+  chk('0.23 C11: sem IA e sem marcação, o botão principal é "Marcar os pontos" e "Seguir sem medir" é link', html.includes('class="g-link" id="gSemMedir"') && ui.includes("marcarPrim ? 'Marcar os pontos'") && ui.includes("$('gSemMedir').addEventListener('click', function () {"), '');
+  chk('0.28: para o residente, "Seguir sem medir" passa antes pelas partes de Neer', ui.includes("if ((RES.on || RES.token) && !S.sample && !radio('partes') && !GUIA.irNeer) {"), '');
   chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 6000).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 6000).includes("'Em ordem: a primeira"), '');
   chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 6000).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 6000).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
   chk('0.23 D: bandeiras vermelhas no passo 1; passo 3 sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gp1"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="gp3a"') && !ui.includes("'Opcionais.") && ui.includes('Responda os dois'), '');
@@ -1200,6 +1201,53 @@ try {
   chk('foto: três incidências com imagem -> só substituir ou cancelar, nenhuma destacada', rot(fd) === 'Substituir o Axilar | Substituir o AP | Substituir o Perfil | Cancelar' && !fd.opcoes.some(o => o.principal), rot(fd));
   chk('foto: incidência selecionada vazia -> vai direto, sem pergunta', C.fotoDestino({ ap: true }, 'pf', false).perguntar === false && C.fotoDestino({ ap: true }, 'pf', false).v === 'pf' && C.fotoDestino({}, 'ap', false).v === 'ap', 'pf');
   chk('foto: no desenho de exemplo não há o que perder -> sem pergunta', C.fotoDestino({ ap: true, pf: true, ax: true }, 'ap', true).perguntar === false, 'exemplo');
+  /* 0.28: correções do teste em celular */
+  {
+    const g = C.fotoDestino({ ap: true }, 'ap', false, true), g2 = C.fotoDestino({ ap: true, pf: true }, 'pf', false, true);
+    chk('0.28 foto: no passo a passo, "Fotografar de novo" só troca a foto daquela incidência ou mantém (nada de "Guardar como Perfil")',
+      g.perguntar === true && g.opcoes.length === 2 && g.opcoes[0].acao === 'substituir' && g.opcoes[0].v === 'ap' && g.opcoes[0].principal === true && g.opcoes[1].acao === 'cancelar' && !g.opcoes.some((o) => o.acao === 'guardar')
+        && g2.opcoes[0].v === 'pf' && g2.opcoes.length === 2, g.opcoes.map((o) => o.rotulo).join(' | '));
+    chk('0.28 foto: incidência vazia continua sem pergunta no passo a passo, e o modo completo mantém as três saídas', C.fotoDestino({ ap: true }, 'pf', false, true).perguntar === false && C.fotoDestino({ ap: true }, 'ap', false).opcoes.length === 4, '');
+    chk('0.28 foto: a tela passa ao núcleo se está no passo a passo', ui.includes("C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, S.cur, S.sample, guiado)") && ui.includes("'Trocar a foto do ' + nome + '?'"), '');
+    chk('0.28 estrato: o registro "sem estrato" dá lugar ao primeiro estrato de fato mostrado, só com o resultado na tela e sem discordância gravada',
+      ui.includes("var vazio = !!E.estrato && E.estrato.id === 'sem_estrato' && !E.estrato.discordo;") && ui.includes("if (E.estrato !== undefined && !vazio) return false;") && ui.includes("if (vazio && (!est || !resultadoNaTela())) return false;"), '');
+    chk('0.28 marcação: "Corrigir os pontos" é separado da segunda marcação, e com a escala em dúvida a segunda marcação some',
+      html.includes('id="gCorrigir"') && html.includes('>Segunda marcação, para o estudo<') && ui.includes("&& !Dp && !S.duplaPend && !S.m.escalaAviso;") && ui.includes("$('gCorrigir').addEventListener('click', function () { GUIA.voltaRes = true; guiaVai(2); GUIA.loc = 'ajuste';"), '');
+    chk('0.28 toque: o clique que cai em botão logo depois de um toque na radiografia é barrado (teclado e cliques do código passam)',
+      ui.includes("document.addEventListener('pointerdown', function (e) { cvToque = e.target === cv ? Date.now() : 0; }, true);") && ui.includes("if (!cvToque || !e.isTrusted || e.detail === 0 || e.target === cv) return;") && ui.includes("cv.addEventListener('click', function () {});"), '');
+    chk('0.28 rolagem: fora da marcação, o dedo em cima da foto rola a página, e o arrasto de um dedo não desloca a imagem',
+      html.includes('.viewer canvas#cv.rola{touch-action:pan-y') && ui.includes("cv.classList.toggle('rola', on);") && ui.includes("if (gest.moved && !gest.rola) {"), '');
+    chk('0.28 celular: campos de digitar com 16 px e alvos de 44 px', /@media \(pointer:coarse\),\(max-width:820px\)\{\s*input\[type="number"\],input\[type="text"\],input\[type="password"\],select,textarea\{font-size:16px\}/.test(html) && html.includes('.viewer-tools button{width:44px;height:44px}'), '');
+    chk('0.28 resultado: "Guardar o caso" na barra fixa do passo 5; para o residente, o primeiro toque sem a certeza de depois leva até ela',
+      html.includes('id="gGuardar"') && ui.includes("$('gGuardar').hidden = p !== 5 || S.sample;") && ui.includes("if (falta && !GUIA.pediuDepois) {"), '');
+    chk('0.28 sem rede: com a rede de volta e a sessão conferida, o envio acontece sozinho numa pausa, no máximo uma vez a cada 10 minutos',
+      ui.includes("if (r && r.ok === true) { RES.volta = true; voltaAuto(); }") && ui.includes("if (Date.now() - ult < 600000) return;") && ui.includes("Date.now() - ULTIMO_GESTO < 8000"), '');
+    chk('0.28: "Novo caso" no meio de um caso pergunta antes', ui.includes("pergunta('Começar um caso novo?'"), '');
+    chk('0.28: caso feito sem conta com a leitura travada não passa para quem entra depois',
+      ui.includes("if (!S.sample && S.im.ap && S.estudo && S.estudo.antes && !(S.fila && typeof S.fila.dono === 'string' && S.fila.dono)) {"), '');
+    chk('0.28 responsável: entrada na primeira tela, com o código escondido, e o app reabre no painel',
+      html.includes('id="respAbrir"') && /<input type="password" id="respCod"/.test(html) && ui.includes("sessionStorage.setItem('uprx-abre-painel', '1')") && ui.includes("sessionStorage.getItem('uprx-abre-painel')"), '');
+    chk('0.28 painel: a linha do caso mostra o estrato visto e o head-split confirmado', ui.includes("function txEstrato(x) {") && ui.includes("txEstrato(e.estrato) ? el('small', { text: txEstrato(e.estrato) }) : null,") && ui.includes("(d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '')"), '');
+    chk('0.28 iPhone: regravar o mesmo rótulo num botão não troca o nó de texto (o primeiro toque depois de digitar não se perde)',
+      ui.includes("Object.defineProperty(n, 'textContent', { configurable: true, get: function () { return d.get.call(n); }, set: function (v) { v = v == null ? '' : String(v); if (d.get.call(n) !== v) d.set.call(n, v); } });"), '');
+    chk('0.28 responsável: a abertura direta no painel acontece na partida do app, depois de o modo estar definido', /refresh\(\);\s*try \{[^\n]*\n\s*if \(sessionStorage\.getItem\('uprx-abre-painel'\)\)/.test(ui), '');
+    chk('0.28 passo do paciente: a barra nomeia os dados que dão o papel de cada opção antes de pedir a conduta, e avisa sem travar',
+      ui.includes("return (fr ? 'Responda ' + fr + ' (dão o papel de cada opção). Depois marque' : 'Marque') + ' a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';") &&
+      ui.includes("var nota4 = p === 4 && !falta && !S.sample ? reservaCurta() : '';") && ui.includes("(falta || (nota4 ? 'Sem ' + nota4 + ', a lista sai sem o papel de cada opção."), '');
+    chk('0.28 trocar a foto no passo a passo: o aviso não promete um botão que não está na tela', !ui.includes('O botão Desfazer traz a anterior de volta'), '');
+    chk('0.28 responsável: faixa no alto diz que o aparelho está como responsável, com Painel e Sair',
+      /<section class="res-bar" id="respBar"[^>]*hidden>/.test(html) && html.includes('id="respPainel">Painel</button>') && html.includes('id="respSair">Sair</button>') &&
+      ui.includes("var chefe = IA.admin === true && !!IA.codigo;") && ui.includes("$('respBar').hidden = !chefe;") && ui.includes("$('respSair').addEventListener('click', function () { $('btnIaTroca').click(); });"), '');
+    chk('0.28 responsável: o código comum não entra pelo "Sou o responsável" nem fica guardado',
+      ui.includes("if (soResponsavel && r.admin !== true) { $(campo).value = ''; msg.textContent = 'Este código não abre o painel: não é o do responsável.'; return; }") &&
+      ui.indexOf("if (soResponsavel && r.admin !== true)") < ui.indexOf("try { localStorage.setItem('uprx-ia-codigo', c); localStorage.removeItem('uprx-res'); } catch (e) {}   /* código e sessão"), '');
+    chk('0.28 estrato da tela diferente do gravado: o app diz qual ficou no registro e a qual a discordância se refere',
+      ui.includes("var outro = E.estrato.id !== est.id,") && ui.includes("Com os dados de agora o app não mostra estrato; o registro não muda.") && ui.includes("if (outro) box.appendChild(el('p', { 'class': 'hint', id: 'eGravado',") && ui.includes("(outro ? 'Discordo do estrato do registro, ' + idG : 'Discordo do estrato')"), '');
+    chk('0.28 toque duplo em "Ver resultado" não guarda o caso',
+      ui.includes("if (p === 5 && GUIA.passo !== 5) GUIA.t5 = Date.now();") && ui.includes("if (Date.now() - (GUIA.t5 || 0) < 900) return;"), '');
+    chk('0.28 "Corrigir os pontos" abre com a radiografia na tela', ui.includes("refresh(); setTimeout(function () { wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); });"), '');
+    chk('0.28 foto com problema: o aviso sai em destaque e sugere refazer', html.includes('.quality[data-n="aviso"]') && ui.includes("Se puder, fotografe de novo antes de continuar."), '');
+  }
   chk('foto: depois da primeira foto, a próxima incidência vazia é oferecida (AP -> Perfil -> Axilar -> nenhuma)', C.fotoProxima({ ap: true }) === 'pf' && C.fotoProxima({ ap: true, pf: true }) === 'ax' && C.fotoProxima({ pf: true }) === 'ap' && C.fotoProxima({ ap: true, pf: true, ax: true }) === null, [C.fotoProxima({ ap: true }), C.fotoProxima({ ap: true, pf: true })].join());
   chk('foto: caso 0.20 abre com todas as imagens que tiver; caso 0.21 com a foto desfeita não traz de volta a imagem que sobrou no banco',
     C.vistasDoCaso({ versao: '0.20', imagens: { ap: {}, perfil: null, axilar: null } }, { ap: true, pf: true }).join() === 'ap,pf' && C.vistasDoCaso({ imagens: null }, { ap: true, ax: true }).join() === 'ap,ax' &&
@@ -1286,7 +1334,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.27'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.28'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1601,7 +1649,7 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.27', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.28', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

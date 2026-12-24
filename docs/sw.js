@@ -3,7 +3,7 @@
 // ou falha, o app abre do cache e a resposta da rede, quando chegar, atualiza o cache para a próxima abertura.
 // Demais arquivos (ícones, fontes): cache primeiro, com atualização em segundo plano. O servidor do projeto (/api/) nunca passa pelo cache.
 // O nome do cache leva a versão do app: ao publicar versão nova, troque aqui, e o cache antigo é apagado na ativação.
-const CACHE = 'uprx-0.27';  // 0.27: estratificação do tratamento (cinco grupos por osso e paciente, com o papel de cada opção), TC e head-split confirmado, comorbidade e tabagismo como sim/não. 0.26: residente com nome e senha, resultado confirmado de cada caso e painel do responsável com acertos, erros e a planilha. 0.25: campos do estudo com residentes (nível, tempos, leitura e certeza antes e depois da caixa) e marcação dupla. 0.24: aviso de brilho e enquadramento antes da foto; AP inclinado não sai verde. 0.23b: guia sem os cantos do filme no perfil e no axilar. 0.23: travas clínicas (fratura-luxação, alerta vascular, dados mínimos) e passo 2 refeito
+const CACHE = 'uprx-0.28';  // 0.28: correções do teste em celular (foto de novo, estrato gravado, toque, rolagem, envio quando a rede volta)
 const LIMITE_MS = 3000;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 

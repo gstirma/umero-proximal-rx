@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.27';
+  var VERSAO = '0.28';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1802,10 +1802,13 @@ var Core = (function () {
   /* ---------- foto nova, rascunho no aparelho e fila de envio: a lógica fica aqui, sem DOM, para o teste ---------- */
   var VISTA_ORDEM = ['ap', 'pf', 'ax'];
   /* Foto nova: para onde vai. tem = { ap, pf, ax } diz onde já há imagem. Com imagem na incidência selecionada, o app pergunta antes. */
-  function fotoDestino(tem, cur, exemplo) {
+  function fotoDestino(tem, cur, exemplo, guiado) {
     tem = (tem && typeof tem === 'object') ? tem : {};
     if (VISTA_ORDEM.indexOf(cur) < 0) cur = 'ap';
     if (exemplo || !tem[cur]) return { perguntar: false, v: cur, opcoes: [] };
+    /* 0.28: no passo a passo o botão já diz de qual incidência é a foto ("Fotografar de novo" o AP): só troca ou mantém.
+       Oferecer "Guardar como Perfil" em destaque levava o AP refeito para o perfil e prendia o passo 1 */
+    if (guiado) return { perguntar: true, v: null, opcoes: [{ acao: 'substituir', v: cur, rotulo: 'Trocar a foto do ' + VIEWS[cur].nome, principal: true }, { acao: 'cancelar', v: null, rotulo: 'Manter a foto atual' }] };
     var op = [{ acao: 'substituir', v: cur, rotulo: 'Substituir o ' + VIEWS[cur].nome }], livre = false;
     VISTA_ORDEM.forEach(function (v) {
       if (v === cur) return;

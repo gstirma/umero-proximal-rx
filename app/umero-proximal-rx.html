@@ -63,6 +63,7 @@ a{color:var(--accent)}
 .viewer{position:relative;background:var(--viewer);border-radius:var(--r);overflow:hidden;height:60vh;height:clamp(320px,60svh,640px)}
 @media (min-width:900px){.viewer{height:min(70vh,760px)}}
 .viewer canvas#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.viewer canvas#cv.rola{touch-action:pan-y;cursor:default}
 .views{position:absolute;left:10px;top:10px;display:flex;border:1px solid var(--viewer-line);border-radius:8px;overflow:hidden}
 .views button{appearance:none;border:0;background:var(--viewer-btn);color:var(--viewer-fg);font:600 13px/1 var(--font-ui);padding:10px 11px;cursor:pointer}
 .views button[aria-pressed="true"]{background:var(--viewer-fg);color:var(--viewer)}
@@ -151,6 +152,7 @@ td.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space
 td .dot{display:inline-block;margin-right:6px}
 .quality{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);max-width:65ch}
 .quality .dot{margin-top:6px}
+.quality[data-n="aviso"]{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-weight:600;max-width:none}
 .adj{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:6px}
 .adj label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .adj input[type="range"]{width:140px;max-width:100%;accent-color:var(--accent)}
@@ -196,6 +198,13 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 .res-grupo{display:flex;flex-direction:column;gap:6px}
 .res-form input[type="text"],.res-form input[type="password"],.res-form select{width:100%;max-width:340px;font-family:var(--font-ui)}
 input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+/* 0.28, celular: campo de digitar com 16 px (abaixo disso o Safari do iPhone amplia a página ao tocar e não volta) e alvos de toque de 44 px */
+@media (pointer:coarse),(max-width:820px){
+  input[type="number"],input[type="text"],input[type="password"],select,textarea{font-size:16px}
+  .seg label{min-height:44px;display:inline-flex;align-items:center;padding:8px 14px}
+  .viewer-tools button{width:44px;height:44px}
+  .g-mais>summary{padding:11px 0}
+}
 .res-msg{color:var(--fg);font-weight:600}
 .caso .res-linha{font-size:12px;color:var(--fg)}
 .caso .res-linha[data-falta="1"]{color:var(--warn);font-weight:600}
@@ -313,7 +322,17 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
     <div class="row" id="resFora">
       <span class="hint">Residente?</span>
       <button type="button" class="g-link" id="resAbrir" aria-expanded="false" aria-controls="resForm">Entrar com nome e senha</button>
+      <button type="button" class="g-link" id="respAbrir" aria-expanded="false" aria-controls="respForm">Sou o responsável</button>
     </div>
+    <form class="res-form" id="respForm" hidden novalidate>
+      <label class="lbl" for="respCod">Código de acesso do responsável</label>
+      <input type="password" id="respCod" class="toque" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+      <p class="hint res-msg" id="respMsg" role="status" aria-live="polite">Abre o painel: residentes, casos, acertos e erros.</p>
+      <div class="row">
+        <button type="submit" class="btn primary toque" id="respEntrar">Abrir o painel</button>
+        <button type="button" class="g-link" id="respFecha">Cancelar</button>
+      </div>
+    </form>
     <form class="res-form" id="resForm" hidden novalidate>
       <label class="lbl" for="resNome">Nome completo</label>
       <input type="text" id="resNome" class="toque" autocomplete="username" maxlength="60" spellcheck="false" autocapitalize="words">
@@ -351,6 +370,13 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
       <button type="button" class="btn small toque primary" id="resVolta" hidden>Enviar</button>
       <button type="button" class="btn small toque" id="resMeus">Meus casos</button>
       <button type="button" class="btn small toque" id="resSair">Sair</button>
+    </div>
+  </section>
+  <section class="res-bar" id="respBar" aria-label="Acesso do responsável" hidden>
+    <div class="row">
+      <span class="quem" id="respQuem"></span>
+      <button type="button" class="btn small toque" id="respPainel">Painel</button>
+      <button type="button" class="btn small toque" id="respSair">Sair</button>
     </div>
   </section>
 
@@ -744,6 +770,13 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
               <input type="radio" name="comorb" id="comorb_n" value="nao"><label for="comorb_n">Não</label>
             </div>
           </fieldset>
+          <fieldset class="field"><legend>Cognição</legend>
+            <div class="seg">
+              <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
+              <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
+            </div>
+          </fieldset>
+          <p class="hint" id="reservaNota" role="status" hidden></p>
           <fieldset class="field"><legend>Tabagismo</legend>
             <div class="seg">
               <input type="radio" name="tabaco" id="tabaco_s" value="sim"><label for="tabaco_s">Sim</label>
@@ -753,12 +786,6 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
           </fieldset>
           <details class="g-mais" id="gMais" open>
             <summary class="g-so">Mais dados</summary>
-            <fieldset class="field"><legend>Cognição</legend>
-              <div class="seg">
-                <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
-                <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
-              </div>
-            </fieldset>
             <fieldset class="field"><legend>Atividade acima da cabeça, no trabalho ou no esporte (opcional)</legend>
               <div class="seg">
                 <input type="radio" name="acima" id="acima_s" value="sim"><label for="acima_s">Sim</label>
@@ -821,7 +848,9 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
             <div class="row"><button class="btn toque" id="gNeerIr" type="button" hidden>Responder Neer</button></div>
             <ul class="g-medidas" id="gMedidas"></ul>
             <p class="hint" id="gDuplaNota" hidden></p>
-            <div class="row"><button class="btn toque" id="gDupla" type="button" hidden>Marcar de novo a cabeça e a diáfise</button></div>
+            <div class="row"><button class="btn toque" id="gCorrigir" type="button" hidden>Corrigir os pontos</button></div>
+            <div class="row"><button class="btn toque" id="gDupla" type="button" hidden>Segunda marcação, para o estudo</button></div>
+            <p class="hint" id="gDuplaDica" hidden>A segunda marcação é uma repetição independente da cabeça e da diáfise: o app fica com a média das duas. Para consertar um ponto errado, use "Corrigir os pontos".</p>
           </section>
           <section aria-labelledby="gCondT">
             <h3 id="gCondT">Conduta sugerida pela literatura</h3>
@@ -950,6 +979,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
       <nav class="g-nav g-so" id="gNav" aria-label="Passos">
         <button class="btn g-grande" type="button" id="gVoltar">Voltar</button>
         <button class="btn primary g-grande" type="button" id="gContinuar" aria-describedby="gFalta">Continuar</button>
+        <button class="btn primary g-grande" type="button" id="gGuardar" aria-describedby="gFalta" hidden>Guardar o caso</button>
       </nav>
 
       <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
@@ -1067,7 +1097,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.27';
+  var VERSAO = '0.28';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2865,10 +2895,13 @@ var Core = (function () {
   /* ---------- foto nova, rascunho no aparelho e fila de envio: a lógica fica aqui, sem DOM, para o teste ---------- */
   var VISTA_ORDEM = ['ap', 'pf', 'ax'];
   /* Foto nova: para onde vai. tem = { ap, pf, ax } diz onde já há imagem. Com imagem na incidência selecionada, o app pergunta antes. */
-  function fotoDestino(tem, cur, exemplo) {
+  function fotoDestino(tem, cur, exemplo, guiado) {
     tem = (tem && typeof tem === 'object') ? tem : {};
     if (VISTA_ORDEM.indexOf(cur) < 0) cur = 'ap';
     if (exemplo || !tem[cur]) return { perguntar: false, v: cur, opcoes: [] };
+    /* 0.28: no passo a passo o botão já diz de qual incidência é a foto ("Fotografar de novo" o AP): só troca ou mantém.
+       Oferecer "Guardar como Perfil" em destaque levava o AP refeito para o perfil e prendia o passo 1 */
+    if (guiado) return { perguntar: true, v: null, opcoes: [{ acao: 'substituir', v: cur, rotulo: 'Trocar a foto do ' + VIEWS[cur].nome, principal: true }, { acao: 'cancelar', v: null, rotulo: 'Manter a foto atual' }] };
     var op = [{ acao: 'substituir', v: cur, rotulo: 'Substituir o ' + VIEWS[cur].nome }], livre = false;
     VISTA_ORDEM.forEach(function (v) {
       if (v === cur) return;
@@ -3186,8 +3219,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function renderQuality() {
     var im = I(), box = $('quality');
     if (!im || S.sample || !im.q) { box.hidden = true; return; }
-    box.hidden = false; $('qualityDot').setAttribute('data-s', im.q.nivel);
-    $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '.' : 'Foto sem problema aparente de nitidez, estouro, resolução ou moiré.') + ' Checagem simples, com limiares provisórios.';
+    box.hidden = false; $('qualityDot').setAttribute('data-s', im.q.nivel); box.setAttribute('data-n', im.q.avisos.length ? 'aviso' : 'ok');
+    $('qualityText').textContent = (im.q.avisos.length ? 'A foto ' + im.q.avisos.join('; ') + '. Se puder, fotografe de novo antes de continuar.' : 'Foto sem problema aparente de nitidez, estouro, resolução ou moiré.') + ' Checagem simples, com limiares provisórios.';
   }
   function loadSample() {
     S.sample = true; S.im = { ap: mk(SAMPLE.ap), pf: mk(SAMPLE.pf), ax: mk(SAMPLE.ax) }; S.pts = clonePts(C.SAMPLE_PTS); S.skipped = {}; S.hist = []; S.active = null;
@@ -3291,7 +3324,13 @@ if (typeof module !== 'undefined') module.exports = Core;
     im.vt = { k: k, x: pos.x - ip.x * k, y: pos.y - ip.y * k }; im.auto = false; draw();
   }
   var raf = 0;
-  function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }
+  /* 0.28: no passo a passo, fora da marcação e com a imagem inteira no quadro, o dedo em cima da foto rola a página (antes prendia: a foto
+     ocupa mais de metade da tela e a declaração obrigatória fica abaixo dela). Dois dedos continuam ampliando a radiografia. */
+  function cvRola() {
+    var im = I(), on = !!im && typeof GUIA !== 'undefined' && guiaAtivo() && !S.active && !S.regMode && !S.duplaPend && !GUIA.loc && im.auto !== false;
+    if (cv.classList.contains('rola') !== on) cv.classList.toggle('rola', on);
+  }
+  function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; cvRola(); paint(); }); }
   function seg(g, a, b, col, w, dash) { g.beginPath(); g.setLineDash(dash || []); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); }
   function label(g, t, p, col, forca) {
     if (!forca && !ver('nomes')) return;
@@ -3489,7 +3528,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var h = hit(pos, S.active ? (touch ? 12 : 6) : (touch ? 26 : 12));
     if (h) { pushHist(); gest = { type: 'drag', id: h, touch: touch, moved: false, start: pos, h: S.hist[S.hist.length - 1] }; if (touch) S.loupe = pos; }
     else if (S.active && touch) { gest = { type: 'place', id: S.active }; S.loupe = pos; S.ghost = toImg(pos); }
-    else gest = { type: 'pan', start: pos, v0: Object.assign({}, im.vt), moved: false };
+    else gest = { type: 'pan', start: pos, v0: Object.assign({}, im.vt), moved: false, rola: touch && cv.classList.contains('rola') };
     draw();
   });
   cv.addEventListener('pointermove', function (e) {
@@ -3507,7 +3546,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (gest.type === 'place') { S.ghost = toImg(pos); S.loupe = pos; }
     else if (gest.type === 'pan') {
       if (!gest.moved && Math.hypot(pos.x - gest.start.x, pos.y - gest.start.y) > 5) gest.moved = true;
-      if (gest.moved) { im.vt = { k: gest.v0.k, x: gest.v0.x + pos.x - gest.start.x, y: gest.v0.y + pos.y - gest.start.y }; im.auto = false; }
+      if (gest.moved && !gest.rola) { im.vt = { k: gest.v0.k, x: gest.v0.x + pos.x - gest.start.x, y: gest.v0.y + pos.y - gest.start.y }; im.auto = false; }
     }
     draw();
   });
@@ -3527,6 +3566,18 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (g0.type === 'pan') { if (!g0.moved && !cancel && S.active && e.pointerType === 'mouse') place(S.active, toImg(pos)); else draw(); }
   }
   cv.addEventListener('pointerup', function (e) { up(e, false); });
+  /* 0.28: o toque que começou na radiografia não pode acionar um botão. Acontecia de dois jeitos: o navegador do celular "puxa" o toque
+     para o botão mais próximo (Axilar, zoom), e a tela muda de lugar com o último ponto e o clique cai em "Desfazer". O ouvinte vazio de
+     clique faz da radiografia um alvo próprio; a guarda barra o clique que cair em outro elemento logo depois. Teclado (detail 0) e cliques do código passam. */
+  var cvToque = 0;
+  document.addEventListener('pointerdown', function (e) { cvToque = e.target === cv ? Date.now() : 0; }, true);
+  document.addEventListener('click', function (e) {
+    if (!cvToque || !e.isTrusted || e.detail === 0 || e.target === cv) return;
+    var velho = Date.now() - cvToque > 700; cvToque = 0;
+    if (velho) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  cv.addEventListener('click', function () {});
   cv.addEventListener('pointercancel', function (e) { up(e, true); });
   cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(local(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
   $('zIn').addEventListener('click', function () { zoomAt({ x: S.cw / 2, y: S.ch / 2 }, 1.4); });
@@ -3599,7 +3650,15 @@ if (typeof module !== 'undefined') module.exports = Core;
   var DISCORDO_NOME = { idade: 'Idade', reserva: 'Reserva do paciente', padrao_fratura: 'Padrão da fratura', medida: 'Medida', preferencia_paciente: 'Preferência do paciente', outro: 'Outro' };
   function poeEstrato(box, est) {
     box.textContent = ''; box.hidden = !est;
-    if (!est) return;
+    if (!est) {
+      /* 0.28: os dados mudaram e a tela ficou sem estrato, mas o estudo guarda o que foi mostrado antes: o app diz isso em vez de calar */
+      var Eg = S.estudo;
+      if (Eg && Eg.estrato && Eg.estrato.id && Eg.estrato.id !== 'sem_estrato' && !S.estudoAlheio && !S.sample) {
+        box.hidden = false;
+        box.appendChild(el('p', { 'class': 'hint', id: 'eGravado', text: 'No registro do estudo ficou o primeiro estrato mostrado: “' + String(Eg.estrato.id).replace(/_/g, ' ') + '”. Com os dados de agora o app não mostra estrato; o registro não muda.' }));
+      }
+      return;
+    }
     box.appendChild(el('p', { 'class': 'e-cab', text: 'Estrato: ' + est.nome }));
     if (est.marcasVisiveis.length) {
       var mk = el('p', { 'class': 'e-marcas' });
@@ -3628,20 +3687,30 @@ if (typeof module !== 'undefined') module.exports = Core;
     var E = S.estudo;
     if (E && E.estrato && E.estrato.id && E.estrato.id !== 'sem_estrato' && !S.estudoAlheio && !S.sample) {
       var disc = E.estrato.discordo, sel = el('select', { 'aria-label': 'Motivo da discordância com o estrato' });
+      /* 0.28: os dados mudaram depois de o estrato ser gravado: a tela mostra o de agora e o estudo guarda o primeiro. Antes isso passava sem aviso. */
+      var outro = E.estrato.id !== est.id, idG = '“' + String(E.estrato.id).replace(/_/g, ' ') + '”';
+      if (outro) box.appendChild(el('p', { 'class': 'hint', id: 'eGravado', text: 'No registro do estudo ficou o primeiro estrato mostrado: ' + idG + '. O da tela segue os dados de agora; o registro não muda.' }));
       sel.appendChild(el('option', { value: '', text: 'Não discordo' }));
       C.DISCORDO_MOTIVOS.forEach(function (k) { sel.appendChild(el('option', { value: k, text: DISCORDO_NOME[k] || k })); });
       sel.value = (disc && disc.motivo) || '';
       sel.addEventListener('change', function () { E.estrato.discordo = sel.value ? { motivo: sel.value, hora: new Date().toISOString() } : null; scheduleSave(); });
-      box.appendChild(el('details', { 'class': 'e-disc' }, el('summary', { text: disc ? 'Você discordou do estrato (' + (DISCORDO_NOME[disc.motivo] || disc.motivo).toLowerCase() + ')' : 'Discordo do estrato' }),
+      box.appendChild(el('details', { 'class': 'e-disc' }, el('summary', { text: disc ? 'Você discordou do estrato' + (outro ? ' do registro, ' + idG : '') + ' (' + (DISCORDO_NOME[disc.motivo] || disc.motivo).toLowerCase() + ')' : (outro ? 'Discordo do estrato do registro, ' + idG : 'Discordo do estrato') }),
         el('p', { 'class': 'hint', text: 'Fica registrado no caso, para o estudo. Não muda a caixa nem a lista.' }), sel));
     }
   }
   /* 0.27: o estrato mostrado fica gravado no estudo junto com a trava da leitura de antes. Na troca de aba a trava acontece sem redesenhar o resultado:
      aí o estrato é calculado aqui, com as mesmas medidas e respostas que estão na tela. Devolve true quando gravou. */
+  function resultadoNaTela() { return (typeof GUIA !== 'undefined' && guiaAtivo()) ? GUIA.passo === 5 : $('work').getAttribute('data-tab') === 'resultado'; }
+  /* 0.28: se o resultado abriu a primeira vez sem estrato (faltava dado), o registro ficava "sem estrato" para sempre, mesmo com o residente
+     vendo o estrato na abertura seguinte, e o "Discordo" não aparecia. Agora o registro vazio dá lugar ao primeiro estrato de fato mostrado,
+     com a hora em que apareceu (comparada com tempos.resultado, diz se foi na primeira abertura). Depois disso não muda mais. */
   function congelaEstrato(est) {
     var E = S.estudo;
-    if (!E || !E.antes || E.estrato !== undefined || S.estudoAlheio || S.sample) return false;
+    if (!E || !E.antes || S.estudoAlheio || S.sample) return false;
+    var vazio = !!E.estrato && E.estrato.id === 'sem_estrato' && !E.estrato.discordo;
+    if (E.estrato !== undefined && !vazio) return false;
     if (est === undefined) { var ctx = { m: S.m, f: readF(), c: readC(), T: C.T }; est = C.estratoDo(C.evaluate(ctx), ctx); S.est = est; }
+    if (vazio && (!est || !resultadoNaTela())) return false;
     E.estrato = C.estratoCompacto(est, new Date().toISOString());
     return true;
   }
@@ -3665,6 +3734,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('tcBox').hidden = !tcVisivel(fv); $('redBox').hidden = !redVisivel(fv);
     congelaEstrato(est);
     poeEstrato($('fEstrato'), est);
+    var rv = C.reservaDo(readC()), rn = $('reservaNota');   /* 0.28: avisa, sem travar, o que falta para os papéis aparecerem */
+    rn.textContent = rv.faltam.length ? 'Para a lista de opções sair com o papel de cada uma, ' + (rv.faltam.length > 1 ? 'faltam' : 'falta') + ': ' + rv.faltam.join(', ') + '.' : '';
+    rn.hidden = !rn.textContent || S.sample;
     var ls = C.sgaLinha(res, sg, est), lb = $('sgaLinha'); S.sgaL = ls; lb.textContent = '';
     lb.appendChild(el('p', { text: ls.linha })); if (ls.frase) lb.appendChild(el('p', { text: ls.frase }));
     if (res.falta.length) v.appendChild(el('p', { 'class': 'hint', text: 'Não medido: ' + res.falta.join(', ') + '. O que não foi medido não entra na sugestão.' }));
@@ -3882,9 +3954,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   /* foto nova: se a incidência selecionada já tem imagem, pergunta antes de substituir (a regra está no núcleo, em fotoDestino) */
   function recebeFoto(c, info) {
-    var d = C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, S.cur, S.sample), nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur], n;
+    var guiado = typeof GUIA !== 'undefined' && guiaAtivo();
+    var d = C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, S.cur, S.sample, guiado), nome = { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur], n;
     if (!d.perguntar) { setReal(c, info, d.v); depoisDaFoto(d.v); return Promise.resolve(d.v); }
     n = idsOf(S.cur).filter(function (id) { return !!S.pts[id]; }).length;
+    if (guiado) return pergunta('Trocar a foto do ' + nome + '?', 'A foto nova entra no lugar da atual' + (n ? ', e ' + qt(n, 'o ponto marcado sai', 'os pontos marcados saem') + ' junto' : '') + '.', d.opcoes).then(function (o) {
+      if (!o || o.acao === 'cancelar' || !o.v) return null;
+      setReal(c, info, o.v); depoisDaFoto(o.v); return o.v;
+    });
     return pergunta('Este caso já tem imagem do ' + nome, 'A incidência selecionada no visor é o ' + nome + ', que já tem imagem' + (n ? ' e ' + qt(n, 'ponto marcado', 'pontos marcados') : '') + '. O que fazer com a foto nova? Ao substituir, a imagem, os pontos e as caixas antigos voltam com o botão Desfazer.', d.opcoes).then(function (o) {
       if (!o || o.acao === 'cancelar' || !o.v) return null;
       setReal(c, info, o.v); depoisDaFoto(o.v); return o.v;
@@ -3967,6 +4044,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('semId').addEventListener('change', function () { refresh(); });
   $('nivel').addEventListener('change', function () { try { localStorage.setItem('uprx-nivel', $('nivel').value); } catch (e) {} });
   $('gDupla').addEventListener('click', duplaComeca);
+  /* 0.28: corrigir é trocar o ponto errado (sem média): volta à marcação em modo de ajuste e, de lá, "Voltar ao resultado" */
+  $('gCorrigir').addEventListener('click', function () { GUIA.voltaRes = true; guiaVai(2); GUIA.loc = 'ajuste'; S.active = null; mostra('pts'); mostra('reg'); refresh(); setTimeout(function () { wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); });
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
   var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
@@ -4054,13 +4133,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     return 'Sem conexão com o servidor do projeto. Tente de novo.';
   }
   /* entrada com o código de acesso (telas Úmero proximal e Treino): confere no servidor, guarda e reabre o app */
-  function entraComCodigo(campo, aviso, botao, aceito, antesDeReabrir) {
+  function entraComCodigo(campo, aviso, botao, aceito, antesDeReabrir, soResponsavel) {
     var c = ($(campo).value || '').trim().slice(0, 64), msg = $(aviso), b = $(botao);
     if (c.length < 6) { msg.textContent = 'O código de acesso tem pelo menos 6 caracteres.'; return; }
     b.disabled = true; msg.textContent = 'Conferindo o código…';
     pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
       b.disabled = false;
       if (!r || r.ok !== true) { msg.textContent = textoCodigoRecusado(r); return; }
+      /* 0.28: pelo "Sou o responsável" só entra o código do responsável; o comum dizia "Abrindo o painel" e não abria nada */
+      if (soResponsavel && r.admin !== true) { $(campo).value = ''; msg.textContent = 'Este código não abre o painel: não é o do responsável.'; return; }
       try { localStorage.setItem('uprx-ia-codigo', c); localStorage.removeItem('uprx-res'); } catch (e) {}   /* código e sessão de residente não convivem */
       $(campo).value = ''; msg.textContent = aceito;
       saveNow().then(null, function () {}).then(function () { if (antesDeReabrir) try { antesDeReabrir(); } catch (e) {} location.reload(); });
@@ -4077,12 +4158,15 @@ if (typeof module !== 'undefined') module.exports = Core;
   function resRender() {
     var pode = IA.modo === 'servidor' && IA.banco && !IA.codigo, dentro = RES.on || !!RES.token;
     $('resBar').hidden = !(pode || dentro);
-    $('resFora').hidden = dentro || !$('resForm').hidden;
+    /* 0.28: a entrada do responsável veio para a primeira tela, e a saída também: sem isto o aparelho ficava com o painel de todos aberto, sem nada no alto que avisasse */
+    var chefe = IA.admin === true && !!IA.codigo;
+    $('respBar').hidden = !chefe; $('respQuem').textContent = chefe ? 'Responsável' + (IA.nome ? ' (' + IA.nome + ')' : '') + ': painel liberado neste aparelho' : ''; $('respQuem').setAttribute('data-longo', '1');
+    $('resFora').hidden = dentro || !$('resForm').hidden || !$('respForm').hidden;
     $('resDentro').hidden = !dentro;
     $('resMeus').hidden = !RES.on; $('resVolta').hidden = !RES.volta;
     var q = $('resQuem');
     q.textContent = RES.on ? RES.nome + (RES.ano && RES.ano !== 'outro' ? ' \u00b7 ' + RES.ano : '')
-      : (RES.volta ? 'A internet voltou: toque em Enviar para mandar os casos deste aparelho ao banco.' : (RES.token ? 'Residente sem conexão agora: os casos ficam neste aparelho e sobem quando a internet voltar.' : ''));
+      : (RES.volta ? 'A internet voltou: os casos deste aparelho vão ao banco sozinhos em instantes. Para mandar já, toque em Enviar.' : (RES.token ? 'Residente sem conexão agora: os casos ficam neste aparelho e sobem quando a internet voltar.' : ''));
     q.setAttribute('data-longo', RES.on ? '0' : '1'); q.title = RES.on ? q.textContent : '';
     $('gCompleto').hidden = dentro;
     if (resAcesso()) $('mdTreino').hidden = true;   /* 0.26b: o residente fica no passo a passo (no modo completo, a aba Resultado travava a leitura em branco) */
@@ -4115,6 +4199,22 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var RES_CAMPO = { senha_errada: 'resSenha', senha_fraca: 'resSenha', codigo_troca: 'resTroca', nome_em_uso: 'resNome', dados_invalidos: 'resNome' };   /* o campo que volta a ter o foco depois do erro */
   $('resAbrir').addEventListener('click', function () { resAbre(true); });
+  /* 0.28: o responsável entra pela primeira tela (antes: Modo completo, rolar, campo "código de acesso"). O código fica escondido ao digitar,
+     e depois de aceito o app reabre direto no painel. */
+  function respAbre(abrir) {
+    $('respForm').hidden = !abrir; $('respAbrir').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (!abrir) { $('respCod').value = ''; $('respMsg').textContent = 'Abre o painel: residentes, casos, acertos e erros.'; }
+    resRender();
+    if (abrir) $('respCod').focus();
+  }
+  $('respAbrir').addEventListener('click', function () { respAbre(true); });
+  $('respFecha').addEventListener('click', function () { respAbre(false); });
+  $('respSair').addEventListener('click', function () { $('btnIaTroca').click(); });
+  $('respPainel').addEventListener('click', function () { go('casos'); setTimeout(function () { $('painel').scrollIntoView({ block: 'start' }); }, 400); });
+  $('respForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    entraComCodigo('respCod', 'respMsg', 'respEntrar', 'Código aceito. Abrindo o painel\u2026', function () { localStorage.removeItem('uprx-aberto'); sessionStorage.setItem('uprx-abre-painel', '1'); }, true);
+  });
   $('resFechar').addEventListener('click', function () { resAbre(false); $('resAbrir').focus(); });
   $('resPrimeiro').addEventListener('click', function () { resModo(!RES.criar, false); $('resMsg').textContent = ''; });
   $('resMeus').addEventListener('click', function () { go('casos'); window.scrollTo({ top: 0 }); });
@@ -4145,6 +4245,13 @@ if (typeof module !== 'undefined') module.exports = Core;
       msg.textContent = r.novo ? 'Cadastro feito. Pode começar um caso.' : (RES.troca ? 'Senha nova criada. Recarregando o app\u2026' : 'Pronto. Recarregando o app\u2026');
       /* o rascunho de outro residente não muda de dono: sai da tela e continua guardado para ele */
       if (!S.sample && C.rascunhoDeOutroResidente({ fila: S.fila }, { dono: 'r:' + r.id })) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); return; }
+      /* 0.28: caso feito sem conta e com a leitura de antes já travada (alguém já viu o resultado dele) não muda de dono: entraria no estudo com o
+         nome de quem só fez a entrada depois, com a leitura em branco e sem poder ser apagado. Fica guardado só neste aparelho e sai da tela. */
+      if (!S.sample && S.im.ap && S.estudo && S.estudo.antes && !(S.fila && typeof S.fila.dono === 'string' && S.fila.dono)) {
+        msg.textContent = (r.novo ? 'Cadastro feito. ' : 'Pronto. ') + 'O caso que estava aberto foi feito sem conta e já tinha o resultado aberto: ele fica só neste aparelho e não entra na sua conta. Recarregando\u2026';
+        saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} setTimeout(function () { location.reload(); }, 3500); });
+        return;
+      }
       /* o caso em andamento passa a ser do residente (como na entrada com código), para reabrir depois do recarregamento */
       if (IA.banco && DB && !S.sample) { IA.nome = 'r:' + r.id; MODO = 'central'; S.salvoJson = null; try { if (typeof GUIA !== 'undefined' && guiaAtivo()) sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {} }
       saveNow().then(null, function () {}).then(function () { location.reload(); });
@@ -4211,11 +4318,27 @@ if (typeof module !== 'undefined') module.exports = Core;
     pedeJson(base + '/api/estado', null, 6000).then(function (j) {
       if (!j || j.servico !== 'umero-proximal-rx' || j.banco !== true) return;
       return pedeJson(base + '/api/residente/eu', { token: RES.token }, 10000).then(function (r) {
-        if (r && r.ok === true) RES.volta = true;
+        if (r && r.ok === true) { RES.volta = true; voltaAuto(); }
         else if (r && r.erro === 'sessao') return resSessaoCaiu().then(function () { resRender(); soAquiAtualiza(); });
         resRender(); soAquiAtualiza();
       });
     }).then(function () { RES_CONFERE = false; }, function () { RES_CONFERE = false; });
+  }
+  /* 0.28: o app aberto sem rede só mandava os casos depois de um toque em "Enviar". Agora, com a rede de volta e a sessão conferida, ele faz
+     sozinho o que o botão faz (guarda o rascunho e reabre no mesmo passo), depois de 8 s sem toque nem tecla, e só uma vez a cada 10 minutos:
+     se a reabertura não resolver, fica o botão. */
+  var ULTIMO_GESTO = Date.now(), VOLTA_T = null;
+  ['pointerdown', 'keydown', 'input'].forEach(function (k) { document.addEventListener(k, function () { ULTIMO_GESTO = Date.now(); }, true); });
+  function voltaAuto() {
+    var ult = 0; try { ult = +sessionStorage.getItem('uprx-volta-auto') || 0; } catch (e) {}
+    clearTimeout(VOLTA_T);
+    if (Date.now() - ult < 600000) return;
+    VOLTA_T = setTimeout(function tenta() {
+      if (!RES.volta || RES.on || $('resVolta').disabled) return;
+      if (Date.now() - ULTIMO_GESTO < 8000 || IA.rodando || document.querySelector('.dlg-fundo') || document.visibilityState === 'hidden') { VOLTA_T = setTimeout(tenta, 2000); return; }
+      try { sessionStorage.setItem('uprx-volta-auto', String(Date.now())); } catch (e) {}
+      $('resVolta').click();
+    }, 2000);
   }
   $('resVolta').addEventListener('click', function () {
     $('resVolta').disabled = true;
@@ -5077,12 +5200,22 @@ if (typeof module !== 'undefined') module.exports = Core;
       el('p', { 'class': 'hint', text: 'Vale ' + x.horas + ' horas e uma vez só. Passe só ao próprio residente, pessoalmente ou em mensagem direta. No app, o residente toca em "Entrar com nome e senha", digita o nome e a senha nova, e o app pede este código.' }));
   }
   var PN_MOTIVO = { nao_sabia: 'não sabia', nao_avaliavel: 'não avaliável', em_branco: 'em branco' };
+  /* 0.28: o estrato que o residente viu e o head-split confirmado aparecem na linha do caso (antes só na planilha) */
+  var PN_OP = { naoop: 'não operatório', fix: 'fixação', placa: 'placa', haste: 'haste', reversa: 'reversa', hemi: 'hemiartroplastia' };
+  function txEstrato(x) {
+    if (!x || !x.id) return '';
+    if (x.id === 'sem_estrato') return 'Estrato: nenhum na tela (faltava dado, ou a caixa não listava opções)';
+    var ops = String(x.opcoes || '').split(';').filter(Boolean).map(function (t) { var q = t.split(':'); return (PN_OP[q[0]] || q[0]) + (C.PAPEIS[q[1]] ? ' ' + C.PAPEIS[q[1]] : ''); });
+    return 'Estrato mostrado: ' + x.id.replace(/_/g, ' ') + (ops.length ? ' (' + ops.join('; ') + ')' : '') + (x.discordo && x.discordo.motivo ? ' \u00b7 o residente discordou: ' + (DISCORDO_NOME[x.discordo.motivo] || x.discordo.motivo).toLowerCase() : '');
+  }
+  var TX_HS_RES = { sim: 'head-split confirmado', nao: 'sem head-split', nao_avaliado: 'head-split não avaliado' };
   function pnCaso(c) {
     var e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, d = C.desfechoLimpo(c.desfecho), k = C.acertoCaso(e, c.desfecho), ret = !!c.retirado_em, trav = !!e.antes;
     var inf = el('div', { 'class': 'inf' },
       el('b', { text: (c.codigo || 'Caso sem código') + ' \u00b7 ' + diaHora(c.criado) + (c.ano_no_caso ? ' \u00b7 ' + c.ano_no_caso : '') }),
       el('small', { text: 'Leitura antes da caixa: ' + txAntes(e.antes) }),
-      el('small', { 'class': 'res-linha', 'data-falta': (d || !trav) ? '0' : '1', text: 'Resultado: ' + (d ? txDesfecho(d) + (c.desfecho_quem === 'responsavel' ? ', marcado por você' : ', marcado pelo residente') + (c.desfecho_trocas ? ' \u00b7 trocado ' + qt(c.desfecho_trocas, 'vez', 'vezes') : '')
+      txEstrato(e.estrato) ? el('small', { text: txEstrato(e.estrato) }) : null,
+      el('small', { 'class': 'res-linha', 'data-falta': (d || !trav) ? '0' : '1', text: 'Resultado: ' + (d ? txDesfecho(d) + (d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '') + (c.desfecho_quem === 'responsavel' ? ', marcado por você' : ', marcado pelo residente') + (c.desfecho_trocas ? ' \u00b7 trocado ' + qt(c.desfecho_trocas, 'vez', 'vezes') : '')
         : (trav ? 'falta marcar' : 'só depois que a leitura de antes for travada (o residente ainda não abriu o resultado deste caso)')) }));
     if (ret) inf.appendChild(el('small', { 'class': 'res-linha', 'data-falta': '1', text: 'Retirado da lista ' + (c.retirado_por === 'responsavel' ? 'por você' : 'pelo residente') + ' em ' + diaHora(c.retirado_em) + ': as imagens saíram; a leitura e o resultado continuam na conta.' }));
     if (d) {
@@ -5676,12 +5809,22 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (p === 4) {
       if (readC().idade === null) return 'Digite a idade (16 a 110 anos).';
       /* 0.26b: para o residente, a conduta e a certeza de antes são o dado do estudo: sem elas o resultado não abre (antes travava em branco) */
-      if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) return 'Marque a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';
+      if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) {
+        /* 0.28: a barra mandava direto para a conduta e o residente pulava os dados que dão o papel de cada opção; agora ela os nomeia antes (continuam sem travar) */
+        var fr = S.sample ? '' : reservaCurta();
+        return (fr ? 'Responda ' + fr + ' (dão o papel de cada opção). Depois marque' : 'Marque') + ' a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';
+      }
       return '';
     }
     return '';
   }
+  /* os dados do paciente que ainda faltam para a lista sair com o papel de cada opção, em uma frase curta para a barra */
+  function reservaCurta() {
+    var f = C.reservaDo(readC()).faltam.map(function (t) { return t.replace(/ \(.*\)$/, ''); });
+    return f.length > 1 ? f.slice(0, -1).join(', ') + ' e ' + f[f.length - 1] : (f[0] || '');
+  }
   function guiaVai(p, sub) {
+    if (p === 5 && GUIA.passo !== 5) GUIA.t5 = Date.now();   /* 0.28: "Guardar o caso" entra no lugar de "Ver resultado"; o segundo toque de um toque duplo não pode guardar */
     GUIA.passo = p; GUIA.loc = null; S.active = null; S.regMode = null;
     if (p !== 2) { GUIA.irNeer = false; GUIA.voltaRes = false; }
     if (p === 3) GUIA.sub3 = sub || 'fotos';
@@ -5722,7 +5865,28 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('gCompleto').addEventListener('click', function () { guiaModo(false); });
   $('gVoltaGuia').addEventListener('click', function () { guiaModo(true); });
   $('gCasos').addEventListener('click', function () { go('casos'); window.scrollTo({ top: 0 }); });
-  $('gNovo').addEventListener('click', function () { $('btnNew').click(); });
+  /* 0.28: "Novo caso" no meio de um caso avisa antes o que acontece com o caso em andamento (ele fica guardado; antes não dizia nada) */
+  $('gNovo').addEventListener('click', function () {
+    if (!fotoReal('ap') || !guiaAtivo() || GUIA.passo === 5) { $('btnNew').click(); return; }
+    pergunta('Começar um caso novo?', 'O caso em andamento não se perde: fica guardado em "Meus casos", do jeito que está, como caso a conferir.',
+      [{ acao: 'novo', rotulo: 'Começar caso novo', principal: true }, { acao: 'cancelar', rotulo: 'Continuar este caso' }]).then(function (o) { if (o && o.acao === 'novo') $('btnNew').click(); });
+  });
+  /* 0.28: no resultado, a barra de baixo guarda o caso (antes o botão ficava a mais de três telas, no fim da página).
+     Para o residente, a certeza de depois é dado do estudo: o primeiro toque sem ela leva até a pergunta; o segundo guarda assim mesmo. */
+  $('gGuardar').addEventListener('click', function () {
+    if (Date.now() - (GUIA.t5 || 0) < 900) return;
+    var res = RES.on || !!RES.token, falta = res && !S.estudoAlheio && S.estudo && !S.estudo.legado && !radio('depCert');
+    if (falta && !GUIA.pediuDepois) {
+      GUIA.pediuDepois = true; GUIA.notaGuardar = 'Marque a sua certeza depois de ver a sugestão. Tocar de novo em Guardar guarda sem ela.';
+      renderGuia(); $('estudoDepois').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+    }
+    GUIA.pediuDepois = false; GUIA.notaGuardar = 'Guardando\u2026'; renderGuia();
+    $('btnSave').click();
+    var n = 0, t = setInterval(function () {
+      var m = ($('saveMsg').textContent || '').trim(); n++;
+      if (m || n > 40) { clearInterval(t); GUIA.notaGuardar = m || ''; if (GUIA.passo === 5) renderGuia(); }
+    }, 250);
+  });
   /* passo 1 */
   function fotoPara(v, cam) { if (S.cur !== v) setView(v); $(cam ? 'fileCam' : 'filePick').click(); }
   $('gCamAP').addEventListener('click', function () { GUIA.exemplo = false; fotoPara('ap', true); });
@@ -5756,7 +5920,16 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('gMarcar').addEventListener('click', function () { GUIA.loc = 'manual'; S.regMode = null; mostra('pts'); S.active = proxGuia(S.cur); refresh(); wrap.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   $('gPronto').addEventListener('click', function () { GUIA.loc = null; S.active = null; S.regMode = null; refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   /* 0.23: "Seguir sem medir" leva adiante sem pontos nem traço; a caixa sai em "Faltam dados" */
-  $('gSemMedir').addEventListener('click', function () { guiaVai(3, 'fotos'); });
+  /* 0.28: "Seguir sem medir" deixava o residente travar a leitura sem as partes de Neer, e aí o responsável não tinha o que conferir.
+     Para o residente, o atalho passa antes pela pergunta de Neer; o Continuar segue ao passo 3 como sempre. */
+  $('gSemMedir').addEventListener('click', function () {
+    if ((RES.on || RES.token) && !S.sample && !radio('partes') && !GUIA.irNeer) {
+      GUIA.irNeer = true; refresh();
+      setTimeout(function () { $('gNeerBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+      return;
+    }
+    guiaVai(3, 'fotos');
+  });
   $('gTracos').addEventListener('click', function (e) {
     var b = e.target.closest('[data-greg]'); if (!b || !I()) return;
     var t = b.getAttribute('data-greg'); S.regMode = (S.regMode === t) ? null : t;
@@ -5838,11 +6011,12 @@ if (typeof module !== 'undefined') module.exports = Core;
     visivel('viewerCol', verVisor);
     document.querySelector('#viewer .views').classList.toggle('g-oculto', p !== 3);
     /* navegação */
-    $('gVoltar').disabled = p === 1 || !!IA.rodando; $('gContinuar').hidden = p === 5; $('gContinuar').disabled = !!falta;
+    $('gVoltar').disabled = p === 1 || !!IA.rodando; $('gContinuar').hidden = p === 5; $('gContinuar').disabled = !!falta; $('gGuardar').hidden = p !== 5 || S.sample;
     var marcarPrim = p === 2 && fz === 'inicio' && !GUIA.irNeer && !IA.rodando;
     if (marcarPrim) $('gContinuar').disabled = false;
     $('gContinuar').textContent = p === 4 ? 'Ver resultado' : (marcarPrim ? 'Marcar os pontos' : (p === 2 && GUIA.voltaRes ? 'Voltar ao resultado' : 'Continuar'));
-    $('gFalta').textContent = p === 5 ? '' : falta;
+    var nota4 = p === 4 && !falta && !S.sample ? reservaCurta() : '';   /* 0.28: aviso que não trava o botão */
+    $('gFalta').textContent = p === 5 ? (GUIA.notaGuardar || '') : (falta || (nota4 ? 'Sem ' + nota4 + ', a lista sai sem o papel de cada opção. Dá para ver o resultado assim mesmo.' : '')); if (p !== 5) GUIA.notaGuardar = '';
     if (p === 1) renderG1(temAP);
     if (p === 2) renderGLoc();
     if (p === 3) renderG3(sub);
@@ -5955,7 +6129,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (Dp && Dp.nsa1 !== null && Dp.nsa2 !== null) dn.textContent = 'Marcação dupla: ângulo de ' + C.fmt(Dp.nsa1, 0) + '° na primeira e ' + C.fmt(Dp.nsa2, 0) + '° na segunda; o app usa o ponto médio de cada par (' + C.fmt(Dp.nsaMedia, 0) + '°).' + (Dp.acimaDoErro ? ' A diferença de ' + C.fmt(Dp.diferenca, 0) + '° passa do erro entre especialistas (12°): confira a cabeça e a diáfise.' : '');
     else dn.textContent = S.duplaAviso || '';
     dn.hidden = !dn.textContent;
-    $('gDupla').hidden = !(C.has(S.m.nsa) && S.im.ap && !S.sample && !Dp && !S.duplaPend);
+    /* 0.28: com a escala em dúvida (o próprio app acusa o círculo da cabeça), a segunda marcação faria a média com o erro: aí só "Corrigir os pontos" */
+    var podeDupla = C.has(S.m.nsa) && S.im.ap && !S.sample && !Dp && !S.duplaPend && !S.m.escalaAviso;
+    $('gDupla').hidden = !podeDupla; $('gDuplaDica').hidden = !podeDupla;
+    $('gCorrigir').hidden = !(S.im.ap && !S.sample && !S.duplaPend && !S.estudoAlheio);
     /* c) a caixa e as opções da literatura, com o porquê, o número e a fonte (textos das regras; nada inventado) */
     var cx = $('gCaixa'); cx.textContent = ''; cx.setAttribute('data-l', res.level);
     cx.appendChild(el('strong', { text: res.title })); cx.appendChild(el('span', { text: res.lead }));
@@ -5990,6 +6167,16 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
+  /* 0.28: no motor do iPhone (WebKit), o primeiro toque num botão logo depois de digitar num campo se perdia: ao sair do campo o app redesenha a
+     tela e regravava o rótulo do botão (o mesmo texto), trocando o nó de texto entre o apertar e o soltar, e o clique não saía (ex.: digitar a
+     idade e tocar em "Ver resultado" pedia dois toques). Agora regravar o mesmo texto num botão não mexe em nada. */
+  (function () {
+    var d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    if (!d || !d.get || !d.set) return;
+    Array.prototype.forEach.call(document.querySelectorAll('button'), function (n) {
+      try { Object.defineProperty(n, 'textContent', { configurable: true, get: function () { return d.get.call(n); }, set: function (v) { v = v == null ? '' : String(v); if (d.get.call(n) !== v) d.set.call(n, v); } }); } catch (e) {}
+    });
+  })();
   loadSample();
   resize();
   ligaCapacidades().then(ligaServidorIA).then(function () {
@@ -6003,6 +6190,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (id && S.sample) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
   }).then(function () {
     refresh();
+    try {   /* 0.28: quem entrou por "Sou o responsável" cai direto no painel (a aba Casos abre o painel) */
+      if (sessionStorage.getItem('uprx-abre-painel')) { sessionStorage.removeItem('uprx-abre-painel'); if (MODO === 'central' && IA.admin) { go('casos'); setTimeout(function () { $('painel').scrollIntoView({ block: 'start' }); }, 400); } }
+    } catch (e) {}
     filaLimpa().then(function () { if (remoto() && !direto()) filaAgenda(0); });
     if (!$('p-treino').hidden) tnCarrega(true);
     else if (tnProjeto()) pedeJson(IA.url + '/api/treino/lista', { codigo: IA.codigo }, 20000).then(function (j) { if (j && j.ok === true && Array.isArray(j.casos) && j.casos.length) $('mdTreino').hidden = false; }, function () {});
