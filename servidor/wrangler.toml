@@ -29,3 +29,8 @@ id = "21bedf4535614fa2b3ef23e0dd9f7114"   # criado no primeiro deploy, 30/11/202
 ORIGENS = "https://gstirma.github.io"
 # Quanto a IA se esforça em cada pedido: low, medium ou high. Mais esforço custa mais e demora mais.
 ESFORCO = "medium"
+# Tetos da leitura automática, por dia: pedidos por pessoa, de todos os residentes juntos e no servidor todo. Cada radiografia gasta
+# 2 pedidos (40 = 10 casos de 2 radiografias por pessoa; 140 = 35 casos dos residentes; 200 = 50 casos no dia). O responsável só conta no total.
+IA_DIA_PESSOA = "40"
+IA_DIA_RESIDENTES = "140"
+IA_DIA_TOTAL = "200"

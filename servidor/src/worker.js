@@ -23,7 +23,10 @@
 //   POST /api/residente/sair     encerra a sessão deste aparelho
 //   POST /api/residente/desfecho o resultado confirmado (TC, cirurgia ou staff) de um caso do próprio residente; só depois da leitura
 //                                de antes travada ("sem_leitura") e nunca por cima do que o responsável marcou ("corrigido_pelo_responsavel")
-//   Com a sessão ("token" no lugar de "codigo"), o residente usa /api/casos/* só para os próprios casos; IA e Treino, não.
+//   Com a sessão ("token" no lugar de "codigo"), o residente usa /api/casos/* só para os próprios casos e, desde a 0.29, /api/sugestao
+//   (a leitura automática), dentro do teto diário; Treino e painel, não.
+// Tetos da leitura automática (0.29, só com o banco ligado): IA_DIA_PESSOA pedidos por pessoa, IA_DIA_RESIDENTES de todos os residentes juntos e IA_DIA_TOTAL no servidor todo, por dia (UTC).
+//   Cada radiografia gasta 2 pedidos (a foto inteira; o recorte ampliado, com a fratura de novo e os pontos). Estourou: 429 "limite_dia", e nada vai à IA. Só o pedido que não chega a ser respondido (IA fora do ar, limite da conta) é devolvido; o que a IA recusa como inválido, não.
 //   A leitura de antes da caixa, depois de travada, não muda mais: vale a primeira que chegou ao banco, e o administrador nunca a regrava.
 // Painel do responsável (só com o código de administrador):
 //   POST /api/painel/dados       residentes e casos deles, com a leitura de antes da caixa e o resultado (sem imagem, senha nem sessão)
@@ -44,7 +47,7 @@
 //                                      CODIGOS            "nome:codigo, nome:codigo" de quem usa o site
 //                                      CODIGO_ADMIN       "nome:codigo" de quem vê e exporta todos os casos
 // Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
-// Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO
+// Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO, IA_DIA_PESSOA, IA_DIA_RESIDENTES, IA_DIA_TOTAL
 import Anthropic from "@anthropic-ai/sdk";
 import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, ANOS_RES, desfechoLimpo, estudoCompacto } from "./nucleo.js";
 
@@ -280,17 +283,17 @@ function resumo(x) {
     desfechoQuem: x.desfecho_quem || null, desfechoTrocas: x.desfecho_trocas || 0, anoNoCaso: x.ano_no_caso || null, antesEm: x.antes_em || null,
   };
 }
-/* o residente só vê o resultado depois da própria leitura travada (o servidor já recusa marcar antes; isto cobre dado antigo) */
+/* o residente só vê o resultado depois da própria leitura travada (o servidor já recusa marcar antes; isto cobre dado antigo).
+   0.29: a leitura do app, que vai no resumo do estudo, também só volta para ele depois da trava */
 function semResultadoAntesDaLeitura(x) {
-  if (!(x.estudo && x.estudo.antes)) { x.desfecho = null; x.desfechoEm = null; x.desfechoQuem = null; }
+  if (!(x.estudo && x.estudo.antes)) { x.desfecho = null; x.desfechoEm = null; x.desfechoQuem = null; if (x.estudo && x.estudo.ia) x.estudo = { ...x.estudo, ia: null }; }
   return x;
 }
 
 const diaDeHoje = () => new Date().toISOString().slice(0, 10);
 /* Tetos do dia. Cada item é [chave, teto, quanto somar]. Soma todos numa instrução só e diz qual não coube (null: couberam todos);
    se algum não coube, devolve tudo o que somou (pedido recusado não gasta o teto). */
-async function cabem(DB, itens) {
-  const dia = diaDeHoje();
+async function cabem(DB, itens, dia = diaDeHoje()) {
   const r = await DB.prepare("INSERT INTO limites (chave, dia, n) VALUES " + itens.map(() => "(?, ?, ?)").join(", ") + " ON CONFLICT (chave, dia) DO UPDATE SET n = n + excluded.n RETURNING chave, n")
     .bind(...itens.flatMap(([chave, , n]) => [chave, dia, n])).all();
   const somado = new Map(((r && r.results) || []).map((x) => [x.chave, x.n]));
@@ -323,7 +326,11 @@ function tiraAsQueChegaram(env, lidas, jaTiradas) {
 }
 // o que, na leitura de antes, é a resposta do residente (a hora e o uso da IA não contam para dizer que ela mudou)
 const CAMPOS_LEITURA = ["conduta", "certeza", "partes", "luxacao", "headSplit"];
-const leituraMudou = (a, b) => Boolean(a && b) && CAMPOS_LEITURA.some((k) => (a[k] ?? null) !== (b[k] ?? null));
+// 0.29: haver fratura e o local do traço contam também; leitura travada antes da 0.29 não tem os dois e só é comparada no que tem
+const CAMPOS_LEITURA_029 = ["fratura", "tracos"];
+const comoTexto = (v) => (Array.isArray(v) ? v.slice().sort().join() : v ?? null);
+const leituraMudou = (a, b) => Boolean(a && b) && (CAMPOS_LEITURA.some((k) => (a[k] ?? null) !== (b[k] ?? null)) ||
+  (Boolean(a.fratura) && CAMPOS_LEITURA_029.some((k) => comoTexto(a[k]) !== comoTexto(b[k]))));
 async function shaBytes(b) { return hex(await crypto.subtle.digest("SHA-256", b)); }
 
 /* O salvar grava o caso numa instrução só, e as regras que não podem depender do que foi lido antes vão dentro dela
@@ -859,7 +866,8 @@ async function painelRota(env, q, rota, p) {
 }
 
 /* ---------- sugestão da IA ---------- */
-async function sugestao(env, p) {
+const tetoDe = (v, padrao) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : padrao; };
+async function sugestao(env, p, q, temBanco) {
   // Só há a pergunta do úmero proximal. Pedido com "tipo" (o "triagem" da tela "Tem fratura?", que virou app separado) é recusado sem chamar a IA.
   if (p.tipo !== undefined) return [400, { ok: false, erro: "pedido_invalido" }];
   if (!env.ANTHROPIC_API_KEY) return [503, { ok: false, erro: "indisponivel" }];
@@ -868,6 +876,22 @@ async function sugestao(env, p) {
   if (p.semIdentificacao !== true) return [400, { ok: false, erro: "sem_declaracao", mensagem: "Atualize o app (feche e abra de novo) e marque que as imagens não mostram nome, registro nem data de nascimento do paciente antes de pedir a sugestão da IA." }];
   if (!VISTAS.includes(p.vista) || (p.etapa !== 1 && p.etapa !== 2) || !imagemValida(p.imagem)) return [400, { ok: false, erro: "pedido_invalido" }];
   const pergunta = p.etapa === 1 ? iaPergunta1(p.vista) : iaPergunta2(p.vista);
+  // 0.29: teto do dia, por pessoa e no total, contado antes de a foto seguir para a IA. O responsável só conta no total.
+  // Um de cada vez, do mais estreito ao mais largo: quem já passou do próprio teto não chega a somar no de todos. O dia é o do começo do
+  // pedido, para a devolução depois da meia-noite não mexer no dia seguinte. Os residentes têm um teto conjunto, porque o cadastro é aberto:
+  // contas novas não esgotam o dia de quem tem código nem o do responsável.
+  const tetos = [], dia = diaDeHoje();
+  const devolve = async () => { if (tetos.length) { try { await devolvem(env.DB, tetos, dia); } catch { /* o teto fica gasto */ } } };
+  if (temBanco && q) {
+    await preparaBanco(env);
+    const fila = [["ia:total", tetoDe(env.IA_DIA_TOTAL, 200), 1, "todos"]];
+    if (q.residente) fila.unshift(["ia:residentes", tetoDe(env.IA_DIA_RESIDENTES, 140), 1, "residentes"]);
+    if (!q.admin) fila.unshift(["ia:" + q.nome, tetoDe(env.IA_DIA_PESSOA, 40), 1, "voce"]);
+    for (const t of fila) {
+      if (await cabem(env.DB, [t], dia)) { await devolve(); return [429, { ok: false, erro: "limite_dia", de: t[3] }]; }
+      tetos.push(t);
+    }
+  }
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
   try {
     // Se o modelo principal recusar o pedido, a própria API tenta de novo num modelo substituto (fallbacks).
@@ -887,11 +911,14 @@ async function sugestao(env, p) {
         },
       ],
     });
+    // daqui em diante a chamada já foi cobrada: recusa ou resposta fora do formato gastam o teto
     if (r.stop_reason === "refusal") return [200, { ok: false, erro: "recusado" }];
     const resposta = extraiJson(r.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
     if (!resposta) return [200, { ok: false, erro: "formato" }];
     return [200, { ok: true, resposta, modelo: r.model, uso: { entrada: r.usage.input_tokens, saida: r.usage.output_tokens } }];
   } catch (e) {
+    // pedido que a IA recusou como inválido gasta o teto: devolvido, a mesma foto poderia ser mandada sem fim
+    if (!(e instanceof Anthropic.BadRequestError)) await devolve();
     if (e instanceof Anthropic.RateLimitError) return [429, { ok: false, erro: "limite" }];
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return [503, { ok: false, erro: "chave" }];
     if (e instanceof Anthropic.BadRequestError) return [400, { ok: false, erro: "pedido_recusado" }];
@@ -955,10 +982,10 @@ export default {
 
     let r;
     try {
-      // o residente só usa as rotas dos próprios casos: IA, Treino, painel e /api/entrar ficam com quem tem código
-      if (q.residente && !rota.startsWith("/api/casos/")) r = [404, { ok: false, erro: "nao_encontrado" }];
+      // o residente usa as rotas dos próprios casos e, desde a 0.29, a leitura automática (com teto do dia); Treino, painel e /api/entrar ficam com quem tem código
+      if (q.residente && !rota.startsWith("/api/casos/") && rota !== "/api/sugestao") r = [404, { ok: false, erro: "nao_encontrado" }];
       else if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
-      else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p);
+      else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p, q, temBanco);
       else if ((rota.startsWith("/api/casos/") || rota.startsWith("/api/treino/") || rota.startsWith("/api/painel/")) && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
       else if (rota.startsWith("/api/painel/")) r = q.admin ? await painelRota(env, q, rota, p) : [404, { ok: false, erro: "nao_encontrado" }];
       else if (rota === "/api/treino/lista") r = await treinoLista(env, q);

@@ -2,7 +2,8 @@
 // No lugar da Anthropic responde uma IA de mentira; no lugar do D1 e do KV da Cloudflare, um SQLite em memória e um mapa.
 // Uso: node teste_local.mjs            roda os testes e sai
 //      node teste_local.mjs --serve    fica no ar em http://localhost:8770 com o site (pasta docs) e a API, para testar no navegador
-//      (com --serve, RESPOSTAS=<pasta com r1_ap.json, r2_ap.json, ...> faz a IA de mentira devolver esses arquivos)
+//      (com --serve, RESPOSTAS=<pasta com r1_ap.json, r2_ap.json, ...> faz a IA de mentira devolver esses arquivos,
+//       ATRASO_IA=<milissegundos> faz cada resposta dela demorar, PORTA=<número> troca a porta 8770 e TETO_IA=<número> sobe o teto do dia)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +14,7 @@ import worker from "./src/worker.js";
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const pedidosIa = [];
 let modo = "ok";
-const pasta = process.env.RESPOSTAS || "";
+const pasta = process.env.RESPOSTAS || "", atrasoIa = parseInt(process.env.ATRASO_IA, 10) || 0, porta = parseInt(process.env.PORTA, 10) || 8770;
 const FIXA = {
   1: { radiografia_de_ombro: true, fratura_umero_proximal: "sim", lado: "direito", umero_proximal: [100, 200, 600, 800], tracos: [{ traco: "colo_cirurgico", caixa: [200, 400, 500, 600], confianca: 0.8 }], partes_neer: "2", impaccao: "varo", luxacao: "nao", cominuicao_medial: null, comentario: "teste" },
   2: { pontos: { H1: [400, 200], H2: [420, 600] }, nao_visiveis: ["T1", "T2"] },
@@ -30,12 +31,14 @@ function respostaDaIa(corpo) {
 const anthropicDeMentira = http.createServer((req, res) => {
   let dados = "";
   req.on("data", (c) => (dados += c));
-  req.on("end", () => {
+  req.on("end", async () => {
     const corpo = dados ? JSON.parse(dados) : {};
+    if (atrasoIa) await new Promise((ok) => setTimeout(ok, atrasoIa));
     pedidosIa.push({ url: req.url, beta: req.headers["anthropic-beta"], chave: req.headers["x-api-key"] || String(req.headers.authorization || "").replace(/^Bearer /, ""), corpo });
     res.setHeader("Content-Type", "application/json");
     if (modo === "limite") { res.statusCode = 429; res.end(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: "teste" } })); return; }
     if (modo === "chave") { res.statusCode = 401; res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "teste" } })); return; }
+    if (modo === "invalido") { res.statusCode = 400; res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "teste" } })); return; }
     const recusa = modo === "recusa";
     res.end(JSON.stringify({ id: "msg_teste", type: "message", role: "assistant", model: corpo.model, stop_reason: recusa ? "refusal" : "end_turn", stop_sequence: null,
       content: recusa ? [] : [{ type: "text", text: modo === "formato" ? "não sei responder" : respostaDaIa(corpo) }], usage: { input_tokens: 2500, output_tokens: 900 } }));
@@ -94,9 +97,11 @@ if (process.argv.includes("--serve")) {
   const docs = path.join(aqui, "..", "docs");
   /* como no servidor publicado: SEM_IA=1 tira a chave da IA */
   if (process.env.SEM_IA) env.ANTHROPIC_API_KEY = "";
+  /* TETO_IA=<número> sobe o teto do dia da leitura automática, para repetir testes */
+  if (process.env.TETO_IA) { env.IA_DIA_PESSOA = process.env.TETO_IA; env.IA_DIA_RESIDENTES = process.env.TETO_IA; env.IA_DIA_TOTAL = process.env.TETO_IA; }
   const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
-    const u = new URL(req.url, "http://localhost:8770");
+    const u = new URL(req.url, "http://" + (req.headers.host || "localhost:" + porta));
     if (u.pathname.startsWith("/api/")) {
       const partes = [];
       for await (const c of req) partes.push(c);
@@ -109,7 +114,7 @@ if (process.argv.includes("--serve")) {
     if (!arq.startsWith(docs) || !fs.existsSync(arq) || fs.statSync(arq).isDirectory()) { res.writeHead(404); res.end("não encontrado"); return; }
     res.writeHead(200, { "Content-Type": tipos[path.extname(arq)] || "application/octet-stream" });
     fs.createReadStream(arq).pipe(res);
-  }).listen(8770, "127.0.0.1", () => console.log("site e servidor de teste em http://localhost:8770 (códigos: codigo-teste-1, admin-teste-9)"));
+  }).listen(porta, "127.0.0.1", () => console.log("site e servidor de teste em http://localhost:" + porta + " (códigos: codigo-teste-1, admin-teste-9)"));
 } else {
   let falhas = 0;
   const confere = (nome, ok, obtido) => { if (!ok) falhas++; console.log((ok ? "ok  " : "FAIL") + " " + nome + " -> " + obtido); };
@@ -462,11 +467,44 @@ if (process.argv.includes("--serve")) {
     confere("residente: outro residente não abre o caso", x.status === 404, x.status);
     x = await t("/api/casos/salvar", { token: tokB, caso: { ...casoR, codigo: "invasao" }, imagens: {} });
     confere("residente: outro residente não sobrescreve o caso", x.status === 403 && x.json.erro === "proibido", x.json.erro);
-    for (const [rota, corpo] of [["/api/sugestao", { token: tokA, vista: "ap", etapa: 1, semIdentificacao: true, imagem }], ["/api/treino/lista", { token: tokA }], ["/api/painel/dados", { token: tokA }], ["/api/entrar", { token: tokA }]]) {
+    for (const [rota, corpo] of [["/api/treino/lista", { token: tokA }], ["/api/painel/dados", { token: tokA }], ["/api/entrar", { token: tokA }]]) {
       x = await t(rota, corpo);
       confere("residente: " + rota + " não existe para a sessão de residente", x.status === 404 && x.json.erro === "nao_encontrado", x.status + " " + x.json.erro);
     }
-    confere("residente: a IA não foi chamada por residente", pedidosIa.length === antesIa, pedidosIa.length - antesIa);
+    confere("residente: a IA não foi chamada por Treino, painel nem entrar", pedidosIa.length === antesIa, pedidosIa.length - antesIa);
+    /* 0.29: a leitura automática vale para o residente, dentro do teto do dia */
+    const pedIa = { token: tokA, vista: "ap", etapa: 1, semIdentificacao: true, imagem };
+    x = await t("/api/sugestao", pedIa);
+    confere("0.29: o residente recebe a leitura automática", x.status === 200 && x.json.ok === true && x.json.resposta.fratura_umero_proximal === "sim" && pedidosIa.length === antesIa + 1, x.status + " " + JSON.stringify(x.json).slice(0, 60));
+    x = await t("/api/sugestao", { ...pedIa, semIdentificacao: undefined });
+    confere("0.29: sem a declaração, a foto do residente não segue para a IA", x.status === 400 && x.json.erro === "sem_declaracao" && pedidosIa.length === antesIa + 1, x.status + " " + x.json.erro);
+    x = await t("/api/sugestao", { ...pedIa, token: "sessao-que-nao-existe" });
+    confere("0.29: sessão inválida não chama a IA", x.status === 401 && pedidosIa.length === antesIa + 1, x.status + " " + x.json.erro);
+    {
+      const envT = { ...envR, IA_DIA_PESSOA: "3" }, tt = (rota, corpo) => pede(rota, corpo, { env: envT });
+      const a = await tt("/api/sugestao", pedIa), b = await tt("/api/sugestao", pedIa), nIa = pedidosIa.length, c = await tt("/api/sugestao", pedIa);
+      confere("0.29: o teto do dia por pessoa recusa o pedido seguinte sem chamar a IA", a.status === 200 && b.status === 200 && c.status === 429 && c.json.erro === "limite_dia" && c.json.de === "voce" && pedidosIa.length === nIa, `${a.status} ${b.status} ${c.status} ${c.json.erro}`);
+      const d = await pede("/api/sugestao", { ...pedIa, token: tokB }, { env: envT });
+      confere("0.29: o teto de um residente não trava o outro", d.status === 200 && d.json.ok === true, d.status + " " + d.json.erro);
+      const e = await pede("/api/sugestao", { ...pedIa, token: tokB }, { env: { ...envR, IA_DIA_TOTAL: "1" } });
+      confere("0.29: o teto do servidor todo recusa com 429", e.status === 429 && e.json.erro === "limite_dia" && e.json.de === "todos", `${e.status} ${e.json.erro} ${e.json.de}`);
+      const conta = (k) => envR.DB.prepare("SELECT n FROM limites WHERE chave = ?").bind(k).first("n"), tot0 = await conta("ia:total"), res0 = await conta("ia:residentes");
+      const e2 = await pede("/api/sugestao", { ...pedIa, token: tokB }, { env: { ...envR, IA_DIA_RESIDENTES: "1" } });
+      confere("0.29: o teto conjunto dos residentes recusa, e não gasta o total nem o da pessoa", e2.status === 429 && e2.json.erro === "limite_dia" && e2.json.de === "residentes" && (await conta("ia:total")) === tot0 && (await conta("ia:residentes")) === res0, `${e2.status} ${e2.json.de} ${tot0} ${await conta("ia:total")}`);
+      const nMed = pedidosIa.length, m1 = await pede("/api/sugestao", { ...pedIa, token: undefined, codigo: "codigo-teste-1" }, { env: { ...envR, IA_DIA_RESIDENTES: "1" } });
+      confere("0.29: com o teto dos residentes esgotado, quem tem código continua lendo", m1.status === 200 && m1.json.ok === true && pedidosIa.length === nMed + 1 && (await conta("ia:residentes")) === res0, m1.status + " " + m1.json.erro);
+      const totP = await conta("ia:total"), c2 = await tt("/api/sugestao", pedIa);
+      confere("0.29: quem passou do próprio teto não soma no total", c2.status === 429 && c2.json.de === "voce" && (await conta("ia:total")) === totP, `${c2.status} ${totP} ${await conta("ia:total")}`);
+      modo = "invalido"; const i1 = await t("/api/sugestao", { ...pedIa, token: tokB }); modo = "ok";
+      confere("0.29: pedido que a IA recusa como inválido gasta o teto", i1.status === 400 && i1.json.erro === "pedido_recusado" && (await conta("ia:total")) === totP + 1, `${i1.status} ${i1.json.erro} ${totP} ${await conta("ia:total")}`);
+      modo = "limite"; const nAntes = await envR.DB.prepare("SELECT n FROM limites WHERE chave = ?").bind("ia:total").first("n");
+      const f = await t("/api/sugestao", { ...pedIa, token: tokB }); modo = "ok";
+      const nDepois = await envR.DB.prepare("SELECT n FROM limites WHERE chave = ?").bind("ia:total").first("n");
+      confere("0.29: pedido que falha na IA não gasta o teto do dia", f.status === 429 && f.json.erro === "limite" && nAntes === nDepois, `${f.status} ${f.json.erro} ${nAntes} ${nDepois}`);
+      modo = "formato"; const g = await t("/api/sugestao", { ...pedIa, token: tokB }); modo = "recusa"; const h = await t("/api/sugestao", { ...pedIa, token: tokB }); modo = "ok";
+      const nCobrado = await envR.DB.prepare("SELECT n FROM limites WHERE chave = ?").bind("ia:total").first("n");
+      confere("0.29: resposta fora do formato ou recusada gasta o teto, porque a chamada foi cobrada", g.json.erro === "formato" && h.json.erro === "recusado" && nCobrado === nDepois + 2, `${g.json.erro} ${h.json.erro} ${nDepois} ${nCobrado}`);
+    }
 
     /* resultado confirmado */
     x = await t("/api/residente/desfecho", { token: tokA, id: "caso-res-1", desfecho: { partes: "3", luxacao: "nao", conduta: "placa" } });
@@ -570,6 +608,13 @@ if (process.argv.includes("--serve")) {
     x = await t("/api/casos/listar", { token: tokC });
     const y2 = await t("/api/casos/abrir", { token: tokC, id: "caso-sem-leitura" });
     confere("0.26b resultado: o residente não vê resultado de caso sem a leitura dele (lista e abrir)", x.json.casos[0].desfecho === null && y2.json.caso.desfecho === null, JSON.stringify(x.json.casos[0].desfecho));
+    {   /* 0.29: a leitura do app que vai no resumo do estudo só volta ao residente depois da trava; o responsável vê sempre */
+      const antesE = envR.DB.db.prepare("SELECT estudo FROM casos WHERE id = 'caso-sem-leitura'").get().estudo, e = { ...(JSON.parse(antesE || "null") || {}), antes: null, ia: { vistas: ["ap"], fratura: "sim", partes: "4" } };
+      envR.DB.db.prepare("UPDATE casos SET estudo = ? WHERE id = 'caso-sem-leitura'").run(JSON.stringify(e));
+      const l = await t("/api/casos/listar", { token: tokC }), a = await t("/api/casos/abrir", { token: tokC, id: "caso-sem-leitura" }), ad = await t("/api/casos/abrir", { codigo: "admin-teste-9", id: "caso-sem-leitura" });
+      confere("0.29 o residente não recebe a leitura do app no resumo do estudo antes de travar a dele (lista e abrir); o responsável recebe", l.json.casos[0].estudo.ia === null && a.json.caso.estudo.ia === null && !!ad.json.caso.estudo.ia && ad.json.caso.estudo.ia.partes === "4", JSON.stringify([l.json.casos[0].estudo.ia, a.json.caso.estudo.ia]));
+      envR.DB.db.prepare("UPDATE casos SET estudo = ? WHERE id = 'caso-sem-leitura'").run(antesE);
+    }
     const dia0 = new Date().toISOString().slice(0, 10);
     const nCasosC = () => (envR.DB.db.prepare("SELECT n FROM limites WHERE chave = ? AND dia = ?").get("casos:r" + idC, dia0) || {}).n || 0;
     const nAntes = nCasosC();

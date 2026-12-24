@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.28';
+  var VERSAO = '0.29';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -140,6 +140,11 @@ var Core = (function () {
     var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP), headSplit: umDe(d.headSplit, HS_RES) };
     return (o.partes || o.luxacao || o.conduta) ? o : null;
   }
+  function tracosLimpos(l) { return Array.isArray(l) ? REGIOES.map(function (d) { return d.id; }).filter(function (id) { return l.indexOf(id) >= 0; }) : null; }
+  function iaResumo(ia) {
+    var L = iaLeitura(ia); if (!L.vistas.length) return null;
+    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit };
+  }
   /* o que o servidor guarda à parte de cada caso (coluna estudo), para a lista e o painel sem abrir o caso inteiro. Nada identifica o paciente. */
   function estudoCompacto(d) {
     var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
@@ -147,7 +152,8 @@ var Core = (function () {
     var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla);
     return { v: 1,
       antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
-        headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true,
+        headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true, iaOculta: a.iaOculta === true,
+        fratura: umDe(a.fratura, ['sim', 'nao']), tracos: tracosLimpos(a.tracos),   /* 0.29 */
         hora: isoOuNada(a.hora), versao: typeof a.versao === 'string' ? a.versao.slice(0, 12) : null, partesSugeridas: umDe(a.partesSugeridas, PARTES_NEER) } : null,
       certezaDepois: intEntre(e.certezaDepois, 1, 5), nivel: umDe(e.nivelLeitor, NIVEIS), segundos: intEntre(e.segundosAteResultado, 0, 2592000), legado: e.legado === true,
       partes: umDe(f.partes, PARTES_NEER), luxacao: umDe(f.lux, LUX_ANTES), condutaServico: umDe(b.conduta, CONDUTAS_FEITAS), idade: intEntre(p.idade, 16, 110),
@@ -155,7 +161,9 @@ var Core = (function () {
       dupla: (md && typeof md.diferenca === 'number' && isFinite(md.diferenca)) ? Math.round(md.diferenca * 10) / 10 : null,
       fotoTrocada: isoOuNada(e.fotoTrocada),
       /* 0.27: o estrato congelado quando o resultado abriu, a TC e a redução no PS */
-      estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']) };
+      estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']),
+      /* 0.29: a resposta final sobre haver fratura e a leitura automática do caso (null quando ela não rodou), para medir as duas contra o resultado */
+      fratura: umDe(f.fratura, ['sim', 'nao']), ia: iaResumo(d.sugestaoIA) };
   }
   /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
      'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
@@ -163,7 +171,8 @@ var Core = (function () {
     var a = est && est.antes, r = { partes: null, luxacao: null, conduta: null };
     des = desfechoLimpo(des);
     if (!a || !des) return r;
-    if (des.partes) r.partes = a.partes ? a.partes === des.partes : 'em_branco';
+    /* 0.29: quem respondeu "não vejo fratura" num caso com partes confirmadas errou; não é resposta em branco */
+    if (des.partes) r.partes = a.partes ? a.partes === des.partes : (a.fratura === 'nao' ? false : 'em_branco');
     if (des.luxacao) r.luxacao = LUX_CONF.indexOf(a.luxacao) >= 0 ? a.luxacao === des.luxacao : (a.luxacao === 'nao_avaliavel' ? 'nao_avaliavel' : 'em_branco');
     if (des.conduta) {
       var g = grupoConduta(des.conduta);
@@ -176,7 +185,7 @@ var Core = (function () {
      acertos e erros (a soma dos itens) ficam só para compatibilidade: o app não os mostra (0.26b). */
   function resumoAcertos(casos) {
     var r = { casos: 0, retirados: 0, comResultado: 0, semLeitura: 0, comIA: 0, acertos: 0, erros: 0,
-      partes: { certo: 0, errado: 0, emBranco: 0 },
+      partes: { certo: 0, errado: 0, emBranco: 0, naoViu: 0 },
       luxacao: { certo: 0, errado: 0, naoAvaliavel: 0, emBranco: 0, luxadas: 0, luxadasVistas: 0, luxadasNaoAvaliavel: 0, aMais: 0 },
       conduta: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, outra: 0 } };
     (casos || []).forEach(function (c) {
@@ -197,6 +206,7 @@ var Core = (function () {
         else if (v === 'nao_avaliavel') r.luxacao.naoAvaliavel++;
         else if (v === 'em_branco') r[q].emBranco++;
       });
+      if (des.partes && !a.partes && a.fratura === 'nao') r.partes.naoViu++;
       var luxAntes = a.luxacao === 'anterior' || a.luxacao === 'posterior';
       if (des.luxacao === 'anterior' || des.luxacao === 'posterior') {
         r.luxacao.luxadas++;
@@ -213,7 +223,7 @@ var Core = (function () {
     var out = [cs(r.casos) + (r.retirados ? ' (' + r.retirados + (r.retirados === 1 ? ' retirado da lista do residente, que continua na conta)' : ' retirados da lista do residente, que continuam na conta)') : '') + ', ' + r.comResultado + ' com resultado confirmado.'];
     if (!r.comResultado) { out.push('Os acertos aparecem quando o resultado (TC, cirurgia ou staff) for marcado nos casos.'); return out; }
     var P = r.partes, L = r.luxacao, K = r.conduta;
-    out.push('Partes de Neer: certas em ' + de(P) + (P.emBranco ? '; em branco: ' + P.emBranco : '') + '.');
+    out.push('Partes de Neer: certas em ' + de(P) + (P.naoViu ? '; fratura não vista: ' + P.naoViu + (P.naoViu === 1 ? ' (contada como erro)' : ' (contadas como erro)') : '') + (P.emBranco ? '; em branco: ' + P.emBranco : '') + '.');
     out.push('Luxação: certa em ' + de(L) + (L.naoAvaliavel ? '; "não avaliável": ' + L.naoAvaliavel : '') + (L.emBranco ? '; em branco: ' + L.emBranco : '') + '.');
     if (L.luxadas) out.push('Luxações confirmadas: reconhecidas antes em ' + L.luxadasVistas + ' de ' + L.luxadas + (L.luxadasNaoAvaliavel ? ' (' + L.luxadasNaoAvaliavel + ' marcadas como "não avaliável")' : '') + '.');
     if (L.aMais) out.push('Luxação marcada antes, sem luxação no resultado: ' + cs(L.aMais) + '.');
@@ -236,7 +246,8 @@ var Core = (function () {
     'resultado_partes', 'resultado_luxacao', 'resultado_conduta', 'resultado_fonte', 'resultado_viu_app', 'resultado_quem', 'resultado_em', 'resultado_trocas',
     'acerto_partes', 'acerto_luxacao', 'acerto_conduta', 'retirado_em', 'retirado_por',
     'estrato', 'estrato_versao', 'estrato_risco_completo', 'marcas_estrato', 'opcoes_estrato', 'papel_conduta_antes', 'papel_conduta_servico', 'discordo_estrato', 'discordo_motivo',
-    'tc_status', 'resultado_headsplit', 'reduzida_ps'];
+    'tc_status', 'resultado_headsplit', 'reduzida_ps',
+    'antes_fratura', 'antes_tracos', 'ia_oculta', 'fratura_final', 'ia_vistas', 'ia_fratura', 'ia_tracos', 'ia_partes', 'ia_luxacao', 'ia_headsplit'];   /* 0.29 */
   function celula(v) {
     if (v === null || v === undefined) return '';
     if (typeof v === 'boolean') return v ? 'sim' : 'nao';
@@ -251,7 +262,7 @@ var Core = (function () {
     var ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (typeof v === 'string' ? v : '')); };   /* nao_sabia, nao_avaliavel ou em_branco */
     var linhas = [PLANILHA_COLUNAS.join(';')];
     (casos || []).forEach(function (c) {
-      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
+      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, i = e.ia || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
       var temRes = !!(d.partes || d.luxacao || d.conduta);
       var es = (e.estrato && typeof e.estrato === 'object') ? e.estrato : null, PN = { P: 'padrao', A: 'alternativa', D: 'discutir', E: 'evitar', nao_listada: 'nao_listada' };
       linhas.push([c.id, c.residente_id, r.nome || '', r.ano || '', r.criado || null, c.ano_no_caso || '', e.nivel, c.codigo || '', horaLocal(c.criado), c.criado, a.hora, c.antes_em, a.versao,
@@ -262,7 +273,8 @@ var Core = (function () {
         ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null,
         es ? es.id : null, es ? es.versao : null, es ? es.riscoCompleto : null, es ? (es.marcas || []).join('+') : null, es ? String(es.opcoes || '').replace(/;/g, ' ') : null,   /* os papéis separados por espaço: a célula não leva ponto e vírgula */
         PN[papelDe(a.conduta, es)] || null, PN[papelDe(d.conduta || e.condutaServico, es)] || null, es ? !!es.discordo : null, (es && es.discordo) ? es.discordo.motivo : null,
-        e.tc, d.headSplit, e.reduzidaPS].map(celula).join(';'));
+        e.tc, d.headSplit, e.reduzidaPS,
+        a.fratura, (a.tracos || []).join('+'), e.antes ? a.iaOculta === true : null, e.fratura, i.vistas ? i.vistas.join('+') : null, i.fratura, i.tracos ? i.tracos.join('+') : null, i.partes, i.luxacao, i.headSplit].map(celula).join(';'));
     });
     return linhas.join('\r\n') + '\r\n';
   }
@@ -638,7 +650,11 @@ var Core = (function () {
     /* 0.27: fratura-luxação do tubérculo maior isolado já reduzida no PS, com raio-X depois da redução sem traço no colo: sai da urgência.
        A luxação continua informada como anterior ou posterior, e o alerta vascular (R48) fica. */
     var luxReduzida = fxLux && soTM && f.reduzidaPS === 'sim';
-    if (luxReduzida) add('R02b', 'info', 'Fratura-luxação com fratura isolada da tuberosidade maior, já reduzida no PS e com raio-X depois da redução sem traço no colo. Meça o desvio da tuberosidade no raio-X depois da redução: é ele que orienta a conduta. Numa série, a redução fechada deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Se aparecer traço no colo, TC e avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    /* 0.29: quem lê marcou que não vê fratura. A luxação sem fratura não recebe a regra da fratura-luxação */
+    /* 0.29: "não vejo fratura" só vale sozinho; com traço, partes, head-split ou TC positiva respondidos, o caso segue como fratura */
+    var semFx = f.fratura === 'nao' && !f.fx_cc && !f.fx_tm && !f.fx_tme && !f.fx_ca && !f.partes && f.headsplit !== 'suspeita' && f.tc !== 'com_headsplit';
+    if (semFx && fxLux) add('R02c', 'urg', 'Luxação sem fratura vista nestas radiografias. Antes de reduzir, confira nas incidências se não há traço no colo: com dúvida, não reduza e peça TC. Radiografia depois da redução, para confirmar e procurar fratura. O app trata da fratura do úmero proximal: siga a rotina de luxação do serviço.', 'Regra de segurança');
+    else if (luxReduzida) add('R02b', 'info', 'Fratura-luxação com fratura isolada da tuberosidade maior, já reduzida no PS e com raio-X depois da redução sem traço no colo. Meça o desvio da tuberosidade no raio-X depois da redução: é ele que orienta a conduta. Numa série, a redução fechada deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Se aparecer traço no colo, TC e avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
     else if (fxLux && soTM) add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
     else if (fxLux) add('R02', 'urg', 'Fratura-luxação com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior: não reduza no PS. Peça TC antes de qualquer redução e a avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Coorte', [SRC.green22, SRC.robinson19, SRC.neer]);
 
@@ -679,7 +695,7 @@ var Core = (function () {
     /* 0.23: alerta vascular (Kriechling 2024): diáfise medializada com translação de 100% ou mais no AP, ou fratura-luxação. Não muda a caixa; aparece em destaque. */
     var vascMot = [];
     if (has(m.translPct) && m.translPct >= th.translSemContato && m.translDir === 'medial') vascMot.push('diáfise medializada, com translação de ' + fmt(m.translPct, 0) + '% no AP');
-    if (fxLux) vascMot.push('fratura-luxação');
+    if (fxLux && !semFx) vascMot.push('fratura-luxação');
     var vascular = '';
     if (vascMot.length) {
       vascular = 'Alerta vascular (' + vascMot.join(' e ') + '): cheque os pulsos e a perfusão distal e compare com o outro lado. A isquemia pode estar mascarada pela circulação colateral: pulso palpável não exclui lesão arterial. Se houver dúvida, considere angio-TC. Numa série de lesões arteriais em fratura do úmero proximal, a diáfise medializada com separação completa teve razão de chances de 39,5, e a fratura-luxação, de 5,0.';
@@ -859,11 +875,18 @@ var Core = (function () {
       texto: 'Foto do AP inclinada (lados opostos do quadro diferindo ' + fmt((m.tiltAP.max - 1) * 100, 0) + '%): a inclinação muda o ângulo cervicodiafisário (3,6° em média a 20°, até 8,5°). Refaça a foto de frente para a tela.' });
     var soFoto = limite.length > 0 && limite.every(function (l) { return l.medida === 'foto'; });
     var level, title, lead, estado;
+    /* a caixa "Varo não excluído". 0.29: também com medidas incompletas (varoAntes), senão faltar uma medida abriria a lista de opções que a medida completa trava */
+    function caixaVaro() {
+      if (age < th.idadeECR) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+      else { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    }
+    var varoAntes = minFalta.length > 0 && partesOk && !soTM && (age < th.idadeECR ? (varoNaoExcl && f.partes === '1') : (cortesVaro60.length > 0 && !p34));
     if (urg) { estado = 'urgente'; level = 'crit'; title = 'Avaliação urgente pelo ortopedista'; lead = 'Há bandeira vermelha ou fratura-luxação. O restante da análise fica em segundo plano.';
       /* 0.23: o que fazer na fratura-luxação vai na própria caixa (reduzir ou não no PS) */
       var urgTx = items.filter(function (i) { return i.kind === 'urg'; }).map(function (i) { return i.text; });
       if (urgTx.length) lead = urgTx.join(' ') + ' O restante da análise fica em segundo plano.'; }
     else if (faltaLux.length) { estado = 'falta_luxacao'; level = 'warn'; title = 'Falta excluir luxação'; lead = 'O rascunho não sugere conduta enquanto a luxação não for excluída.'; }
+    else if (semFx && luxMed) { estado = 'sem_fratura'; level = 'na'; title = TIT_SEM_FX; lead = LEAD_SEM_FX; }
     else if (!has(age)) { estado = 'sem_idade'; level = 'na'; title = 'Informe a idade para ver a sugestão'; lead = 'A evidência muda aos 60 anos, então o rascunho não sugere nada sem a idade.'; }
     else if (!luxMed || !hsMed) {
       estado = 'sem_resposta'; level = 'na';
@@ -873,7 +896,10 @@ var Core = (function () {
     else if (semVista) { estado = 'sem_incidencias'; level = 'na'; title = 'Informe as incidências disponíveis'; lead = 'Sem saber quais incidências existem, o rascunho não considera a luxação excluída e não sugere nada.'; }
     else if (hsConf) { estado = 'head_split'; level = 'warn'; title = 'Head-split ou traço articular confirmado na TC: decisão com ombrista'; lead = 'A TC confirmou head-split ou traço articular. Os ensaios randomizados e a posição canadense não cobrem esse padrão: o rascunho não aponta um padrão, e a lista de opções não tem papéis.'; }
     else if (hsSusp) { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
-    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); }
+    else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : '');
+      /* 0.29: com as partes de Neer, a proposta sai pela classificação e pelo paciente (o estrato), sem padrão e dizendo o que não foi verificado */
+      if (soTM && !has(m.gtMm)) { title = TIT_TM_SEM; lead = LEAD_TM_SEM; }
+      else if (partesOk) { title = TIT_SEM_MED; lead = LEAD_SEM_MED + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); } }
     else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.';
       /* 0.27: o título acompanha o padrão da fratura; o estado e a cor não mudam */
       if (soTM && cirMotivos.indexOf('tm10') >= 0) { title = 'Tubérculo maior isolado desviado mais de 10 mm: fora dos ensaios, discuta a fixação com ombrista'; lead = 'Os ensaios randomizados e a posição canadense não incluíram o tubérculo maior isolado. Acima de 10 mm de desvio, a escolha entre fixar e não operar é do ombrista, com o paciente.'; }
@@ -883,12 +909,16 @@ var Core = (function () {
     else if (faltaTr) { estado = 'falta_translacao'; level = 'warn'; title = 'Falta medir a translação'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°, no corte de varo (' + th.varo + '°) ou abaixo, e a translação entre a cabeça e a diáfise não foi medida. ' + TXTR + ' Marque S1, S2 e a diáfise (P1, P2, X1, X4) no AP, ou os pontos do perfil: o rascunho não sugere conduta sem a translação.'; }
     else if (alertas.length) { estado = 'alerta'; level = 'warn'; title = 'Padrão não operatório, com alerta'; lead = 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados, mas as medidas deste caso pedem atenção antes de decidir.';
       if (p34) { title = 'Decisão compartilhada, com alerta: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente, e as medidas deste caso pedem atenção antes de decidir.'; } }
-    else if (minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam dados para ver a sugestão'; lead = 'O rascunho só sugere tratamento não operatório como padrão com as partes de Neer informadas e as medidas essenciais feitas. Falta: ' + minFalta.join(', ') + '.'; }
+    else if (varoAntes) { caixaVaro(); lead += ' Falta também: ' + minFalta.join(', ') + '.'; }
+    else if (minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam dados para ver a sugestão'; lead = 'O rascunho só sugere tratamento não operatório como padrão com as partes de Neer informadas e as medidas essenciais feitas. Falta: ' + minFalta.join(', ') + '.';
+      if (soTM && !has(m.gtMm)) { title = TIT_TM_SEM; lead = LEAD_TM_SEM; }
+      else if (f.partes === '1' && desv.length) { title = 'Achados e medidas não batem: confira'; lead = 'Você marcou uma parte (sem desvio), mas uma das medidas feitas atinge o limiar de desvio. Confira os pontos e as partes antes de seguir. Falta também: ' + minFalta.join(', ') + '.'; }
+      else if (partesOk) { title = nMed ? TIT_MED_INC : TIT_SEM_MED; lead = (nMed ? LEAD_MED_INC : LEAD_SEM_MED) + ' Falta: ' + minFalta.join(', ') + '.'; } }
     else if (age >= th.idadeECR && (f.partes === '3' || f.partes === '4')) { estado = 'decisao_compartilhada'; level = 'warn'; title = 'Decisão compartilhada: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente: em dois ensaios randomizados recentes a reversa deu melhor função, com ganho perto da diferença mínima importante.' + ((c.demanda === 'baixa' || c.indep === 'dependente' || c.cog === 'grave' || comorbSim) ? ' Baixa demanda, dependência, cognição comprometida ou comorbidade grave pesam a favor do não operatório.' : ''); }
     else if (varoRel) { estado = 'varo_relevante'; level = 'warn'; title = 'Varo relevante: discuta antes de decidir'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°' + (neu ? ' neste AP (em neutro seria ainda menor)' : ' em neutro') + ', abaixo de 115°. Numa coorte de fraturas de 3 e 4 partes tratadas sem cirurgia, o varo abaixo de 115° teve pior resultado funcional; em 2 partes impactadas em varo, noutra coorte, o grau de varo não piorou a função em 1 ano. Entre 60 e 64 anos não há ensaio randomizado que decida: o rascunho não sugere o não operatório como padrão neste caso.'; }
     else if (age < th.idadeECR && partesDesv) { estado = 'nao_bate'; level = 'warn'; title = 'Achados e medidas não batem: confira'; lead = 'Você marcou ' + { '2': 'duas', '3': 'três', '4': 'quatro' }[f.partes] + ' partes de Neer (segmento desviado mais de 1 cm ou 45°), mas nenhuma das medidas feitas atinge o limiar de desvio. Confira os pontos e as partes antes de seguir; o rascunho não sugere conduta com essa diferença.'; }
-    else if (age < th.idadeECR && varoNaoExcl) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
-    else if (cortesVaro60.length) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
+    else if (age < th.idadeECR && varoNaoExcl) caixaVaro();
+    else if (cortesVaro60.length) caixaVaro();
     else if (semAngTipoia) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (f.rot === 'interna' ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + ', e o ângulo cervicodiafisário não foi medido. Nesse filme o ângulo aparece 13 a 19° maior que em neutro, e o varo passa despercebido. Marque a cabeça (H1 a H3) e a diáfise, ou repita o AP em neutro: o rascunho não sugere tratamento não operatório sem excluir o varo.'; }
     else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = soFoto ? 'Sem essa ressalva, a sugestão seria tratamento não operatório como padrão. Mas a foto do AP está inclinada, e a inclinação muda o ângulo o bastante para trocar a sugestão. Refaça a foto de frente para a tela e marque de novo.' : 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
     else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.';
@@ -897,7 +927,10 @@ var Core = (function () {
         : 'Tubérculo maior isolado com desvio de 5 a 10 mm: não há ensaio randomizado, e as fontes divergem sobre fixar a partir de 5 mm. Em paciente ativo, discuta com ombrista.';
       else if (age >= th.idadeECR && f.partes === '1' && !desv.length) lead = 'Fratura sem desvio (1 parte): sem cirurgia, a consolidação foi de 98% numa revisão de séries. Os ensaios de cirurgia incluíram fraturas desviadas.'; }
 
-    return { estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),
+    /* 0.29: o app mediu mais de 10 mm na tuberosidade maior e quem leu não a marcou como fraturada: a medida não entra na conduta, mas a caixa não tranquiliza com ela pendente */
+    if (level === 'ok' && !semFx && has(m.gtFora) && m.gtFora > th.tmCirurgia) { estado = 'limitrofe'; level = 'warn'; title = 'Confira a tuberosidade maior antes de decidir'; lead = 'Sem essa ressalva, a sugestão seria tratamento não operatório como padrão. Mas os pontos do app dão ' + fmt(m.gtFora, 1) + ' mm de desvio na tuberosidade maior, que não está marcada como fraturada. Se ela está fraturada, marque; se não está, confira os pontos dela (T1 e T2).'; }
+    if (semFx) { falta = []; minFalta = []; limite = []; items = items.filter(function (i) { return i.kind === 'urg' || i.kind === 'img' || i.kind === 'info'; }); }   /* sem fratura vista, nada de tratamento de fratura */
+    return { nMed: nMed, estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),
       faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: (estado === 'alerta' || estado === 'falta_translacao') ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR,
       limite: limite, faltaTranslacao: faltaTr, minFalta: has(age) ? minFalta : [], vascular: vascular,
       soTM: soTM, partesDesv: partesDesv, r30ruim: r30ruim, graveDelphi: graveDelphi, varoRel: varoRel, cirMotivos: cirMotivos, alertaTipos: alertaTipos, hsConfirmado: hsConf, luxReduzida: luxReduzida, p34: p34 };
@@ -941,6 +974,16 @@ var Core = (function () {
      (res.items) por opção de tratamento, com uma frase curta tirada do texto da própria regra, a fonte e o tipo de evidência.
      A ordem segue a caixa: estado sem sugestão (ou urgência) devolve lista vazia. */
   var SEM_SUGESTAO = ['falta_luxacao', 'nao_bate', 'varo_nao_excluido', 'falta_translacao', 'tc_antes'];
+  /* 0.29: sem as medidas essenciais, mas com as partes de Neer, a caixa continua sem padrão (estado 'sem_medidas') e o estrato sai pela classificação */
+  /* 0.29: a resposta "Não vejo fratura" */
+  var TIT_SEM_FX = 'Nenhuma fratura vista nestas radiografias';
+  var LEAD_SEM_FX = 'O rascunho não propõe tratamento de fratura. A radiografia pode não mostrar uma fratura sem desvio, sobretudo da tuberosidade maior: se o trauma e o exame apontam para fratura, complete as incidências (AP verdadeiro, perfil escapular e axilar) e considere TC ou ressonância.';
+  var TIT_TM_SEM = 'Falta medir o desvio da tuberosidade maior';
+  var LEAD_TM_SEM = 'Na fratura isolada da tuberosidade maior, a conduta depende do desvio em milímetros, com cortes em 5 e 10 mm, e ele não foi medido. Marque no AP a cabeça (H1 a H3) e a tuberosidade (T1 e T2).';
+  var TIT_SEM_MED = 'Proposta pela classificação, sem medidas';
+  var TIT_MED_INC = 'Proposta pela classificação, com medidas incompletas';
+  var LEAD_MED_INC = 'As opções abaixo saem das partes de Neer e do paciente. Só parte das medidas foi feita, e por isso o rascunho não aponta um padrão.';
+  var LEAD_SEM_MED = 'As opções abaixo saem das partes de Neer e do paciente. Sem as medidas, o rascunho não aponta um padrão e não verifica o que depende delas: varo, translação e desvio da tuberosidade.';
   var OPCOES = {
     naoop: 'Tratamento não operatório', fix: 'Redução e fixação, discutida com ombrista', cir: 'Discutir cirurgia com ombrista',
     reversa: 'Artroplastia reversa', placa: 'Osteossíntese com placa'
@@ -991,6 +1034,7 @@ var Core = (function () {
     /* 0.27: com estrato e papéis (ou a lista fixa do head-split), a frase é a do estrato */
     if (est && est.opcoes && est.opcoes.length && est.nota) return est.nota;
     ops = ops || opcoesConduta(res);
+    if (!ops.length && res && res.estado === 'sem_fratura') return '';
     if (!ops.length) return res && res.estado === 'urgente' ? 'Urgência: as opções de tratamento ficam para depois do atendimento da urgência.' : 'O app não lista opções enquanto faltar o que está acima.';
     if (res.level === 'ok') return 'Em ordem: a primeira é a que a evidência apoia para este quadro; as seguintes são as alternativas a discutir.';
     return 'Opções equivalentes, a discutir com o paciente e com ombrista: nenhuma é o padrão para este quadro, e a ordem da lista não é de preferência.';
@@ -1001,9 +1045,11 @@ var Core = (function () {
      Cada opção leva um papel: PADRÃO (só na caixa verde), ALTERNATIVA, DISCUTIR ou EVITAR. Cada linha tem fonte, tipo de evidência e população; a linha que pesa contra vem primeiro. */
   var ESTRATO_VERSAO = 'E1';
   var PAPEIS = { P: 'PADRÃO', A: 'ALTERNATIVA', D: 'DISCUTIR', E: 'EVITAR' };
-  var PRIORIDADE_MARCAS = ['alerta', 'excecao', 'vascular', 'varo6064', 'fora_ensaios', 'fronteira_idade', 'no_limite'];
-  var MARCA_NOME = { alerta: 'alerta', excecao: 'exceção', vascular: 'vascular', varo6064: 'varo 60–64', fora_ensaios: 'fora dos ensaios', fronteira_idade: 'fronteira de idade', no_limite: 'no limite' };
+  var PRIORIDADE_MARCAS = ['sem_medidas', 'medidas_incompletas', 'alerta', 'excecao', 'vascular', 'varo6064', 'fora_ensaios', 'fronteira_idade', 'no_limite'];
+  var MARCA_NOME = { sem_medidas: 'sem medidas', medidas_incompletas: 'medidas incompletas', alerta: 'alerta', excecao: 'exceção', vascular: 'vascular', varo6064: 'varo 60–64', fora_ensaios: 'fora dos ensaios', fronteira_idade: 'fronteira de idade', no_limite: 'no limite' };
   var MARCA_TEXTO = {
+    medidas_incompletas: 'Medidas incompletas: a proposta vem das partes de Neer e do paciente. Os alertas e as exceções que dependem do que não foi medido não foram verificados.',
+    sem_medidas: 'Sem medidas: a proposta vem só das partes de Neer e do paciente. O ângulo, a translação e o desvio da tuberosidade não foram medidos, e os alertas e as exceções que dependem deles não foram verificados.',
     alerta: 'Alerta: as medidas deste caso pedem atenção antes de decidir (o motivo está na caixa).',
     excecao: 'Exceção: translação de 100% ou mais, ou tubérculo maior desviado mais de 10 mm, a partir de 60 anos.',
     vascular: 'Vascular: diáfise medializada com translação de 100% ou mais, ou fratura-luxação. Cheque pulsos e perfusão.',
@@ -1097,6 +1143,7 @@ var Core = (function () {
   /* marcações do caso, já na ordem de prioridade: [alerta] e [exceção] vêm primeiro e nunca saem do cartão */
   function marcasDoEstrato(res, c) {
     var age = c && c.idade, out = [];
+    if (res.estado === 'sem_medidas') out.push(res.nMed ? 'medidas_incompletas' : 'sem_medidas');   /* 0.29: fica gravado no estrato do estudo que ele foi mostrado sem medidas */
     if ((res.alertaTipos || []).length) out.push('alerta');
     if (res.ecr && (res.cirMotivos || []).length) out.push('excecao');
     if (res.vascular) out.push('vascular');
@@ -1183,6 +1230,45 @@ var Core = (function () {
     });
     return ops;
   }
+  /* 0.29: sem todas as medidas, uma opção só fica em EVITAR se nenhuma medida que falta puder mudar esse papel. O caso é refeito pelas próprias
+     regras com o que falta preenchido nos valores que abrem exceção (ângulo grave, diáfise sem contato, desvio no perfil, tuberosidade acima de
+     10 mm, DTI e calcar bons); se algum muda o papel, a opção sai como DISCUTIR, com o que falta medir. */
+  function semVeto(E, nivel, ops) {
+    if (!ops.some(function (o) { return o.papel === 'E'; })) return ops;
+    var m = E.m, f = E.f, th = E.th, p34 = f.partes === '3' || f.partes === '4', grupos = [], pf = {};
+    if (!has(m.nsa)) grupos.push({ nome: 'o ângulo', v: [{ nsa: 85 }, { nsa: 111 }] });
+    if (!has(m.translPct) && E.osso !== 'tm') grupos.push({ nome: 'a translação no AP', v: [{ translPct: 110, translDir: 'medial' }, { translPct: 60, translDir: 'lateral' }] });
+    if (f.v_y && !has(m.pfAng)) pf.pfAng = 60;
+    if (f.v_y && !has(m.pfTranslPct)) pf.pfTranslPct = 110;
+    if (Object.keys(pf).length) grupos.push({ nome: 'o desvio no perfil', v: [pf] });
+    if (f.fx_tm && !has(m.gtMm)) grupos.push({ nome: 'o desvio da tuberosidade maior', v: [{ gtMm: 12 }] });
+    else if (has(m.gtFora) && m.gtFora > th.tmCirurgia) grupos.push({ nome: 'o desvio da tuberosidade maior, a conferir', v: [{ gtMm: 12 }] });
+    if (p34 && !has(m.dti)) grupos.push({ nome: 'o DTI', v: [{ dti: th.dti }] });
+    if (p34 && (!has(m.calcarMm) || !has(m.hingeMm))) grupos.push({ nome: 'o calcar e a dobradiça medial', v: [{ calcarMm: th.calcar, hingeMm: th.dobradica }] });
+    if (E.res.estado !== 'sem_medidas') grupos = grupos.filter(function (g) { return g.nome.indexOf('a conferir') > 0; });   /* com o mínimo medido, só a tuberosidade a conferir */
+    if (!grupos.length) return ops;
+    function papeisCom(us, k) {
+      var mm = Object.assign({}, m, { escalaAviso: undefined }), r, o = {};
+      us.forEach(function (g) { Object.assign(mm, g.v[Math.min(k, g.v.length - 1)]); });
+      r = evaluate({ m: mm, f: f, c: E.c, T: th });
+      opcoesDoEstrato(Object.assign({}, E, { res: r, m: mm, marcas: marcasDoEstrato(r, E.c) }), nivel).forEach(function (q) { o[q.id] = q.papel; });
+      return o;
+    }
+    var todos = [0, 1].map(function (k) { return papeisCom(grupos, k); });
+    /* sem cada grupo, e só com cada grupo: diz quais medidas pesam em cada opção */
+    var sem = grupos.map(function (g) { var r = grupos.filter(function (x) { return x !== g; }); return [0, 1].map(function (k) { return papeisCom(r, k); }); });
+    var so = grupos.map(function (g) { return [0, 1].map(function (k) { return papeisCom([g], k); }); });
+    ops.forEach(function (o) {
+      if (o.papel !== 'E' || !todos.concat.apply(todos, so).some(function (p) { return p[o.id] !== 'E'; })) return;
+      var pesa = grupos.filter(function (g, i) { return so[i].some(function (p) { return p[o.id] !== 'E'; }) || sem[i].every(function (p) { return p[o.id] === 'E'; }); });
+      if (!pesa.length) pesa = grupos;
+      o.papel = 'D'; o.papelNome = PAPEIS.D; o.depende = true;
+      var l = LE('Depende do que falta medir (' + listaE2(pesa.map(function (g) { return g.nome; })) + '): com as medidas, esta opção pode passar a EVITAR.', [], 'Regra do app', '');
+      o.linhas = [l].concat(o.linhas).slice(0, 3); o.detalhes = [l].concat(o.detalhes);
+    });
+    return ops;
+  }
+  function listaE2(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || ''); }
   function papeisTexto(ops) { return (ops || []).map(function (o) { return o.id + ':' + (o.papel || '-'); }).join(';'); }
   /* o estrato do caso. Devolve null onde a caixa não lista opções (urgência, dado faltando, TC pendente, partes e medidas que não batem, varo não excluído),
      sem as partes de Neer, ou com 1 parte e medida que atinge desvio. */
@@ -1197,36 +1283,41 @@ var Core = (function () {
         osso: 'fora', paciente: null, reserva: { completa: reservaDo(c).completa, faltam: [] }, marcas: [], marcasVisiveis: [], atencao: [], calculadora: null, semPapeis: true, pedir: [], opcoes: hs,
         nota: 'Nenhuma é o padrão, e a ordem da lista não é preferência: decisão com ombrista.' };
     }
-    if (res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '') || !has(age)) return null;
+    /* 0.29: 'sem_medidas' deixa de calar o estrato: com as partes de Neer, ele sai pela classificação, sem padrão (a caixa não é verde) e com a marcação 'sem medidas' */
+    var semMed = res.estado === 'sem_medidas';
+    if (res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || (/^sem_/.test(res.estado || '') && !semMed) || !has(age)) return null;
     var partes = f.partes, osso;
     if (PARTES_NEER.indexOf(partes) < 0) return null;
+    if (semMed && partes === '1' && (res.desvio || []).length) return null;   /* a caixa diz que achados e medidas não batem: primeiro conferir */
     if (res.soTM) { if (!has(m.gtMm)) return null; osso = 'tm'; }
     else if (partes === '1') { if ((res.desvio || []).length) return null; osso = 'sem_desvio'; }
     else osso = (partes === '2') ? 'p2' : 'p34';
     var jov = age < th.idadeECR, rv = reservaDo(c), marcas = marcasDoEstrato(res, c);
     var E = { res: res, f: f, c: c, m: m, th: th, osso: osso, marcas: marcas, reserva: rv };
+    var opcoesE = function (n) { var o = opcoesDoEstrato(E, n); return semMed || (has(m.gtFora) && m.gtFora > th.tmCirurgia) ? semVeto(E, n, o) : o; };
     var NP = { 1: '1 parte', 2: '2 partes', 3: '3 partes', 4: '4 partes' }, RT = { com: 'com reserva', leve: 'baixa reserva, leve', fragil: 'baixa reserva, fragilidade' };
     var valgo = osso === 'p34' && f.impac === 'valgo', ops = null, id, nome, intro = '', paciente = jov ? 'jovem' : null, semPapeis = false, pedir = [];
     var bandaTx = osso === 'tm' ? (m.gtMm < th.tmDesvio ? 'desvio abaixo de 5 mm' : (m.gtMm <= th.tmCirurgia ? 'desvio de 5 a 10 mm' : 'desvio acima de 10 mm')) : '';
-    if (osso === 'sem_desvio') { id = 'sem_desvio'; nome = 'Sem desvio · 1 parte'; ops = opcoesDoEstrato(E, rv.nivel || 'com'); paciente = jov ? 'jovem' : (rv.nivel || 'a_informar'); }
+    if (osso === 'sem_desvio') { id = 'sem_desvio'; nome = 'Sem desvio · 1 parte'; ops = opcoesE(rv.nivel || 'com'); paciente = jov ? 'jovem' : (rv.nivel || 'a_informar'); }
     else if (jov) {
-      ops = opcoesDoEstrato(E, 'com');
+      ops = opcoesE('com');
       if (osso === 'tm') { id = 'tm_jovem'; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · abaixo de 60 anos'; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
       else { id = 'jovem'; nome = 'Jovem desviada · ' + NP[partes] + (valgo ? ', impactada em valgo' : ''); intro = 'Abaixo de 60 anos não há ensaio randomizado: os papéis vêm de consenso de especialistas.'; }
     } else {
       var nivel = rv.nivel;
       if (!nivel) {
         /* reserva a informar: os papéis só aparecem se a resposta que falta não mudar nenhum deles */
-        var vs = rv.niveis.map(function (n) { return opcoesDoEstrato(E, n); }), t0 = papeisTexto(vs[0]);
+        var vs = rv.niveis.map(opcoesE), t0 = papeisTexto(vs[0]);
         if (vs.every(function (v) { return papeisTexto(v) === t0; })) ops = vs[0];
-        else { semPapeis = true; ops = []; }
+        /* 0.29: no caso sem as medidas, a lista vem daqui (a de regras fica vazia): as opções saem sem papel, em vez de não sair nenhuma */
+        else { semPapeis = true; ops = semMed ? opcoesDoEstrato(E, rv.niveis[0]).map(function (o) { return Object.assign({}, o, { papel: null, papelNome: '' }); }) : []; }
         pedir = rv.faltam.slice(); paciente = 'a_informar';
         id = (osso === 'tm' ? 'tm_' : '') + 'reserva_a_informar';
         nome = (osso === 'tm' ? 'Tubérculo maior isolado · ' + bandaTx : '60+ · ' + NP[partes] + (valgo ? ', impactada em valgo' : '')) + ' · reserva a informar';
         intro = semPapeis ? 'Para ver o papel de cada opção, responda no passo do paciente: ' + pedir.join(', ') + '. Sem isso, a lista abaixo não tem papéis.'
           : 'Falta responder sobre o paciente (' + pedir.join(', ') + '), mas a resposta não mudaria nenhum papel abaixo.';
       } else {
-        ops = opcoesDoEstrato(E, nivel); paciente = nivel;
+        ops = opcoesE(nivel); paciente = nivel;
         if (osso === 'tm') { id = 'tm_' + nivel; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · ' + RT[nivel]; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
         else if (nivel === 'com') {
           id = osso === 'p2' ? 'simples' : (valgo ? 'valgo' : 'complexa');
@@ -1242,8 +1333,8 @@ var Core = (function () {
     var calc = (!jov && has(age) && age >= 65 && (paciente === 'leve' || paciente === 'fragil')) ? { n: SRC.mennesM.n, u: SRC.mennesM.u, pmid: SRC.mennesM.pmid } : null;
     if (calc) atencao.push('Para pesar o risco: existe uma calculadora externa de mortalidade em 1 ano, validada a partir de 65 anos. O app não calcula nem mostra esse número; o artigo traz o endereço.');
     return { versao: ESTRATO_VERSAO, id: id, nome: nome, intro: intro, osso: osso === 'p34' && valgo ? 'p34_valgo' : osso, paciente: paciente, reserva: { completa: rv.completa, faltam: rv.faltam }, marcas: marcas, marcasVisiveis: vis,
-      atencao: atencao, calculadora: calc, semPapeis: semPapeis, pedir: pedir, opcoes: ops,
-      nota: semPapeis ? '' : (res.level === 'ok' ? 'PADRÃO é o que a evidência apoia; as demais têm o papel escrito ao lado.' : 'Opções com o mesmo papel são equivalentes: a ordem entre elas não é preferência.') };
+      atencao: atencao, calculadora: calc, semPapeis: semPapeis, semMedidas: semMed, pedir: pedir, opcoes: ops,
+      nota: semPapeis ? (ops && ops.length ? 'Sem o papel de cada opção, a ordem da lista não é preferência.' : '') : (res.level === 'ok' ? 'PADRÃO é o que a evidência apoia; as demais têm o papel escrito ao lado.' : 'Opções com o mesmo papel são equivalentes: a ordem entre elas não é preferência.') };
   }
   /* o papel que o estrato dá a uma conduta (a marcada antes pelo residente, ou a feita pelo serviço): 'P', 'A', 'D', 'E', 'nao_listada', ou null sem estrato com papéis */
   function papelDe(conduta, est) {
@@ -1515,8 +1606,9 @@ var Core = (function () {
   }
 
   /* ---------- sugestão da IA: perguntas e leitura das respostas ----------
-     São duas perguntas por incidência. A primeira vê a foto inteira e devolve os achados e as caixas.
-     A segunda vê só o recorte ampliado do úmero proximal e devolve os pontos. Coordenadas de 0 a 1000. */
+     São duas perguntas por incidência. A primeira vê a foto inteira e devolve os achados, as caixas e onde está o úmero proximal.
+     A segunda vê só o recorte ampliado do úmero proximal, lê a fratura de novo e devolve os pontos; iaJunta une as duas leituras.
+     Coordenadas de 0 a 1000. */
   var IA_VISTA = { ap: 'AP verdadeiro (Grashey)', pf: 'perfil escapular (em Y)', ax: 'axilar' };
   var IA_COORD = 'Coordenadas: números de 0 a 1000. x=0 é a borda esquerda da imagem e x=1000 a direita; y=0 é o topo e y=1000 a base.';
   function iaPergunta1(v) {
@@ -1537,12 +1629,27 @@ var Core = (function () {
     ].join('\n');
   }
   function iaPontosDaVista(v) { return LANDMARKS.filter(function (l) { return l.v === v && GROUPS[l.g].cor !== 'quadro'; }); }
+  /* o que a segunda pergunta manda conferir antes de dizer que não há fratura. Só a lista do AP foi medida (README, Limites). */
+  var IA_CONFERE = {
+    ap: '1) a cortical medial do colo (degrau, dobra, interrupção); 2) a cortical lateral logo abaixo da tuberosidade maior; 3) o contorno da tuberosidade maior; 4) uma faixa densa atravessando o colo (impacção); 5) o ângulo entre a cabeça e a diáfise; 6) a cabeça muito arredondada, com a cortical da diáfise projetada dentro dela.',
+    pf: '1) a cortical anterior e a posterior do colo (degrau, dobra, interrupção); 2) o contorno das tuberosidades; 3) uma faixa densa atravessando o colo (impacção); 4) o ângulo entre a cabeça e a diáfise; 5) a cabeça centrada no Y da escápula.',
+    ax: '1) a cortical anterior e a posterior do colo (degrau, dobra, interrupção); 2) o contorno da tuberosidade menor e o da maior; 3) a superfície articular da cabeça; 4) o ângulo entre a cabeça e a diáfise; 5) a cabeça centrada na glenoide.'
+  };
   function iaPergunta2(v) {
     var linhas = [
-      'Você ajuda um cirurgião de ombro numa pesquisa sobre fratura do úmero proximal. A imagem é um recorte ampliado do úmero proximal, tirado da foto de uma radiografia do ombro na incidência ' + IA_VISTA[v] + '. Marque os pontos anatômicos pedidos. É uma primeira sugestão, que o cirurgião vai conferir e corrigir.',
+      'Você ajuda um cirurgião de ombro numa pesquisa sobre fratura do úmero proximal. A imagem é um recorte ampliado do úmero proximal, tirado da foto de uma radiografia do ombro na incidência ' + IA_VISTA[v] + '. Primeiro responda se há fratura e quais traços vê; depois marque os pontos anatômicos pedidos. É uma primeira sugestão, que o cirurgião vai conferir e corrigir.',
       'Responda SOMENTE com um objeto JSON, sem texto antes nem depois, neste formato:',
-      '{"pontos": {"ID": [x, y], ...}, ' + (v === 'ap' ? '"contorno_cabeca": [[x, y], ...], ' : '') + '"nao_visiveis": ["ID", ...]}',
+      '{"fratura_umero_proximal": "sim" | "nao" | "duvida",',
+      ' "tracos": [{"traco": "colo_cirurgico" | "tuberosidade_maior" | "tuberosidade_menor" | "colo_anatomico" | "head_split", "caixa": [x1, y1, x2, y2], "confianca": 0.0 a 1.0}],',
+      ' "partes_neer": "1" | "2" | "3" | "4" | null, "impaccao": "valgo" | "varo" | "nao" | null,',
+      ' "luxacao": "nao" | "anterior" | "posterior" | "nao_avaliavel" | null, "cominuicao_medial": true | false | null,',
+      ' "comentario": "até 200 caracteres, em português",',
+      ' "pontos": {"ID": [x, y], ...}, ' + (v === 'ap' ? '"contorno_cabeca": [[x, y], ...], ' : '') + '"nao_visiveis": ["ID", ...]}',
       IA_COORD + ' As coordenadas são relativas a este recorte.',
+      'Fratura sem desvio ou impactada é a que mais passa. Antes de responder "nao", confira nesta ordem: ' + IA_CONFERE[v],
+      '"sim": você vê traço, degrau, fragmento ou desvio. "nao": os itens estão todos visíveis e normais. "duvida": há um sinal suspeito que não dá para afirmar, ou o osso está coberto, cortado ou pequeno demais para ver a cortical; diga qual no comentário.',
+      'Em "tracos", cada caixa envolve um traço de fratura que você vê, justa em volta do traço e dos fragmentos vizinhos. Não marque traço que você não vê; na dúvida, use confiança baixa. Sem fratura, devolva "tracos": [].',
+      'Partes de Neer: conte só os segmentos desviados mais de 1 cm ou 45 graus. Quando a resposta for "sim", dê o número mais provável.',
       'Pontos:'
     ];
     iaPontosDaVista(v).forEach(function (l) { linhas.push('- ' + l.id + ': ' + l.nome + '. ' + l.como); });
@@ -1572,6 +1679,20 @@ var Core = (function () {
     });
     return out;
   }
+  /* Junta a leitura da foto inteira (l1) com a do recorte ampliado (o2, a resposta crua da segunda pergunta; rec, o recorte em pixels).
+     Fratura: vale a mais grave das duas (sim > dúvida > não). Traços, partes, impacção, cominuição e comentário: os da leitura que
+     deu essa resposta, com preferência para a do recorte. Luxação: a direção que uma delas vir; duas direções diferentes, sem valor.
+     Sem leitura válida no recorte, fica a da foto inteira. */
+  function iaJunta(l1, o2, rec, w, h) {
+    var o = (o2 && typeof o2 === 'object') ? o2 : {}, l2 = iaLe1(o, rec.w, rec.h), G = { nao: 1, duvida: 2, sim: 3 };
+    if (!l2.fratura) return l1;
+    l2.tracos.forEach(function (t) { t.x1 = Math.max(0, t.x1 + rec.x); t.x2 = Math.min(w, t.x2 + rec.x); t.y1 = Math.max(0, t.y1 + rec.y); t.y2 = Math.min(h, t.y2 + rec.y); });
+    var a = (G[l1.fratura] || 0) > G[l2.fratura] ? l1 : l2, b = a === l1 ? l2 : l1, d = [l1.lux, l2.lux].filter(function (x) { return x === 'anterior' || x === 'posterior'; });
+    return { ombro: l1.ombro, fratura: a.fratura, lado: l1.lado, recorte: l1.recorte, tracos: a.tracos,
+      partes: a.partes || (b.fratura === a.fratura ? b.partes : null), impac: a.impac || (b.fratura === a.fratura ? b.impac : null),
+      lux: d.length ? (d.length === 2 && d[0] !== d[1] ? null : d[0]) : (a.lux || b.lux), comMed: a.comMed !== null ? a.comMed : (b.fratura === a.fratura ? b.comMed : null),
+      comentario: a.comentario || (b.fratura === a.fratura ? b.comentario : '') };
+  }
   /* O que a resposta da IA pode preencher nos achados: só campo ainda vazio, e nunca luxação nem head-split.
      Nesses dois a IA só sugere, ao lado do campo, e a resposta é do médico. */
   function iaPreenche(f, l1) {
@@ -1582,12 +1703,64 @@ var Core = (function () {
       REGIOES.forEach(function (d) { if (d.id !== t.t) return; if (!d.campo) s.headsplit = 'suspeita'; else if (f[d.campo] !== true) p[d.campo] = true; });
     });
     if (iaUm(l1.lado, ['direito', 'esquerdo']) && !f.lado) p.lado = l1.lado;
+    /* 0.29: quem respondeu onde está a fratura não recebe acréscimo da IA (f.ondeRespondido); e sem fratura não há partes a preencher */
+    if (f.ondeRespondido || f.fratura === 'nao') IA_CAMPOS.forEach(function (k) { if (/^fx_/.test(k)) delete p[k]; });
+    if (l1.fratura === 'nao' || l1.fratura === 'duvida' || f.fratura === 'nao') return { preenche: (p.lado ? { lado: p.lado } : {}), sugere: s };
     if (iaUm(l1.partes, ['1', '2', '3', '4']) && !f.partes) p.partes = l1.partes;
     if (iaUm(l1.impac, ['valgo', 'varo', 'nao']) && !f.impac) p.impac = l1.impac;
     if (l1.comMed === true && f.com_med !== true) p.com_med = true;
     return { preenche: p, sugere: s };
   }
   var IA_CAMPOS = ['lado', 'partes', 'impac', 'com_med', 'fx_cc', 'fx_tm', 'fx_tme', 'fx_ca'];
+  /* 0.29: a leitura automática guardada no caso (sugestaoIA de uma incidência) de volta ao formato que iaPreenche recebe */
+  function iaL1Guardado(a) {
+    a = (a && typeof a === 'object') ? a : {};
+    return { fratura: iaUm(a.fratura, ['sim', 'nao', 'duvida']), lado: iaUm(a.lado, ['direito', 'esquerdo']), partes: iaUm(a.partes, ['1', '2', '3', '4']), impac: iaUm(a.impaccao, ['valgo', 'varo', 'nao']),
+      lux: iaUm(a.luxacao, ['nao', 'anterior', 'posterior', 'nao_avaliavel']), comMed: a.cominuicaoMedial === true ? true : (a.cominuicaoMedial === false ? false : null),
+      tracos: (Array.isArray(a.regioes) ? a.regioes : []).filter(function (r) { return r && typeof r === 'object'; }).map(function (r) { var c = +r.confianca; return { t: r.traco, conf: isFinite(c) ? c : 0 }; }) };
+  }
+  /* 0.29: a leitura automática do caso, juntando as incidências lidas. Fratura: "sim" se alguma vê. Traços: os de confiança 0,5 ou mais.
+     Partes: as do AP; sem elas, as da primeira incidência que disser. Luxação: a direção, se alguma incidência a vê (duas direções: conflito, sem valor);
+     senão "não" só se o perfil ou a axilar disser não, porque o AP não exclui a luxação posterior; senão "não avaliável".
+     Head-split: suspeita se alguma incidência marcou o traço articular, mesmo com confiança baixa (0,3, a mesma da caixa desenhada): é o achado que pede TC.
+     Impacção e cominuição medial: do AP, ou da primeira incidência que disser. */
+  /* 0.29: o que a leitura automática acertou no teste de 24/12/2026 (40 radiografias públicas novas, sem ver o gabarito); aparece junto dela na tela */
+  var IA_NOTA = 'Leitura automática por IA. Num ensaio fora do app, com 40 radiografias públicas, apontou 22 de 24 fraturas (4 só como dúvida) e acertou 15 de 16 normais e o número de partes em 1 de cada 3. Ainda não foi testada com foto de celular: confira.';
+  /* 0.29: as medidas que entram na conduta. O desvio da tuberosidade maior tirado de ponto marcado pelo app só entra se a resposta do caso diz que
+     ela está fraturada; senão sai das regras, do limítrofe e do estrato, e fica em gtFora, para a tela pedir conferência. Ponto marcado à mão vale. */
+  function medidasDaConduta(m, f, sug) {
+    f = f || {}; var doApp = !!(sug && (sug.T1 || sug.T2)), respondeu = f.fratura === 'nao' || f.fx_cc || f.fx_tm || f.fx_tme || f.fx_ca;
+    if (!m || !has(m.gtMm) || !doApp || f.fx_tm || !respondeu) return m;
+    return Object.assign({}, m, { gtMm: undefined, gtFora: m.gtMm });
+  }
+  function gtForaTexto(mm) { return has(mm) && mm >= T.tmDesvio ? 'Os pontos do app dão ' + fmt(mm, 1) + ' mm de desvio na tuberosidade maior, que não está marcada como fraturada. A medida ficou fora da conduta.' : ''; }
+  /* o local marcado comporta o número de partes? E a tuberosidade medida? Devolve a frase do aviso, ou ''. Não trava nada: é para conferir. */
+  function coerencia(f, m) {
+    f = f || {}; var n = f.partes, tubs = (f.fx_tm ? 1 : 0) + (f.fx_tme ? 1 : 0), colo = !!(f.fx_cc || f.fx_ca), algum = colo || tubs > 0;
+    if (n === '4' && algum && !(colo && tubs === 2)) return 'Quatro partes pede o colo e as duas tuberosidades desviados, e o local marcado não tem os três. Confira o local ou as partes.';
+    if (n === '3' && algum && !(colo && tubs >= 1)) return 'Três partes pede o colo e uma tuberosidade desviados, e o local marcado não tem os dois. Confira o local ou as partes.';
+    if (m && n === '3' && f.fx_tm && !f.fx_tme && has(m.gtMm) && m.gtMm < T.tmCirurgia) return 'Três partes, mas a tuberosidade maior mede ' + fmt(m.gtMm, 1) + ' mm de desvio, menos que 1 cm. Confira as partes: o critério é 1 cm ou 45°.';
+    return '';
+  }
+  function iaLeitura(ia) {
+    var out = { vistas: [], fratura: null, tracos: [], partes: null, impac: null, comMed: null, lux: null, luxConflito: false, headsplit: null, comentario: '' }, dirs = [], nao = false, nav = false, hs = false;
+    ['ap', 'pf', 'ax'].forEach(function (v) {
+      var a = (ia && typeof ia === 'object') ? ia[v] : null; if (!a || typeof a !== 'object') return;
+      var l = iaL1Guardado(a); out.vistas.push(v);
+      if (l.fratura === 'sim' || (l.fratura === 'duvida' && out.fratura !== 'sim') || (l.fratura === 'nao' && !out.fratura)) out.fratura = l.fratura;
+      l.tracos.forEach(function (t) { if (t.conf >= 0.5 && out.tracos.indexOf(t.t) < 0 && REGIOES.some(function (d) { return d.id === t.t; })) out.tracos.push(t.t); });
+      if (l.partes && !out.partes) out.partes = l.partes;
+      if (l.impac && !out.impac) out.impac = l.impac;
+      if (l.comMed !== null && out.comMed === null) out.comMed = l.comMed;
+      if (l.tracos.some(function (t) { return t.t === 'hs' && t.conf >= 0.3; })) hs = true;
+      if (l.lux === 'anterior' || l.lux === 'posterior') { if (dirs.indexOf(l.lux) < 0) dirs.push(l.lux); } else if (l.lux === 'nao' && v !== 'ap') nao = true; else if (l.lux) nav = true;
+      if (!out.comentario && typeof a.comentario === 'string') out.comentario = a.comentario.replace(/\s+/g, ' ').trim().slice(0, 300);
+    });
+    if (!out.vistas.length) return out;
+    if (dirs.length === 1) out.lux = dirs[0]; else if (dirs.length > 1) out.luxConflito = true; else out.lux = nao ? 'nao' : (nav ? 'nao_avaliavel' : null);
+    out.headsplit = hs ? 'suspeita' : 'nao';
+    return out;
+  }
   /* a partir do que ficou guardado da IA no caso (sugestaoIA, por incidência): o que ela sugeriu para luxação e head-split */
   function iaSugere(ia) {
     var out = { lux: [], headsplit: [] };
@@ -1617,9 +1790,10 @@ var Core = (function () {
     return out;
   }
   /* área que vai ampliada para a segunda pergunta: a caixa do úmero proximal com folga; sem caixa que preste, a imagem inteira */
-  function iaRecorte(r, w, h) {
+  /* folga: fração do maior lado da caixa, igual dos quatro lados (é o recorte que vai para a IA); sem ela, 12% de cada lado (o da tela) */
+  function iaRecorte(r, w, h, folga) {
     if (!r || (r.x2 - r.x1) < w * 0.08 || (r.y2 - r.y1) < h * 0.08) return { x: 0, y: 0, w: w, h: h };
-    var mx = (r.x2 - r.x1) * 0.12, my = (r.y2 - r.y1) * 0.12;
+    var mx = (r.x2 - r.x1) * 0.12, my = (r.y2 - r.y1) * 0.12; if (folga > 0) mx = my = folga * Math.max(r.x2 - r.x1, r.y2 - r.y1);
     var x1 = Math.max(0, r.x1 - mx), y1 = Math.max(0, r.y1 - my), x2 = Math.min(w, r.x2 + mx), y2 = Math.min(h, r.y2 + my);
     return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
   }
@@ -1801,6 +1975,14 @@ var Core = (function () {
 
   /* ---------- foto nova, rascunho no aparelho e fila de envio: a lógica fica aqui, sem DOM, para o teste ---------- */
   var VISTA_ORDEM = ['ap', 'pf', 'ax'];
+  /* 0.29: várias fotos escolhidas de uma vez vão, na ordem em que vieram, para as incidências ainda sem imagem (AP, perfil, axilar).
+     Devolve as incidências que recebem foto e quantas imagens sobraram. No exemplo, as três estão livres. */
+  function fotosDestinos(tem, n, exemplo) {
+    tem = (tem && typeof tem === 'object') ? tem : {};
+    var livres = VISTA_ORDEM.filter(function (v) { return exemplo || !tem[v]; });
+    n = Math.max(0, Math.floor(+n) || 0);
+    return { para: livres.slice(0, n), sobra: Math.max(0, n - livres.length) };
+  }
   /* Foto nova: para onde vai. tem = { ap, pf, ax } diz onde já há imagem. Com imagem na incidência selecionada, o app pergunta antes. */
   function fotoDestino(tem, cur, exemplo, guiado) {
     tem = (tem && typeof tem === 'object') ? tem : {};
@@ -1951,13 +2133,13 @@ var Core = (function () {
     return ABAS.indexOf(t) >= 0 ? t : 'pontos';
   }
 
-  return { fotoDestino: fotoDestino, fotoProxima: fotoProxima, vistasDoCaso: vistasDoCaso, FILA: FILA, filaDoCtx: filaDoCtx, filaMarca: filaMarca, filaPodeEnviar: filaPodeEnviar, filaDepois: filaDepois, filaEspera: filaEspera, filaErro: filaErro,
+  return { fotoDestino: fotoDestino, fotosDestinos: fotosDestinos, fotoProxima: fotoProxima, vistasDoCaso: vistasDoCaso, FILA: FILA, filaDoCtx: filaDoCtx, filaMarca: filaMarca, filaPodeEnviar: filaPodeEnviar, filaDepois: filaDepois, filaEspera: filaEspera, filaErro: filaErro,
     filaDescartavel: filaDescartavel, filaJunta: filaJunta, rascunhoDeOutroResidente: rascunhoDeOutroResidente, travadoDeResidente: travadoDeResidente, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
-    iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
+    iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaL1Guardado: iaL1Guardado, iaLeitura: iaLeitura, coerencia: coerencia, medidasDaConduta: medidasDaConduta, gtForaTexto: gtForaTexto, IA_NOTA: IA_NOTA, LEAD_SEM_FX: LEAD_SEM_FX, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
     treinoExclui: treinoExclui, treinoHash: treinoHash, treinoOrdem: treinoOrdem, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
-    iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
+    iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, iaJunta: iaJunta, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES,

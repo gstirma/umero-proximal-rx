@@ -232,6 +232,25 @@ chk('incidências: AP, perfil e axilar', Object.keys(C.VIEWS).join(',') === 'ap,
   chk('IA: leitura dos achados e das caixas em pixels', l1.fratura === 'sim' && l1.lado === 'direito' && l1.partes === '2' && l1.impac === 'varo' && l1.lux === null && l1.tracos.length === 1 && l1.tracos[0].t === 'cc' && l1.tracos[0].x1 === 400 && l1.tracos[0].y2 === 600 && l1.recorte.x2 === 1200, JSON.stringify(l1.tracos));
   const rec = C.iaRecorte(l1.recorte, 2000, 1000), tudo = C.iaRecorte(null, 2000, 1000), mini = C.iaRecorte({ x1: 0, y1: 0, x2: 50, y2: 50 }, 2000, 1000);
   chk('IA: recorte com folga, e a imagem inteira quando a caixa não presta', near(rec.x, 80, 0.01) && near(rec.w, 1240, 0.01) && near(rec.y, 128, 0.01) && tudo.w === 2000 && mini.h === 1000, JSON.stringify(rec));
+  const recF = C.iaRecorte(l1.recorte, 2000, 1000, 0.3);
+  chk('0.29 IA: o recorte da leitura leva 30% do maior lado em folga', near(recF.x, 0, 0.01) && near(recF.w, 1500, 0.01) && near(recF.y, 0, 0.01) && near(recF.h, 1000, 0.01), JSON.stringify(recF));
+  for (const v of ['ap', 'pf', 'ax']) { const q = C.iaPergunta2(v); chk('0.29 IA: a pergunta do recorte (' + v + ') também lê a fratura, com o que conferir antes do não', q.includes('"fratura_umero_proximal"') && q.includes('"partes_neer"') && q.includes('Antes de responder "nao"') && /1\) .+5\) /.test(q) && !q.includes('undefined'), q.length + ' caracteres'); }
+  {
+    const rc = { x: 500, y: 100, w: 1000, h: 800 }, base = o => C.iaLe1(Object.assign({ radiografia_de_ombro: true, umero_proximal: [250, 100, 750, 900], lado: 'direito' }, o), 2000, 1000);
+    const cc = { traco: 'colo_cirurgico', caixa: [200, 500, 600, 750], confianca: 0.9 }, tm = { traco: 'tuberosidade_maior', caixa: [100, 100, 300, 300], confianca: 0.8 };
+    let j = C.iaJunta(base({ fratura_umero_proximal: 'nao', luxacao: 'nao' }), { fratura_umero_proximal: 'sim', tracos: [cc], partes_neer: '2', comentario: 'no recorte' }, rc, 2000, 1000);
+    chk('0.29 IA: fratura vista só no recorte vale, com a caixa na foto inteira', j.fratura === 'sim' && j.partes === '2' && j.tracos.length === 1 && near(j.tracos[0].x1, 700, 0.01) && near(j.tracos[0].y1, 500, 0.01) && near(j.tracos[0].x2, 1100, 0.01) && near(j.tracos[0].y2, 700, 0.01) && j.lux === 'nao' && j.comentario === 'no recorte' && !!j.recorte && j.lado === 'direito', JSON.stringify(j.tracos));
+    j = C.iaJunta(base({ fratura_umero_proximal: 'sim', tracos: [tm], partes_neer: '3', comentario: 'inteira' }), { fratura_umero_proximal: 'nao', tracos: [], partes_neer: '1', comentario: 'nada' }, rc, 2000, 1000);
+    chk('0.29 IA: fratura vista só na foto inteira não some com o "não" do recorte', j.fratura === 'sim' && j.partes === '3' && j.tracos.length === 1 && j.tracos[0].t === 'tm' && j.comentario === 'inteira', JSON.stringify(j));
+    j = C.iaJunta(base({ fratura_umero_proximal: 'sim', tracos: [tm], partes_neer: '3' }), { fratura_umero_proximal: 'sim', tracos: [cc], partes_neer: null }, rc, 2000, 1000);
+    chk('0.29 IA: as duas veem: valem os traços do recorte, e as partes da outra se faltarem', j.tracos.length === 1 && j.tracos[0].t === 'cc' && j.partes === '3', JSON.stringify(j));
+    j = C.iaJunta(base({ fratura_umero_proximal: 'nao', luxacao: 'posterior' }), { fratura_umero_proximal: 'nao', luxacao: 'nao' }, rc, 2000, 1000);
+    chk('0.29 IA: luxação vista por uma das leituras não some', j.fratura === 'nao' && j.lux === 'posterior', j.lux);
+    j = C.iaJunta(base({ fratura_umero_proximal: 'sim', luxacao: 'posterior' }), { fratura_umero_proximal: 'sim', luxacao: 'anterior' }, rc, 2000, 1000);
+    chk('0.29 IA: direções de luxação diferentes ficam sem valor', j.lux === null, String(j.lux));
+    const so1 = base({ fratura_umero_proximal: 'sim', tracos: [tm], partes_neer: '2' });
+    chk('0.29 IA: sem leitura no recorte, fica a da foto inteira', C.iaJunta(so1, { pontos: {} }, rc, 2000, 1000) === so1 && C.iaJunta(so1, 'texto', rc, 2000, 1000) === so1, 'igual');
+  }
   const lixo = C.iaLe1('texto', 100, 100);
   chk('IA: resposta fora do formato não quebra', lixo.tracos.length === 0 && lixo.recorte === null && lixo.fratura === null, 'sem caixas');
   const cont = [-60, -40, -20, 0, 20, 40, 60].map(a => a * Math.PI / 180).map(a => [500 + 200 * Math.cos(a), 500 + 200 * Math.sin(a)]);
@@ -437,7 +456,7 @@ try {
   chk('tela: a declaração e "Cobrir nome" vêm antes do botão da IA', html.indexOf('id="btnTarja"') > 0 && html.indexOf('id="btnTarja"') < html.indexOf('id="btnIA"') && html.indexOf('id="semId"') < html.indexOf('id="btnIA"') && html.split('id="semId"').length === 2 && html.split('id="btnTarja"').length === 2, 'ordem no HTML');
   chk('tela: o botão da IA fica desabilitado sem a declaração', /\$\('btnIA'\)\.disabled = [^;]*!\$\('semId'\)\.checked/.test(ui), 'btnIA.disabled');
   chk('tela: a função que envia a foto à IA confere a declaração, nos dois caminhos', /function iaPede\(v, etapa, blob, opt\) \{\s*if \(!\$\('semId'\)\.checked\) return Promise\.reject\(\{ code: 'sem_declaracao' \}\);/.test(ui) && /function sugere\(\) \{[^}]*!\$\('semId'\)\.checked\) return;/.test(ui) && ui.includes('semIdentificacao: $(\'semId\').checked === true'), 'iaPede e sugere');
-  chk('tela: a IA não escreve nos campos de luxação e head-split', !ui.includes("setSel('lux', l1") && !ui.includes("setRadio('hs', 'suspeita'); });\n    if (l1.lado") && ui.includes('C.iaPreenche(readF(), l1)'), 'aplicaIA');
+  chk('tela: a IA não escreve nos campos de luxação e head-split', !ui.includes("setSel('lux', l1") && !ui.includes("setRadio('hs', 'suspeita'); });\n    if (l1.lado") && ui.includes('C.iaPreenche(fParaIA(), l1)') && C.IA_CAMPOS.indexOf('lux') < 0 && C.IA_CAMPOS.indexOf('headsplit') < 0, 'aplicaIA');
   chk('tela: o arquivo do caso leva a origem dos achados e o estado da caixa', ui.includes('achadosIA: Object.keys(S.iaCampos).sort()') && ui.includes('estadoCaixa: res.estado'), 'exportData');
   chk('tela: nada de innerHTML', !html.includes('innerHTML'), 'ok');
 }
@@ -783,7 +802,8 @@ try {
     && lin.includes(';' + C.horaLocal('2026-12-24T10:00:00Z') + ';2026-12-24T10:00:00Z;2026-12-24T10:01:00Z;2026-12-24T10:01:05Z;') && lin.includes(';2026-12-01T12:00:00Z;R2;'), lin.slice(0, 200));
   chk('0.26: texto com ponto e vírgula vai entre aspas; nada vira fórmula no Excel', lin.includes('"Ana; ""Souza"""') && lin.includes(";\"'=HYPERLINK(\"\"x\"\")\";"), lin.slice(0, 80));
   chk('0.26: tela do residente: entrar, primeiro acesso, sair, resultado e painel do responsável', ['id="resBar"', 'id="resNome"', 'id="resSenha"', 'id="resAno"', 'id="resTroca"', 'id="resSair"', 'id="painel"', 'id="pnCsv"'].every(x => html.includes(x)), '');
-  chk('0.26: a trava da leitura é gravada na hora em que o resultado abre (antes ia só com a mudança seguinte)', /estudoTick\(\); (if \(congelaEstrato\(\)\) poeEstrato\(\$\('fEstrato'\), S\.est\); )?renderEstudo\(\); scheduleSave\(\); \}/.test(html), '');
+  const fn0 = (nome, n) => { const i = html.indexOf('  function ' + nome + '('); return i < 0 ? '' : html.slice(i, i + n); };
+  chk('0.26: a trava da leitura é gravada na hora em que o resultado abre (antes ia só com a mudança seguinte)', fn0('go', 2600).includes('if (duplaFecha() || estudoTick()) { refresh(); } else { if (congelaEstrato())') && /renderEstudo\(\); scheduleSave\(\); \}\s*renderGuia\(\);/.test(fn0('go', 2600)), '');
   chk('0.26: a leitura de antes ainda não travada vai no caso e volta ao reabrir', html.includes('antesRascunho: (!E.antes && (rc || rt))') && html.includes("setRadio('antesCond', ar.conduta)"), '');
   chk('0.26: o residente vai ao banco com a sessão, nunca com código, e não usa Treino', html.includes('Object.assign(RES.on ? { token: RES.token } : { codigo: IA.codigo }, corpo)') && html.includes("IA.banco && !RES.on; }"), '');
 }
@@ -832,7 +852,7 @@ try {
   tem("if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) {", 'o residente não abre o resultado sem a conduta e a certeza de antes');
   tem("return readC().idade === null ? 2 : ((S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio) ? 4 : 5);", 'caso reaberto sem a trava volta ao passo 4');
   tem("$('gCompleto').hidden = dentro;", 'o residente não vê o "Modo completo"');
-  tem("if (!S.estudo || S.estudoPausa || S.estudoAlheio || S.estudo.legado || S.sample || !S.im.ap) return;", 'o caso de outra pessoa aberto pelo responsável não trava a leitura');
+  tem("if (!S.estudo || S.estudoPausa || S.estudoAlheio || S.estudo.legado || S.sample || !S.im.ap) return false;", 'o caso de outra pessoa aberto pelo responsável não trava a leitura');
   tem("((MODO === 'local' && RES.token && RES.id) ? { destino: 'central', dono: 'r:' + RES.id } : null)", 'sem rede, o caso do residente leva a marca da fila');
   tem("localStorage.setItem('uprx-res', JSON.stringify({ token: r.token, id: r.id }))", 'a sessão guardada leva o id do residente');
   tem("if (!remoto()) return idbList().then(function (l) { var ctx = filaCtx(); return l.filter(function (r) { return !C.rascunhoDeOutroResidente(r, ctx); }); });", 'no modo local, a lista esconde o rascunho de residente');
@@ -864,7 +884,7 @@ try {
     let r2 = null; try { r2 = roda({ estudo: { tempos: {}, antes: null, legado: true }, estudoAlheio: true }, { on: false, token: '' }); } catch (e) { e1 = e.message; }
     chk('0.26c: caso antigo de outra pessoa (sem estudo) também abre', !!r2, e1);
     const r3 = roda({ estudo: { tempos: {}, antes: { conduta: 'fixacao', certeza: 3, hora: '2026-12-01T12:34:00.000Z' }, nivel: 'R2' }, estudoAlheio: true }, { on: false, token: '' });
-    chk('0.26c: com a leitura travada, o responsável lê "de quem fez o caso", não "sua leitura"', r3.marcados.antesCond === 'fixacao' && /quem fez o caso abriu o resultado\. Não muda\.$/.test(r3.nos.antesNota.textContent) && /^Leitura de quem fez o caso, antes da caixa: fixação, certeza 3\.$/.test(r3.nos.antesResumo.textContent), r3.nos.antesNota.textContent + ' | ' + r3.nos.antesResumo.textContent);
+    chk('0.26c: com a leitura travada, o responsável lê "de quem fez o caso", não "sua leitura"', r3.marcados.antesCond === 'fixacao' && /quem fez o caso abriu o resultado\. Não muda\.$/.test(r3.nos.antesNota.textContent) && /^Leitura de quem fez o caso, antes da sugestão: fixação, certeza 3\.$/.test(r3.nos.antesResumo.textContent), r3.nos.antesNota.textContent + ' | ' + r3.nos.antesResumo.textContent);
     const r4 = roda({ estudo: { tempos: {}, antes: null }, estudoAlheio: false }, { on: true, token: 'x', ano: 'R2' });
     chk('0.26c: no caso do próprio residente, sem trava, os campos seguem abertos', r4.desab[0][1].every(n => n.disabled === false) && r4.nos.nivel.value === 'R2' && r4.nos.nivel.disabled === true, JSON.stringify(r4.desab[0][1]));
   }
@@ -940,38 +960,37 @@ try {
 {
   const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
   const fn = (nome, n) => { const i = ui.indexOf('function ' + nome + '('); return i < 0 ? '' : ui.slice(i, i + (n || 3000)); };
-  chk('guia: cinco passos, com "Passo N de 5", Voltar e Continuar de 52 px', html.includes('id="gPasso"') && ui.includes("'Passo ' + p + ' de 5'") && html.includes('id="gVoltar"') && html.includes('id="gContinuar"') && /\.btn\.g-grande\{min-height:52px/.test(html), '');
+  chk('guia: quatro passos (0.29), com "Passo N de 4", Voltar e Continuar de 52 px', html.includes('id="gPasso"') && ui.includes("'Passo ' + G_NUM[p] + ' de 4'") && ui.includes('G_NUM = { 1: 1, 2: 2, 4: 3, 5: 4 }') && html.includes('id="gVoltar"') && html.includes('id="gContinuar"') && /\.btn\.g-grande\{min-height:52px/.test(html), '');
   chk('guia: é o padrão, e "Modo completo" volta às abas (guardado em uprx-modo)', ui.includes("GUIA.on = localStorage.getItem('uprx-modo') !== 'completo'") && html.includes('id="gCompleto"') && html.includes('id="gVoltaGuia"'), '');
   chk('guia: #treino e a lista de casos continuam fora do passo a passo', fn('guiaAtivo', 200).includes("t !== 'treino' && t !== 'casos'"), 'guiaAtivo');
   chk('guia: refresh e go atualizam o passo a passo', fn('refresh', 600).includes('renderGuia()') && fn('go', 2000).includes('renderGuia()'), '');
   chk('guia passo 1: abre com Fotografar AP e Escolher imagem; o exemplo virou link', html.includes('id="gCamAP"') && html.includes('id="gPickAP"') && html.includes('id="gExemplo"') && html.indexOf('id="gCamAP"') < html.indexOf('id="gExemplo"'), '');
-  chk('guia passo 1: continuar exige o AP, a posição do braço e a declaração', /if \(!fotoReal\('ap'\)\)[\s\S]{0,120}if \(!radio\('rot'\)\)[\s\S]{0,120}if \(!\$\('semId'\)\.checked\)/.test(fn('guiaFalta')), '');
+  chk('guia passo 1: continuar exige só o AP e a declaração (0.29: a posição do braço foi para o paciente, e só é pedida se houver medida)', /if \(!fotoReal\('ap'\)\)[\s\S]{0,260}if \(!\$\('semId'\)\.checked\)/.test(fn('guiaFalta')) && fn('guiaFalta').includes("if (rotNaTela() && !radio('rot'))"), '');
   chk('privacidade: a frase falsa saiu e o texto diz quando a imagem vai para o servidor (Cloudflare)', !html.includes('não é enviada') && html.includes('servidor do projeto (Cloudflare)') && fn('renderG1').includes('servidor do projeto (Cloudflare)'), '');
-  chk('guia passo 2: a IA roda sozinha só com código ou na página do Claude, depois da declaração, uma vez por foto', /podeIA && !ia && !IA\.rodando && \$\('semId'\)\.checked && GUIA\.iaTentada !== S\.im\.ap[^\n]*setTimeout\(sugere, 0\)/.test(fn('renderGLoc')) && fn('iaDisponivel', 200).includes("IA.modo === 'servidor' && !!IA.codigo && IA.iaOk"), '');
-  chk('guia passo 2: sem IA e sem marcação o app diz que não aponta o local (nada inventado)', fn('renderGLoc').includes('Sem a IA, o app não aponta onde está a fratura') && fn('renderG5', 4000).includes('o app não aponta o local'), '');
-  chk('guia passo 2: "Está certo", "Ajustar" e "Marcar eu mesmo", com um ponto por vez e sem os cantos', html.includes('id="gCerto"') && html.includes('id="gAjustar"') && html.includes('id="gMarcar"') && fn('proxGuia', 300).includes("corKey(id) !== 'quadro'"), '');
+  chk('guia passo 2: o app lê sozinho todas as fotos ainda não lidas, depois da declaração, uma vez por foto', fn('renderGuia').includes('if (p === 2) leTudoSePuder();') && fn('leTudoSePuder', 700).includes("!$('semId').checked) return;") && fn('leTudoSePuder', 700).includes('GUIA.iaTentada[v] !== S.im[v]') && fn('leTudo', 500).includes("!$('semId').checked) return Promise.resolve();"), '');
+  chk('guia passo 2: sem a leitura automática o app diz por quê e a resposta é da pessoa (nada inventado)', fn('renderLeitura', 5200).includes('A leitura automática está desligada neste servidor: a resposta é sua.') && fn('renderG5', 4000).includes('Local da fratura não respondido.'), '');
+  chk('guia passo 2: os pontos são opcionais ("Marcar os pontos do AP para medir (opcional)"), um por vez e sem os cantos', html.includes('id="gMarcar"') && ui.includes("' para medir (opcional)'") && !fn('faltaLeitura', 500).includes('S.pts') && fn('proxGuia', 300).includes("corKey(id) !== 'quadro'"), '');
   chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
-  chk('guia passo 3: "Não tenho perfil" desmarca o perfil e a trava de falta de perfil continua valendo', html.includes('id="gSemPF"') && ui.includes("if (GUIA.semPf) { $('v_y').checked = false;"), '');
+  chk('guia passo 1: tirar ou trocar a foto do perfil desmarca o perfil, e a trava de falta de perfil continua valendo', fn('esvaziaVista', 500).includes('$(G_CAIXA[v]).checked = !!S.im[v];') && C.evaluate({ m: {}, f: { partes: '2', lux: 'nao', headsplit: 'nao', fx_cc: true, fratura: 'sim', v_ap: true, v_y: false, v_ax: false }, c: { idade: 70 }, T: C.T }).estado === 'falta_luxacao', C.evaluate({ m: {}, f: { partes: '2', lux: 'nao', headsplit: 'nao', fx_cc: true, fratura: 'sim', v_ap: true, v_y: false, v_ax: false }, c: { idade: 70 }, T: C.T }).estado);
   chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
   chk('0.28, guia passo 4: a cognição saiu de "Mais dados" e fica na tela, depois da comorbidade (sem ela a lista não tem papéis)', html.indexOf('name="comorb"') > 0 && html.indexOf('name="comorb"') < html.indexOf('name="cog"') && html.indexOf('name="cog"') < html.indexOf('id="gMais"') && html.includes('id="reservaNota"') && ui.includes("rv.faltam.join(', ')"), '');
-  chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 6000).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
+  chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 9900).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
   chk('rótulo velho "Rascunho 0.9" saiu', !html.includes('Rascunho 0.9'), '');
   chk('caixa: falta da translação e varo não excluído aparecem como "Sem sugestão"; limítrofe como "Sugestão com ressalva"', (ui.match(/res\.estado === 'falta_translacao'/g) || []).length === 2 && ui.includes("'Sugestão com ressalva'"), '');
   chk('fila: a recusa do servidor sem a declaração é definitiva e tem texto', /definitivos: \[[^\]]*'sem_declaracao'/.test(html) && html.includes("sem_declaracao: 'o servidor só aceita o caso com a declaração") && C.filaErro('sem_declaracao').definitivo === true, JSON.stringify(C.filaErro('sem_declaracao')));
   chk('acessibilidade: botões do passo a passo com 44 px ou mais', /\.g-link\{[^}]*min-height:44px/.test(html) && /\.btn\.g-grande\{min-height:52px/.test(html), '');
   // 0.23: passo 2 refeito (pontos -> caixa do traço -> Neer), um só avanço na marcação manual, "Responder Neer" no resultado
-  chk('0.23 C8: depois dos 11 pontos do AP, a próxima instrução é "Mostre onde está o traço", com os chips dentro do quadro e "Não vejo traço"', html.includes('id="gTracoBox"') && html.includes('>Mostre onde está o traço<') && html.includes('id="gTracos"') && html.includes('id="gSemTraco"') && fn('gFase', 600).includes("if (!bx && !GUIA.semTraco) return 'traco';") && fn('renderPrompt', 3000).includes("'Mostre onde está o traço'") && fn('renderGLoc', 6000).includes('data-greg'), '');
-  chk('0.23 C8: sem a caixa ou "Não vejo traço", o Continuar fica bloqueado', /if \(fz === 'traco'\) return 'Mostre onde está o traço/.test(fn('guiaFalta', 2000)), '');
+  chk('0.29 passo 2: quatro perguntas numa tela só: onde está a fratura (com "Não vejo fratura"), partes de Neer, luxação e head-split', html.includes('>Onde está a fratura? Marque todos os traços<') && html.includes('id="gfx_nao"') && html.includes('name="gPartes"') && /if \(!temOnde\(f\)\) o\.push\('onde está a fratura'\);[\s\S]*'partes de Neer'[\s\S]*'luxação'[\s\S]*'head-split'/.test(fn('faltaLeitura', 500)), '');
+  chk('0.29 passo 2: sem as quatro respostas (ou a leitura do app para confirmar), o Continuar fica bloqueado', fn('guiaFalta', 2000).includes("var o = faltaLeitura(); if (!o.length || paraConfirmar()) return '';"), '');
   chk('0.23 C8: no passo a passo, os cantos do filme (AP, perfil e axilar) saem da sequência de pontos', fn('nextPending', 600).includes("corKey(q) !== 'quadro'"), '');
-  chk('0.23 C9: o Neer vem depois da caixa, pré-sugerido pelas caixas e obrigatório', fn('neerSugerido', 300).includes("r.t !== 'hs'") && /return radio\('partes'\) \? '' : 'Responda as partes de Neer\.'/.test(fn('guiaFalta', 2000)) && html.includes('id="gNeerSug"') && fn('renderGLoc', 6000).includes("$('gNeerBox').hidden = !(fz === 'neer'"), '');
-  chk('0.23 C9: no resultado, botão "Responder Neer" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && !ui.includes('responda no passo 2') && ui.includes("GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);") && ui.includes("if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }") && ui.includes("'Voltar ao resultado'"), '');
-  chk('0.23 C10: na marcação manual não há "Pronto" nem "Está certo" (só para a IA)', fn('renderGLoc', 6000).includes("$('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia;") && fn('renderGLoc', 6000).includes("$('gPronto').hidden = GUIA.loc !== 'ajuste';"), '');
-  chk('0.23 C11: sem IA e sem marcação, o botão principal é "Marcar os pontos" e "Seguir sem medir" é link', html.includes('class="g-link" id="gSemMedir"') && ui.includes("marcarPrim ? 'Marcar os pontos'") && ui.includes("$('gSemMedir').addEventListener('click', function () {"), '');
-  chk('0.28: para o residente, "Seguir sem medir" passa antes pelas partes de Neer', ui.includes("if ((RES.on || RES.token) && !S.sample && !radio('partes') && !GUIA.irNeer) {"), '');
-  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 6000).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 6000).includes("'Em ordem: a primeira"), '');
-  chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 6000).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 6000).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
-  chk('0.23 D: bandeiras vermelhas no passo 1; passo 3 sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gp1"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="gp3a"') && !ui.includes("'Opcionais.") && ui.includes('Responda os dois'), '');
-  chk('caixas: uma cor por traço e o nome sempre visível no passo a passo', ui.includes("REGCORES = { cc: '#ff6b5e', tm: '#ffc857'") && fn('paintReg', 600).includes('REGCORES[r.t], gu'), '');
+  chk('0.29 passo 2: "Confirmo a leitura" só preenche o que está em branco, e luxação e head-split só entram com esse toque', fn('paraConfirmar', 1500).includes('if (!f.lux) { if (!L.lux) return null; p.lux = L.lux; }') && fn('paraConfirmar', 1500).includes('iaCalada()') && ui.includes('var pc = paraConfirmar(); if (pc) poeLeitura(pc);') && (ui.match(/poeLeitura\(/g) || []).length === 4, (ui.match(/poeLeitura\(/g) || []).length);
+  chk('0.23 C9: no resultado, "Mudar a leitura" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && ui.includes("$('gNeerIr').addEventListener('click', function () { GUIA.voltaRes = true; guiaVai(2); });") && ui.includes('guiaVai(GUIA.voltaRes ? 5 : 4); return;') && ui.includes("'Voltar ao resultado'"), '');
+  chk('0.29 residente: a leitura do app fica calada até a leitura dele travar, em qualquer tela: o app só guarda, sem pôr caixa, ponto, linha ou texto no caso',
+    /!S\.estudo\.antes/.test(fn('iaCalada', 400)) && !fn('iaCalada', 260).split('\n')[0].includes('guiaAtivo') && /iaCalada\(\)/.test(fn('soGuardaIA', 500)) && fn('aplicaIA', 2500).includes('soGuardaIA()') && ui.includes('if (cal && Object.keys(S.ia).length) { revelaIA(); return true; }'), '');
+  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 9900).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 9900).includes("'Em ordem: a primeira"), '');
+  chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 9900).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 9900).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
+  chk('0.23 D: bandeiras vermelhas na tela do paciente (0.29), antes do resultado; sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gpPac"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="p-resultado"') && !ui.includes("'Opcionais."), '');
+  chk('caixas: uma cor por traço; no passo a passo, sem texto em cima da radiografia (0.29: o nome fica na legenda)', ui.includes("REGCORES = { cc: '#ff6b5e', tm: '#ffc857'") && fn('paintReg', 1100).includes("gu ? null : regNome(r.t)") && fn('legenda', 500).includes('regNome(r.t)') && fn('label', 300).includes('guiaAtivo() && !S.sample'), '');
 }
 // --- 0.21: ângulo com sinal, checagem do círculo, escala, dobradiça em dois componentes e resolução no osso (AC-2, PT-1, PT-faltou-1 e 2, FOTO-faltou-2)
 {
@@ -1102,7 +1121,7 @@ try {
   x = cx({ nsa: 128, translPct: 10 }, { rot: 'interna', lux: 'nao_avaliavel' }, { idade: 45 });
   chk('precedência: "falta excluir luxação" vem antes de "varo não excluído"', x.estado === 'falta_luxacao', diz(x));
   x = cx({ nsa: 128 }, { rot: 'interna' }, { idade: 45 });
-  chk('precedência: sem a translação medida, continua "faltam medidas"', x.estado === 'sem_medidas', diz(x));
+  chk('0.29 precedência: sem a translação medida, o varo não excluído continua travando a lista, e a caixa diz o que mais falta', x.estado === 'varo_nao_excluido' && /Falta também: [^.]*translação/.test(x.lead), diz(x) + ' ' + x.lead.slice(-120));
   chk('St. Gallen: "varo não excluído" não leva frase de divergência (a caixa não sugere conduta)', C.sgaLinha(cx({ nsa: 128, translPct: 10 }, { rot: 'interna' }, { idade: 45 }), { via: '3', conduta: 'Osteossíntese com placa terço de tubo' }).diverge === false, 'ok');
   // valgo falso
   x = cx({ nsa: 151, translPct: 5 }, { rot: 'interna' }, { idade: 45 });
@@ -1208,11 +1227,11 @@ try {
       g.perguntar === true && g.opcoes.length === 2 && g.opcoes[0].acao === 'substituir' && g.opcoes[0].v === 'ap' && g.opcoes[0].principal === true && g.opcoes[1].acao === 'cancelar' && !g.opcoes.some((o) => o.acao === 'guardar')
         && g2.opcoes[0].v === 'pf' && g2.opcoes.length === 2, g.opcoes.map((o) => o.rotulo).join(' | '));
     chk('0.28 foto: incidência vazia continua sem pergunta no passo a passo, e o modo completo mantém as três saídas', C.fotoDestino({ ap: true }, 'pf', false, true).perguntar === false && C.fotoDestino({ ap: true }, 'ap', false).opcoes.length === 4, '');
-    chk('0.28 foto: a tela passa ao núcleo se está no passo a passo', ui.includes("C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, S.cur, S.sample, guiado)") && ui.includes("'Trocar a foto do ' + nome + '?'"), '');
+    chk('0.28 foto: a tela passa ao núcleo se está no passo a passo', ui.includes("C.fotoDestino({ ap: !!S.im.ap, pf: !!S.im.pf, ax: !!S.im.ax }, cur, S.sample, guiado)") && ui.includes("'Trocar a foto do ' + nome + '?'"), '');
     chk('0.28 estrato: o registro "sem estrato" dá lugar ao primeiro estrato de fato mostrado, só com o resultado na tela e sem discordância gravada',
       ui.includes("var vazio = !!E.estrato && E.estrato.id === 'sem_estrato' && !E.estrato.discordo;") && ui.includes("if (E.estrato !== undefined && !vazio) return false;") && ui.includes("if (vazio && (!est || !resultadoNaTela())) return false;"), '');
     chk('0.28 marcação: "Corrigir os pontos" é separado da segunda marcação, e com a escala em dúvida a segunda marcação some',
-      html.includes('id="gCorrigir"') && html.includes('>Segunda marcação, para o estudo<') && ui.includes("&& !Dp && !S.duplaPend && !S.m.escalaAviso;") && ui.includes("$('gCorrigir').addEventListener('click', function () { GUIA.voltaRes = true; guiaVai(2); GUIA.loc = 'ajuste';"), '');
+      html.includes('id="gCorrigir"') && html.includes('>Segunda marcação, para o estudo<') && ui.includes("&& !Dp && !S.duplaPend && !S.m.escalaAviso && !C.DUPLA_IDS.some(function (id) { return S.sug[id]; });") && ui.includes("$('gCorrigir').addEventListener('click', function () {") && ui.includes("'Conferir os pontos' : 'Corrigir os pontos'"), '');
     chk('0.28 toque: o clique que cai em botão logo depois de um toque na radiografia é barrado (teclado e cliques do código passam)',
       ui.includes("document.addEventListener('pointerdown', function (e) { cvToque = e.target === cv ? Date.now() : 0; }, true);") && ui.includes("if (!cvToque || !e.isTrusted || e.detail === 0 || e.target === cv) return;") && ui.includes("cv.addEventListener('click', function () {});"), '');
     chk('0.28 rolagem: fora da marcação, o dedo em cima da foto rola a página, e o arrasto de um dedo não desloca a imagem',
@@ -1230,10 +1249,10 @@ try {
     chk('0.28 painel: a linha do caso mostra o estrato visto e o head-split confirmado', ui.includes("function txEstrato(x) {") && ui.includes("txEstrato(e.estrato) ? el('small', { text: txEstrato(e.estrato) }) : null,") && ui.includes("(d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '')"), '');
     chk('0.28 iPhone: regravar o mesmo rótulo num botão não troca o nó de texto (o primeiro toque depois de digitar não se perde)',
       ui.includes("Object.defineProperty(n, 'textContent', { configurable: true, get: function () { return d.get.call(n); }, set: function (v) { v = v == null ? '' : String(v); if (d.get.call(n) !== v) d.set.call(n, v); } });"), '');
-    chk('0.28 responsável: a abertura direta no painel acontece na partida do app, depois de o modo estar definido', /refresh\(\);\s*try \{[^\n]*\n\s*if \(sessionStorage\.getItem\('uprx-abre-painel'\)\)/.test(ui), '');
+    chk('0.28 responsável: a abertura direta no painel acontece na partida do app, depois de o modo estar definido', /refresh\(\); histPoe\('acerta'\);[^\n]*\n\s*try \{[^\n]*\n\s*if \(sessionStorage\.getItem\('uprx-abre-painel'\)\)/.test(ui), '');
     chk('0.28 passo do paciente: a barra nomeia os dados que dão o papel de cada opção antes de pedir a conduta, e avisa sem travar',
       ui.includes("return (fr ? 'Responda ' + fr + ' (dão o papel de cada opção). Depois marque' : 'Marque') + ' a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';") &&
-      ui.includes("var nota4 = p === 4 && !falta && !S.sample ? reservaCurta() : '';") && ui.includes("(falta || (nota4 ? 'Sem ' + nota4 + ', a lista sai sem o papel de cada opção."), '');
+      ui.includes("if (!falta && p === 4 && !S.sample && !semFratura()) { nota = reservaCurta(); if (nota) nota = 'Sem ' + nota + ', a lista sai sem o papel de cada opção."), '');
     chk('0.28 trocar a foto no passo a passo: o aviso não promete um botão que não está na tela', !ui.includes('O botão Desfazer traz a anterior de volta'), '');
     chk('0.28 responsável: faixa no alto diz que o aparelho está como responsável, com Painel e Sair',
       /<section class="res-bar" id="respBar"[^>]*hidden>/.test(html) && html.includes('id="respPainel">Painel</button>') && html.includes('id="respSair">Sair</button>') &&
@@ -1242,17 +1261,17 @@ try {
       ui.includes("if (soResponsavel && r.admin !== true) { $(campo).value = ''; msg.textContent = 'Este código não abre o painel: não é o do responsável.'; return; }") &&
       ui.indexOf("if (soResponsavel && r.admin !== true)") < ui.indexOf("try { localStorage.setItem('uprx-ia-codigo', c); localStorage.removeItem('uprx-res'); } catch (e) {}   /* código e sessão"), '');
     chk('0.28 estrato da tela diferente do gravado: o app diz qual ficou no registro e a qual a discordância se refere',
-      ui.includes("var outro = E.estrato.id !== est.id,") && ui.includes("Com os dados de agora o app não mostra estrato; o registro não muda.") && ui.includes("if (outro) box.appendChild(el('p', { 'class': 'hint', id: 'eGravado',") && ui.includes("(outro ? 'Discordo do estrato do registro, ' + idG : 'Discordo do estrato')"), '');
+      ui.includes("var outro = E.estrato.id !== est.id,") && ui.includes("Com os dados de agora o app não mostra grupo; o registro não muda.") && ui.includes("if (outro && RES.on) box.appendChild(el('p', { 'class': 'hint', id: 'eGravado',") && ui.includes("(outro ? 'Discordo do grupo do registro, ' + idG : 'Discordo deste grupo')"), '');
     chk('0.28 toque duplo em "Ver resultado" não guarda o caso',
       ui.includes("if (p === 5 && GUIA.passo !== 5) GUIA.t5 = Date.now();") && ui.includes("if (Date.now() - (GUIA.t5 || 0) < 900) return;"), '');
-    chk('0.28 "Corrigir os pontos" abre com a radiografia na tela', ui.includes("refresh(); setTimeout(function () { wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); });"), '');
+    chk('0.28 "Corrigir os pontos" abre com a radiografia na tela', ui.includes("mostra('pts'); mostra('reg'); entraLoc(); });") && /promptBox'\)\.scrollIntoView/.test(ui), '');
     chk('0.28 foto com problema: o aviso sai em destaque e sugere refazer', html.includes('.quality[data-n="aviso"]') && ui.includes("Se puder, fotografe de novo antes de continuar."), '');
   }
   chk('foto: depois da primeira foto, a próxima incidência vazia é oferecida (AP -> Perfil -> Axilar -> nenhuma)', C.fotoProxima({ ap: true }) === 'pf' && C.fotoProxima({ ap: true, pf: true }) === 'ax' && C.fotoProxima({ pf: true }) === 'ap' && C.fotoProxima({ ap: true, pf: true, ax: true }) === null, [C.fotoProxima({ ap: true }), C.fotoProxima({ ap: true, pf: true })].join());
   chk('foto: caso 0.20 abre com todas as imagens que tiver; caso 0.21 com a foto desfeita não traz de volta a imagem que sobrou no banco',
     C.vistasDoCaso({ versao: '0.20', imagens: { ap: {}, perfil: null, axilar: null } }, { ap: true, pf: true }).join() === 'ap,pf' && C.vistasDoCaso({ imagens: null }, { ap: true, ax: true }).join() === 'ap,ax' &&
     C.vistasDoCaso({ versao: '0.21', imagens: { ap: {}, perfil: null, axilar: null } }, { ap: true, pf: true }).join() === 'ap' && C.vistasDoCaso({ versao: '0.21', imagens: { ap: {}, perfil: {} } }, { ap: true, pf: true, ax: false }).join() === 'ap,pf', 'vistasDoCaso');
-  chk('tela: a foto passa pela pergunta (recebeFoto), o diálogo é do app (sem confirm) e a imagem antiga fica no Desfazer', ui.includes('recebeFoto(c, {') && !/[^.\w]confirm\(/.test(ui) && ui.includes("role: 'alertdialog'") && ui.includes('ft.foto = { v: S.cur, im: S.im[S.cur] || null') && ui.includes('if (h.foto) desfazFoto(h.foto)') && !/function setReal\(c, info, v\) \{\s*S\.hist = \[\]/.test(ui), 'recebeFoto, pergunta, desfazFoto');
+  chk('tela: a foto passa pela pergunta (recebeFoto), o diálogo é do app (sem confirm) e a imagem antiga fica no Desfazer', ui.includes('recebeFoto(r.c, r.info, alvo)') && !/[^.\w]confirm\(/.test(ui) && ui.includes("role: 'alertdialog'") && ui.includes('ft.foto = { v: S.cur, im: S.im[S.cur] || null') && ui.includes('if (h.foto) desfazFoto(h.foto)') && !/function setReal\(c, info, v\) \{\s*S\.hist = \[\]/.test(ui), 'recebeFoto, pergunta, desfazFoto');
   chk('tela: botões do diálogo e a oferta da próxima incidência com toque de 44 px; seletor de incidência com 44 px', ui.includes("'class': 'btn toque' + (o.principal ? ' primary' : '')") && /<button class="btn toque" id="btnProx"/.test(html) && html.includes('.views button{min-width:44px;min-height:44px}'), 'toque');
 
   // fila de envio
@@ -1308,13 +1327,13 @@ try {
   chk('tela: a gravação vai primeiro para o aparelho em todos os modos; o envio ao banco é da fila', ui.includes('saving = (dir ? remotoPut(rec, imgs) : idbPut(rec, imgs))') && ui.includes('function direto() { return remoto() && (!DB || semLocal); }') && ui.includes('l.filter(function (r) { return C.filaPodeEnviar(r, ctx); })'), 'saveNow e filaRoda');
   chk('tela: a marca da fila não sai do aparelho (o que é enviado é o mesmo de antes)', ui.includes('delete limpo.fila') && ui.includes('delete caso.fila') && ui.includes('delete doc.fila'), 'delete fila');
   chk('tela: salva quando a página fica oculta (visibilitychange e pagehide) e tenta de novo quando a internet volta', ui.includes("document.addEventListener('visibilitychange'") && ui.includes("window.addEventListener('pagehide', aoOcultar)") && ui.includes("window.addEventListener('online'") && ui.includes("if (document.visibilityState === 'hidden') { aoOcultar(); return; }"), 'eventos');
-  chk('tela: rascunho aberto do aparelho não ganha a declaração sozinho (só o caso que veio do banco)', ui.includes('daNuvem: remoto() && !doAparelho') && ui.includes("$('semId').checked = d.semIdentificacao === true || meta.daNuvem === true"), 'daNuvem');
+  chk('tela: rascunho aberto do aparelho não ganha a declaração sozinho (só o caso que veio do banco)', ui.includes('daNuvem: remoto() && !doAparelho') && ui.includes("$('semId').checked = d.semIdentificacao === true;"), 'daNuvem');
   chk('tela: caso do aparelho fora da fila deste banco não é aberto nos modos com banco (não pode ser enviado por engano)', ui.includes('var meu = !!loc.rec && C.filaDoCtx(loc.rec, ctx)') && ui.includes('function (e) { if (meu) return loc; throw e; }'), 'dbGet');
   chk('tela: Novo caso, Abrir e importar perguntam antes de descartar um caso que não foi salvo', (ui.match(/guardaAntes\(\)/g) || []).length >= 4 && ui.includes("rotulo: 'Voltar ao caso', principal: true"), 'guardaAntes');
   // botão voltar
   chk('abas: #treino continua valendo; as abas do úmero não mudam o endereço', C.abaEndereco('treino') === '#treino' && ['pontos', 'achados', 'paciente', 'resultado', 'casos'].every(t => C.abaEndereco(t) === ''), '#treino');
   chk('abas: o voltar acha a aba pelo endereço ou pelo histórico; sem nada (ou o antigo #fratura), Imagem', C.abaDoEndereco('#fratura', null) === 'pontos' && C.abaDoEndereco('#treino', { uprx: 'casos' }) === 'treino' && C.abaDoEndereco('', { uprx: 'achados' }) === 'achados' && C.abaDoEndereco('', null) === 'pontos' && C.abaDoEndereco('', { uprx: 'xx' }) === 'pontos', 'abaDoEndereco');
-  chk('tela: cada troca de aba entra no histórico (pushState) e o voltar (popstate) vai para a aba anterior', ui.includes('history.pushState(st, \'\', url)') && ui.includes("var aba = C.abaDoEndereco(location.hash, e.state); go(aba === 'treino' && resAcesso() ? 'pontos' : aba, true);") && ui.includes("if (location.hash === '#treino' && !resAcesso()) go('treino');"), 'pushState e popstate');
+  chk('tela: cada troca de aba entra no histórico (pushState) e o voltar (popstate) vai para a aba anterior', ui.includes("history.pushState(novo(s.concat(ch)), '', url)") && ui.includes("var aba = C.abaDoEndereco(location.hash, e.state);") && ui.includes("go(aba === 'treino' && resAcesso() ? 'pontos' : aba, true);") && ui.includes('guiaVai(g, true); return;') && ui.includes("if (location.hash === '#treino' && !resAcesso()) go('treino');"), 'pushState e popstate');
   chk('tela: nada de innerHTML', !/innerHTML/.test(html), 'sem innerHTML');
 } catch (e) { chk('WP4: as funções da foto, da fila e das abas existem no núcleo', false, e && e.message); }
 
@@ -1334,7 +1353,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.28'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.29'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1633,7 +1652,8 @@ async function testaSw() {
       desfecho: { partes: '4', luxacao: 'nao', conduta: 'reversa', fonte: 'cirurgia', headSplit: 'nao' } };
     const pl = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], [caso, { id: 'k2', residente_id: 3, criado: '2026-12-24T10:00:00Z', estudo: { antes: { partes: '2', luxacao: 'nao', conduta: 'nao_operatorio' } } }]).split('\r\n');
     const cab = pl[0].replace(/^\uFEFF/, '').split(';'), l1 = pl[1].split(';'), l2 = pl[2].split(';'), col = (l, k) => l[cab.indexOf(k)];
-    chk('0.27 estrato (20): a planilha ganha as 12 colunas novas, no fim', cab.slice(-12).join() === NOVAS.join() && C.PLANILHA_COLUNAS.slice(-12).join() === NOVAS.join() && l1.length === cab.length && l2.length === cab.length, cab.slice(-12).join());
+    const NOVAS29 = ['antes_fratura', 'antes_tracos', 'ia_oculta', 'fratura_final', 'ia_vistas', 'ia_fratura', 'ia_tracos', 'ia_partes', 'ia_luxacao', 'ia_headsplit'];
+    chk('0.27 estrato (20): a planilha ganha as 12 colunas novas, seguidas das 10 da 0.29, no fim', cab.slice(-22).join() === NOVAS.concat(NOVAS29).join() && C.PLANILHA_COLUNAS.slice(-22).join() === NOVAS.concat(NOVAS29).join() && l1.length === cab.length && l2.length === cab.length, cab.slice(-22).join());
     chk('0.27 estrato (20): a linha do caso leva o estrato, a versão, os papéis mostrados, o papel da conduta de antes e da feita, a discordância, a TC e o head-split do resultado',
       col(l1, 'estrato') === 'complexa' && col(l1, 'estrato_versao') === 'E1' && col(l1, 'estrato_risco_completo') === 'sim' && col(l1, 'marcas_estrato') === 'alerta' && col(l1, 'opcoes_estrato') === comp.opcoes.replace(/;/g, ' ')
       && col(l1, 'papel_conduta_antes') === 'evitar' && col(l1, 'papel_conduta_servico') === 'alternativa' && col(l1, 'discordo_estrato') === 'sim' && col(l1, 'discordo_motivo') === 'reserva' && col(l1, 'tc_status') === 'sem_headsplit' && col(l1, 'resultado_headsplit') === 'nao',
@@ -1645,11 +1665,157 @@ async function testaSw() {
   chk('0.27 estrato (tela): o bloco do estrato está nas duas telas de resultado, com TC e "reduzida no PS" no formulário e no passo a passo',
     html.includes('id="gEstrato"') && html.includes('id="fEstrato"') && html.includes('id="tcBox"') && html.includes('id="gTcBox"') && html.includes('id="redBox"') && html.includes('id="gRedBox"')
     && html.includes("espelhoRadio('gTc', 'tc'); espelhoRadio('gRed', 'redps');") && html.includes("f.tc = tcVisivel(f) ? radio('tc') : null; f.reduzidaPS = redVisivel(f) ? radio('redps') : null;")
-    && html.includes('var ops = temEst ? [] : C.opcoesConduta(res)') && html.includes("else { estudoTick(); if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); renderEstudo(); scheduleSave(); }") && html.includes('    congelaEstrato(est);') && html.includes("frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?'"), '');
+    && html.includes('var ops = temEst ? [] : C.opcoesConduta(res)') && html.includes("if (duplaFecha() || estudoTick()) { refresh(); } else { if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); if (S.res)") && html.includes('    congelaEstrato(est);') && html.includes("frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?'"), '');
+}
+
+// --- 0.29: leitura automática de todas as fotos, proposta sem medidas, "Não vejo fratura" e fluxo de quatro telas
+{
+  const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1];
+  const cx = (f, c, m) => { const ctx = { m: m || {}, f: Object.assign({ v_ap: true, v_y: true, lux: 'nao', headsplit: 'nao', fx_cc: true, fratura: 'sim', partes: '2' }, f), c: Object.assign({ idade: 72, demanda: 'moderada', indep: 'independente', cog: 'preservada', comorb: 'nao' }, c), T: C.T }; const r = C.evaluate(ctx); return { r, e: C.estratoDo(r, ctx) }; };
+  let ruim = 0, n = 0, comOp = 0, semOp = 0, semOpMudo = 0;
+  for (const partes of ['1', '2', '3', '4']) for (const idade of [25, 45, 62, 72, 88]) for (const headsplit of ['nao', 'suspeita']) for (const fx of [{}, { fx_tm: true }, { fx_cc: false, fx_tm: true }, { fx_ca: true }]) {
+    const { r, e } = cx(Object.assign({ partes, headsplit }, fx), { idade }); n++;
+    const ops = e && e.opcoes || [];
+    if (r.level === 'ok' || ops.some(o => o.papel === 'P')) ruim++;
+    if (headsplit === 'nao' && !(fx.fx_tm && fx.fx_cc === false)) { if (ops.length) comOp++; else semOp++; }
+    if (!ops.length && /opções abaixo/.test(r.lead)) semOpMudo++;
+  }
+  chk('0.29 sem medidas: nenhuma caixa verde e nenhuma opção marcada PADRÃO', ruim === 0 && n === 160, ruim + ' de ' + n);
+  chk('0.29 sem medidas: todo quadro sem suspeita de head-split e fora da tuberosidade maior isolada sai com a lista de opções', comOp === 60 && semOp === 0, comOp + ' com lista, ' + semOp + ' sem');
+  { const p = cx({}, {}, { nsa: 134 }), q = cx({}, { idade: 30 }, { nsa: 134 });
+    chk('0.29 medidas incompletas: com parte das medidas, o título e a marca não dizem "sem medidas"', p.r.title === 'Proposta pela classificação, com medidas incompletas' && q.r.title === p.r.title && p.e.marcas.includes('medidas_incompletas') && !p.e.marcas.includes('sem_medidas') && !/Sem medidas/.test(p.e.intro) && !p.e.opcoes.some(o => o.papel === 'P'), p.r.title + ' | ' + p.e.marcas.join()); }
+  chk('0.29 sem medidas: a caixa nunca promete opções que não aparecem', semOpMudo === 0, semOpMudo);
+  { const t = cx({ fx_cc: false, fx_tm: true }), t2 = cx({ fx_cc: false, fx_tm: true }, { idade: 30 });
+    chk('0.29 tuberosidade maior isolada sem medida: pede o desvio em milímetros em vez de propor', t.r.title === 'Falta medir o desvio da tuberosidade maior' && t2.r.title === t.r.title && /5 e 10 mm/.test(t.r.lead) && !(t.e || {}).opcoes?.length, t.r.title); }
+  const s2 = cx({}), s3 = cx({ partes: '3', fx_tm: true });
+  chk('0.29 sem medidas: o título diz de onde vem a proposta e a caixa diz o que falta', s2.r.estado === 'sem_medidas' && s2.r.title === 'Proposta pela classificação, sem medidas' && /não aponta um padrão/.test(s2.r.lead) && /Falta: /.test(s2.r.lead) && s2.e.semMedidas === true && s2.e.marcas.includes('sem_medidas') && s3.r.estado === 'sem_medidas', s2.r.title + ' | ' + s2.e.marcas.join());
+  chk('0.29 sem medidas: sem perfil nem axilar a luxação continua travando a proposta', cx({ v_y: false }).r.estado === 'falta_luxacao' && !(cx({ v_y: false }).e || {}).opcoes?.length, cx({ v_y: false }).r.estado);
+  chk('0.29 sem medidas: sem as partes de Neer não há proposta', !(cx({ partes: null }).e || {}).opcoes?.length, cx({ partes: null }).r.title);
+  const sf = cx({ fratura: 'nao', fx_cc: false, partes: null, headsplit: null }), sfl = cx({ fratura: 'nao', fx_cc: false, partes: null, headsplit: null, lux: 'anterior' }), fl = cx({ lux: 'anterior' });
+  chk('0.29 "Não vejo fratura": nenhum tratamento de fratura; sugere completar as incidências e TC ou ressonância', sf.r.estado === 'sem_fratura' && sf.r.level === 'na' && /TC ou ressonância/.test(sf.r.lead) && !(sf.e || {}).opcoes?.length && !C.opcoesConduta(sf.r).length && C.opcoesNota(sf.r) === '', sf.r.title);
+  chk('0.29 luxação sem fratura vista: urgência com texto próprio, sem a regra da fratura-luxação', sfl.r.estado === 'urgente' && sfl.r.fired.includes('R02c') && !fl.r.fired.includes('R02c') && fl.r.estado === 'urgente', sfl.r.fired.join());
+  const ia = (o) => Object.assign({ fratura: 'sim', partes: '3', luxacao: 'nao', regioes: [{ traco: 'cc', confianca: 0.8 }] }, o);
+  const l1 = C.iaLeitura({ ap: ia(), pf: ia({ partes: '2', regioes: [{ traco: 'tm', confianca: 0.7 }, { traco: 'ca', confianca: 0.3 }] }) });
+  chk('0.29 leitura: junta as incidências; partes do AP; traço só com confiança de 0,5 ou mais', l1.fratura === 'sim' && l1.partes === '3' && l1.tracos.join() === 'cc,tm' && l1.lux === 'nao' && l1.headsplit === 'nao' && l1.vistas.join() === 'ap,pf', JSON.stringify(l1));
+  const l2 = C.iaLeitura({ ap: ia({ luxacao: 'anterior' }), ax: ia({ luxacao: 'posterior', regioes: [{ traco: 'hs', confianca: 0.6 }] }) }), l3 = C.iaLeitura({ ap: ia({ luxacao: 'nao' }), ax: ia({ luxacao: 'posterior' }) }), l4 = C.iaLeitura({ ap: ia({ fratura: 'nao', partes: null, regioes: [] }), pf: ia() }), l0 = C.iaLeitura({});
+  chk('0.29 leitura: direções diferentes de luxação ficam sem valor; uma incidência que vê luxação ou fratura prevalece', l2.lux === null && l2.luxConflito === true && l2.headsplit === 'suspeita' && l3.lux === 'posterior' && l4.fratura === 'sim' && l0.fratura === null && l0.lux === null && l0.headsplit === null, JSON.stringify([l2.lux, l3.lux, l4.fratura]));
+  chk('0.29 leitura: entrada estragada não quebra', [null, undefined, 5, 'x', { ap: 3 }, { ap: { regioes: 'x', partes: 9 } }].every(x => { const l = C.iaLeitura(x); return l && Array.isArray(l.tracos) && l.partes === null; }), '');
+  const f3 = C.fotosDestinos({}, 3), f4 = C.fotosDestinos({ ap: true }, 4), f5 = C.fotosDestinos({ ap: true, pf: true, ax: true }, 2), f6 = C.fotosDestinos({ ap: true, pf: true, ax: true }, 2, true);
+  chk('0.29 várias fotos: preenchem as incidências vazias na ordem AP, perfil, axilar, e o que sobra é avisado', f3.para.join() === 'ap,pf,ax' && f3.sobra === 0 && f4.para.join() === 'pf,ax' && f4.sobra === 2 && !f5.para.length && f5.sobra === 2 && f6.para.join() === 'ap,pf', JSON.stringify([f3, f4, f5, f6]));
+  chk('0.29 várias fotos: o campo aceita mais de um arquivo', /<input type="file" id="filePick" accept="image\/\*" multiple hidden>/.test(html), '');
+  const pr = C.iaPreenche({ fratura: null }, { fratura: 'sim', lado: 'direito', partes: '3', impac: null, lux: 'anterior', comMed: false, tracos: [{ t: 'cc', conf: 0.8 }, { t: 'hs', conf: 0.9 }] });
+  chk('0.29 a leitura preenche fratura e partes, mas nunca luxação nem head-split', pr.preenche.fx_cc === true && pr.preenche.partes === '3' && !('lux' in pr.preenche) && !('headsplit' in pr.preenche) && !('hs' in pr.preenche) && pr.sugere.lux === 'anterior', JSON.stringify(pr));
+  const pn = C.iaPreenche({ fratura: 'nao', ondeRespondido: true }, { fratura: 'sim', partes: '3', tracos: [{ t: 'cc', conf: 0.8 }] });
+  chk('0.29 quem respondeu "Não vejo fratura" não recebe traço nem partes por cima', !pn.preenche.fx_cc && !pn.preenche.partes, JSON.stringify(pn.preenche));
+  const caso = { id: 'k', residente_id: 1, criado: '2026-12-24T10:00:00Z', estudo: C.estudoCompacto({ achados: { fratura: 'sim', partes: '2', lux: 'nao' }, sugestaoIA: { ap: ia(), pf: ia() }, estudo: { leituraAntes: { partes: '2', luxacao: 'nao', headSplit: 'nao', conduta: 'nao_operatorio', certeza: 3, fratura: 'sim', tracos: ['cc'], iaUsada: false, iaOculta: true, hora: '2026-12-24T10:00:00Z', versao: '0.29' } } }) };
+  const pl = C.planilhaResidentes([{ id: 1, nome: 'Ana', ano: 'R1' }], [caso]).split('\r\n'), cab = pl[0].replace(/^\uFEFF/, '').split(';'), li = pl[1].split(';'), v = (k) => li[cab.indexOf(k)];
+  chk('0.29 planilha: a leitura travada do residente e a do app saem em colunas separadas', v('antes_fratura') === 'sim' && v('antes_tracos') === 'cc' && v('ia_oculta') === 'sim' && v('ia_partes') === '3' && v('ia_fratura') === 'sim' && v('ia_luxacao') === 'nao' && v('ia_vistas') === 'ap+pf', ['antes_fratura', 'antes_tracos', 'ia_oculta', 'ia_vistas', 'ia_partes'].map(k => k + '=' + v(k)).join(' '));
+  chk('0.29 tela: a nota com o acerto medido da leitura automática aparece com ela, na leitura e no resultado', /22 de 24 fraturas \(4 só como dúvida\)/.test(C.IA_NOTA) && /fora do app/.test(C.IA_NOTA) && ui.includes("$('gIANota').textContent = C.IA_NOTA") && ui.includes("$('gLeitNotaT').textContent = C.IA_NOTA"), C.IA_NOTA);
+  { const mm = { gtMm: 13.8, nsa: 135, translPct: 20 }, sug = { T1: 1, T2: 1 }, fc = { fratura: 'sim', fx_cc: true, partes: '2', lux: 'nao', headsplit: 'nao', v_ap: true, v_y: true };
+    const pac = { idade: 72, demanda: 'moderada', indep: 'independente', cog: 'preservada', comorb: 'nao' }, cam = (m, f) => C.evaluate({ m: m, f: f, c: pac, T: C.T });
+    const fora = C.medidasDaConduta(mm, fc, sug), so = cam(mm, fc), com = cam(fora, fc), sem = cam({ nsa: 135, translPct: 20 }, fc);
+    chk('0.29 ponto do app na tuberosidade que a pessoa não marcou como fraturada: a medida sai da conduta e vira aviso', fora.gtFora === 13.8 && !C.has(fora.gtMm) && so.fired.includes('R06') && !com.fired.includes('R06') && com.title === sem.title && com.estado === sem.estado, [so.title, com.title, sem.title].join(' | '));
+    chk('0.29 com a tuberosidade marcada, com ponto marcado à mão ou sem resposta de local, a medida continua valendo', C.medidasDaConduta(mm, Object.assign({}, fc, { fx_tm: true }), sug) === mm && C.medidasDaConduta(mm, fc, {}) === mm && C.medidasDaConduta(mm, {}, sug) === mm, '');
+    const nf = cam(C.medidasDaConduta(Object.assign({}, mm, { gtMm: 9.5 }), { fratura: 'nao', lux: 'nao' }, sug), { fratura: 'nao', lux: 'nao', v_ap: true, v_y: true }), nm = cam({ gtMm: 9.5, nsa: 111 }, { fratura: 'nao', lux: 'nao', v_ap: true, v_y: true });
+    chk('0.29 "Não vejo fratura": nenhum limítrofe na caixa, nem com ponto marcado à mão', nf.estado === 'sem_fratura' && nf.limite.length === 0 && nm.limite.length === 0, JSON.stringify(nm.limite)); }
+  chk('0.29 conduta e estrato usam as medidas filtradas nas duas chamadas', (ui.match(/mConduta\(/g) || []).length === 7 && !/C\.evaluate\(\{ m: S\.m/.test(ui) && !/C\.sga2019\(S\.m/.test(ui), String((ui.match(/mConduta\(/g) || []).length));
+  chk('0.29 a leitura que chega não tira a pergunta de debaixo do dedo, e marcar um traço não muda a largura do item', ui.includes('var segura = ancoraTela();') && ui.includes('refresh(); segura(); requestAnimationFrame(function () { resize(); segura(); });') && !/g-chips label\.on\{[^}]*font-weight/.test(html), '');
+  chk('0.29 quem confirma vê na mesma frase que as partes são o que o app mais erra, e de novo no resultado', ui.includes('sobretudo o número de partes (é o que ele mais erra)') && ui.includes('Partes de Neer: é o que a leitura do app mais erra.'), '');
+  chk('0.29 "Conferir os pontos" só conta com todas as incidências com ponto do app abertas', ui.includes("GUIA.conferiu = !porConferir().length;") && ui.includes("if (marca && GUIA.loc === 'ajuste') GUIA.confVistas[S.cur] = true;"), '');
+  chk('0.29 o número de itens a conferir aparece junto da classificação e leva à lista', html.includes('id="gIrConf"') && ui.includes("qt(al.children.length, 'item a conferir', 'itens a conferir')"), '');
+  chk('0.29 tela: a leitura que falhou pode ser tentada de novo no próprio passo 2 e no resultado', html.includes('id="gReler"') && ui.includes("$('gReler').addEventListener('click', function () { leTudo(porLer()); });") && html.includes('id="gLeitLer"'), '');
+  // --- revisão da 0.29
+  const lp = (o) => C.iaLeitura(o);
+  chk('0.29 leitura: o AP sozinho nunca exclui a luxação, nem quando o perfil não é avaliável; perfil ou axilar que diz não, exclui',
+    lp({ ap: ia() }).lux === 'nao_avaliavel' && lp({ ap: ia(), pf: ia({ luxacao: 'nao_avaliavel' }) }).lux === 'nao_avaliavel' && lp({ ap: ia({ luxacao: 'nao_avaliavel' }), ax: ia() }).lux === 'nao' && lp({ ap: ia({ luxacao: 'anterior' }), pf: ia() }).lux === 'anterior', lp({ ap: ia() }).lux);
+  chk('0.29 leitura: head-split desenhado (confiança de 0,3 ou mais) nunca sai como "sem head-split"', lp({ ap: ia({ regioes: [{ traco: 'cc', confianca: 0.9 }, { traco: 'hs', confianca: 0.45 }] }) }).headsplit === 'suspeita' && lp({ ap: ia({ regioes: [{ traco: 'hs', confianca: 0.2 }] }) }).headsplit === 'nao', '');
+  chk('0.29 leitura: impacção e cominuição medial entram na leitura, para a pessoa ver o que o app leu', lp({ ap: ia({ impaccao: 'valgo', cominuicaoMedial: true, impac: 'valgo', comMed: true }) }).impac === 'valgo', JSON.stringify(lp({ ap: ia({ impaccao: 'valgo', impac: 'valgo' }) })));
+  const du = C.iaPreenche({ fratura: null }, { fratura: 'duvida', lado: 'direito', partes: '3', tracos: [{ t: 'cc', conf: 0.8 }] });
+  chk('0.29 leitura em dúvida não preenche local nem partes', !du.preenche.fx_cc && !du.preenche.partes, JSON.stringify(du.preenche));
+  const nv = cx({ fratura: 'nao', fx_cc: false, partes: '4', headsplit: 'suspeita' });
+  chk('0.29 "Não vejo fratura" junto de partes ou head-split: valem os achados, e a TC vem antes', nv.r.estado === 'tc_antes', nv.r.estado);
+  const tip = cx({ rot: 'interna' }, {}, { nsa: 122, translPct: 10 }), tip2 = cx({ rot: 'interna', partes: '1' }, { idade: 45 }, { nsa: 125 });
+  chk('0.29 medida que falta não abre a lista que a medida completa trava (varo em tipoia, 72 e 45 anos)', [tip, tip2].every(q => q.r.estado === 'varo_nao_excluido' && !(q.e || {}).opcoes?.length), tip.r.estado + ' ' + tip2.r.estado);
+  const inc = cx({ partes: '1' }, { idade: 70 }, { nsa: 155 });
+  chk('0.29 uma parte com medida de desvio: pede para conferir e não promete lista', inc.r.title === 'Achados e medidas não batem: confira' && !/opções abaixo/.test(inc.r.lead) && !(inc.e || {}).opcoes?.length, inc.r.title);
+  const papel = (q, nome) => (((q.e || {}).opcoes || []).find(o => nome.test(o.nome)) || {});
+  const d1 = cx({}), d2 = cx({ partes: '3', fx_tm: true }, { idade: 62 }), cheio = { nsa: 134, translPct: 10, pfTranslPct: 5, pfAng: 5, dti: 9, gtMm: 2 };
+  chk('0.29 sem medidas: a fixação não sai como EVITAR quando a medida que falta poderia mudar isso, e a linha diz qual', papel(d1, /fixação/).papel === 'D' && /Depende do que falta medir/.test(papel(d1, /fixação/).linhas[0].t || papel(d1, /fixação/).linhas[0].texto || JSON.stringify(papel(d1, /fixação/).linhas[0])) && papel(d2, /placa/).papel === 'D', JSON.stringify(papel(d1, /fixação/).linhas));
+  chk('0.29 sem medidas: o DTI só é citado em 3 e 4 partes', !/DTI/.test(JSON.stringify(papel(d1, /fixação/).linhas)) && /DTI/.test(JSON.stringify(papel(d2, /placa/).linhas)), '');
+  const rb = cx({ partes: '4' }, { demanda: null, indep: null, cog: null, comorb: null });
+  {   /* revisão final: tuberosidade medida pelo app e não marcada por quem leu */
+    const b = { partes: '2', fx_cc: true, fx_tm: false, rot: 'neutra' }, p = { idade: 70 }, md = { nsa: 135, translPct: 20, pfAng: 5, pfTranslPct: 5 };
+    const a14 = cx(b, p, Object.assign({}, md, { gtFora: 14 })), a8 = cx(b, p, Object.assign({}, md, { gtFora: 8 })), a0 = cx(b, p, md);
+    chk('0.29 tuberosidade não marcada com mais de 10 mm pelos pontos do app: a caixa não sai verde e diz por quê; até 10 mm, só o aviso', a0.r.level === 'ok' && a8.r.level === 'ok' && a14.r.level === 'warn' && a14.r.estado === 'limitrofe' && /14,0 mm.*não está marcada como fraturada/.test(a14.r.lead) && !/14/.test(a8.r.lead), [a0, a8, a14].map((x) => x.r.estado).join());
+    const pf = (z) => (z.e.opcoes.find((o) => o.id === 'fix') || {}).papel;
+    chk('0.29 e a fixação não fica em EVITAR com essa dúvida', pf(a0) === 'E' && pf(a8) === 'E' && pf(a14) === 'D' && /a conferir/.test(JSON.stringify(a14.e.opcoes)), [pf(a0), pf(a8), pf(a14)].join());
+    chk('0.29 sem fratura vista, a medida da tuberosidade não abre alerta', C.evaluate({ m: { gtFora: 14 }, f: { fratura: 'nao', lux: 'nao', v_ap: true, v_y: true }, c: { idade: 70 }, T: C.T }).estado === 'sem_fratura', '');
+    const tm = cx({ partes: '2', fx_cc: false, fx_tm: true }, { idade: 75, indep: 'dependente' }, { gtMm: 7 }), pt = tm.e && tm.e.opcoes.find((o) => o.id === 'fixtm');
+    chk('0.29 tuberosidade isolada: a translação da diáfise, que ela não tem, não tira a fixação do EVITAR', !!pt && pt.papel === 'E', JSON.stringify(pt && pt.papel));
+  }
+  chk('0.29 lista sem papéis não fala em passar a EVITAR', !/passar a EVITAR/.test(JSON.stringify(rb.e.opcoes)), '');
+  {   /* EVITAR com medida faltando: completa o caso com todos os valores que importam e confere que nenhum tira a opção do EVITAR */
+    const V = { nsa: [85, 104, 111, 135, 185], translPct: [10, 60, 110], pfAng: [10, 60], pfTranslPct: [10, 60, 110], gtMm: [3, 12], dti: [1, 1.6], calcarMm: [4, 9], hingeMm: [1, 4] }, K = Object.keys(V);
+    let nE = 0, furo = null, vazio = 0, sorte = 7; const r = (n) => (sorte = (sorte * 16807) % 2147483647) % n;
+    for (let i = 0; i < 1500; i++) {
+      const f = { partes: '234'[r(3)], fx_tm: r(2) === 1, com_med: r(4) === 0, impac: [null, 'valgo', 'varo'][r(3)], v_y: r(3) > 0, lux: 'nao' }, c = { idade: [60, 62, 66, 72, 80, 88][r(6)], indep: ['independente', 'dependente'][r(2)], cog: ['preservada', 'comprometida'][r(2)] }, m = {};
+      K.forEach((k) => { if (r(2)) m[k] = V[k][r(V[k].length)]; }); if (m.translPct) m.translDir = r(2) ? 'medial' : 'lateral'; if (!f.v_y) { delete m.pfAng; delete m.pfTranslPct; }
+      const q = cx(f, c, m); if (q.r.estado !== 'sem_medidas' || !q.e || q.e.semPapeis) continue;
+      if (/falta medir \(\)/.test(JSON.stringify(q.e.opcoes))) vazio++;
+      const es = q.e.opcoes.filter((o) => o.papel === 'E').map((o) => o.id); if (!es.length) continue; nE++;
+      const fal = K.filter((k) => m[k] === undefined && (k !== 'gtMm' || f.fx_tm) && (f.v_y || !/^pf/.test(k)));
+      for (let j = 0; j < 40 && !furo; j++) {
+        const mm = Object.assign({}, m); fal.forEach((k) => { mm[k] = V[k][r(V[k].length)]; }); if (mm.translPct && !mm.translDir) mm.translDir = r(2) ? 'medial' : 'lateral';
+        const z = cx(f, c, mm); if (!z.e || z.e.semPapeis || z.e.osso !== q.e.osso) continue;
+        const mau = z.e.opcoes.find((o) => es.includes(o.id) && o.papel !== 'E'); if (mau) furo = { f, c, m, mm, op: mau.id, papel: mau.papel };
+      }
+    }
+    chk('0.29 EVITAR sem todas as medidas: em casos sorteados, completar o que falta nunca muda o papel; e a frase do que falta nunca sai vazia', nE > 100 && !furo && !vazio, nE + ' casos com EVITAR ' + JSON.stringify(furo) + ' vazios ' + vazio);
+  }
+  { const nb = cx({ partes: '1', fx_cc: false, fx_tm: true }, { idade: 60, indep: 'dependente' }, { gtMm: 9.5 });
+    chk('0.29 uma parte, só a tuberosidade, com desvio medido: manda conferir e não mostra lista', nb.r.title === 'Achados e medidas não batem: confira' && nb.e === null, nb.r.title + ' ' + JSON.stringify(nb.e && nb.e.id)); }
+  chk('0.29 sem medidas e sem a reserva: as opções aparecem, sem papel, e a nota diz que a ordem não é preferência', rb.e.semPapeis === true && rb.e.opcoes.length === 4 && rb.e.opcoes.every(o => !o.papel) && /ordem da lista não é preferência/.test(rb.e.nota), rb.e.nota);
+  chk('0.29 coerência: 3 partes sem tuberosidade, 4 partes sem as duas e 3 partes com tuberosidade de menos de 1 cm pedem conferência; o resto não',
+    /Três partes/.test(C.coerencia({ partes: '3', fx_cc: true }, {})) && /Quatro partes/.test(C.coerencia({ partes: '4', fx_cc: true, fx_tm: true }, {})) && /menos que 1 cm/.test(C.coerencia({ partes: '3', fx_cc: true, fx_tm: true }, { gtMm: 6 }))
+    && C.coerencia({ partes: '3', fx_cc: true, fx_tm: true }, { gtMm: 12 }) === '' && C.coerencia({ partes: '4', fx_cc: true, fx_tm: true, fx_tme: true }, null) === '' && C.coerencia({ partes: '2', fx_tm: true }, null) === '' && C.coerencia({ partes: '3' }, null) === '' && C.coerencia(null, null) === '', C.coerencia({ partes: '3', fx_cc: true }, {}));
+  const nVi = C.acertoCaso({ antes: { fratura: 'nao', partes: null, luxacao: 'nao' } }, { partes: '2', luxacao: 'nao', fonte: 'tc' }), rVi = C.resumoAcertos([{ estudo: { antes: { fratura: 'nao', partes: null, luxacao: 'nao' } }, desfecho: { partes: '2', luxacao: 'nao', fonte: 'tc' } }]);
+  chk('0.29 painel: "não vejo fratura" num caso com partes confirmadas conta como erro, à parte de "em branco"', nVi.partes === false && rVi.partes.errado === 1 && rVi.partes.naoViu === 1 && rVi.partes.emBranco === 0, JSON.stringify(rVi.partes));
+  {
+    const ordem = ['gOndeT', 'gLeitT', 'gCondT', 'gAlertT', 'gMedT'].map(k => html.indexOf('<h3 id="' + k + '"'));
+    chk('0.29 resultado: fratura e classificação, leitura do app, conduta, o que falta conferir e só então as medidas', ordem.every(v => v > 0) && ordem.every((v, k) => !k || v > ordem[k - 1]), ordem.join());
+    chk('0.29 resultado: as medidas do app podem ser descartadas com um toque, sem mexer nos pontos da pessoa', html.includes('id="gTiraMed"') && ui.includes("if (S.sug[l.id]) { delete S.pts[l.id]; delete S.sug[l.id]; }") && html.includes('id="gPoeMed"') && ui.includes("$('gPoeMed').hidden = semF || lendo || !pontosGuardados();"), '');
+    chk('0.29 voltar do celular: anda uma tela, sai da marcação e não abre tela que o caso ainda não alcançou', ui.includes("if (g > 1 && !$('semId').checked) return 1;") && ui.includes("if (g > 2 && faltaLeitura().length") && ui.includes("g = ateOnde(g);"), '');
+    {   /* a pilha de telas, com um histórico de mentira: o voltar nunca anda para a frente nem mostra tela de outro caso */
+      const ini = ui.indexOf('  var HIST = {'), trecho = ui.slice(ini, ui.indexOf('  var abaPronta = false;', ini));
+      const w = { e: [{ st: null }], i: 0 }, tela = { tab: 'pontos' }, G = { on: true, passo: 1, loc: null, voltaRes: false }; let H;
+      const hist = { get state() { return w.e[w.i].st; }, replaceState: (s) => { w.e[w.i] = { st: s }; }, pushState: (s) => { w.e = w.e.slice(0, w.i + 1).concat([{ st: s }]); w.i++; }, go: (n) => { w.i = Math.max(0, Math.min(w.e.length - 1, w.i + n)); H.HIST.mudo = 0; H.histPoe('acerta'); } };
+      H = new Function('history', 'location', 'window', '$', 'C', 'GUIA', 'guiaAtivo', 'setTimeout', 'clearTimeout', 'abaPronta', trecho + '; return { HIST: HIST, histPoe: histPoe, histNovoCaso: histNovoCaso };')(hist, { pathname: '/', search: '' }, { UPRX_SITE: true }, () => ({ getAttribute: () => tela.tab }), { abaEndereco: () => '' }, G, () => tela.tab !== 'casos', () => 0, () => 0, true);
+      H.HIST.boot = false; H.histPoe('acerta');
+      const vai = (p, x) => { tela.tab = 'pontos'; Object.assign(G, { passo: p, loc: null, voltaRes: false }, x || {}); H.histPoe('poe'); }, pilha = () => w.e.slice(0, w.i + 1).map((q) => { const s = q.st.s; return s[s.length - 1]; }).join(' ');
+      vai(2); vai(4); vai(5); const p1 = pilha(); vai(4); vai(2); const p2 = pilha(); vai(4); vai(5); vai(2, { voltaRes: true }); vai(2, { voltaRes: true, loc: 'ajuste' }); const p3 = pilha(); vai(5); const p4 = pilha();
+      H.histNovoCaso(); vai(1); const p5 = pilha(); vai(2); tela.tab = 'casos'; H.histPoe('poe'); const p6 = pilha(); H.histNovoCaso(); vai(5); const p7 = pilha(); vai(4); const p8 = pilha();
+      chk('0.29 voltar do celular: a pilha só tem telas deste caso, em ordem, e caso novo começa do zero', p1 === 'g1 g2 g4 g5' && p2 === 'g1 g2' && p3 === 'g1 g2 g4 g5 r2 m' && p4 === 'g1 g2 g4 g5' && p5 === 'g1' && p6 === 'g1 g2 a-casos' && p7 === 'g1 g2 a-casos g5' && p8 === 'g1 g2 a-casos g4', [p1, p2, p3, p4, p5, p6, p7, p8].join(' | '));
+    }
+    chk('0.29 leitura que chega com a pessoa em "Meus casos": as regras valem em qualquer aba do passo a passo', ui.includes("(typeof GUIA !== 'undefined' && GUIA.on && !S.sample && GUIA.passo === 5);") && ui.includes("return typeof GUIA !== 'undefined' && GUIA.on && !!(S.estudo && S.estudo.tempos && S.estudo.tempos.passo4)"), '');
+    chk('0.29 ponto novo do app volta a ficar por conferir', ui.includes("if (n.p && typeof GUIA !== 'undefined') { GUIA.conferiu = false; delete GUIA.confVistas[v]; }"), '');
+    chk('0.29 guardar: a barra não lê a mensagem do caso anterior', ui.includes("$('saveMsg').textContent = '';   /* a barra não pode ler a mensagem do caso anterior */\n    $('btnSave').click();"), '');
+    chk('0.29 voltar do celular: a primeira tela entra no histórico sem esperar o servidor', ui.includes("if (!history.state) histPoe('acerta');") && ui.includes("if (!abaPronta) modo = 'acerta';"), '');
+    chk('0.29 voltar com pergunta aberta cancela a pergunta, sem trocar a tela de trás', ui.includes('if (HIST.dlg) { HIST.dlg(null); rebobina(1); return; }') && ui.includes('HIST.dlg = fecha;'), '');
+    chk('0.29 segunda marcação interrompida: voltam os sete pontos da primeira, também os já remarcados', ui.includes('C.DUPLA_IDS.forEach(function (id) { S.pts[id] = D.primeira[id]; delete S.skipped[id]; delete S.sug[id]; });'), '');
+    chk('0.29 leitura que chega depois de a pessoa responder: entram pontos e caixas, nunca impacção, cominuição, partes ou local', ui.includes("if (soLado && k !== 'lado') return;") && ui.includes('pr = preencheIA(l1, soMarca);') && ui.includes('soMarca = leituraConfirmada()'), '');
+    chk('0.29 guardar: a barra acompanha o envio até o banco responder', ui.includes("if (m ? (!/Enviando/.test(m) || n > 720) : n > 40) clearInterval(t);"), '');
+    chk('0.29 foto que a pessoa ainda não abriu é avisada na barra, antes de confirmar', ui.includes('GUIA.vistas[S.cur] = S.im[S.cur]') && ui.includes("'Você ainda não abriu ' + nv2"), '');
+    chk('0.29 tela: o que a barra do passo a passo lê já existe na partida do app', /var GUIA = \{[^\n]*vistas: \{\}, confVistas: \{\}, chegou: false, guardado: false \};/.test(ui), '');
+    chk('0.29 imagem limpa: fora da marcação, trocar de incidência não escolhe ponto nem mostra o modelo por cima da radiografia', ui.includes("S.active = (S.sample || !I() || guiaSemPonto()) ? null : nextPending(null, v);") && ui.includes('S.active = guiaSemPonto() ? null : nextPending(null, S.cur);'), '');
+    chk('0.29 marcar pontos: o Desfazer não passa do começo da marcação', ui.includes("S.hist = []; GUIA.minha = null; refresh(); histPoe('poe');"), '');
+    chk('0.29 residente: a exportação antes da leitura travada omite a leitura do app, nos dados e no resumo do estudo', ui.includes('leituraDoAppOmitida: true') && ui.includes("if (omite && c.estudo && typeof c.estudo === 'object' && c.estudo.ia) c.estudo = Object.assign({}, c.estudo, { ia: null });"), '');
+    chk('0.29 a declaração diz a incidência em que cada foto entrou', html.includes('id="semIdInc"') && ui.includes("', e cada foto está na incidência certa: '"), '');
+  }
+  chk('0.29 tela: as respostas do app para a leitura saem em textContent, sem HTML', !html.includes('innerHTML') && ui.includes("$('gLeitApp').textContent"), '');
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.28', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.29', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

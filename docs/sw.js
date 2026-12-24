@@ -3,7 +3,7 @@
 // ou falha, o app abre do cache e a resposta da rede, quando chegar, atualiza o cache para a próxima abertura.
 // Demais arquivos (ícones, fontes): cache primeiro, com atualização em segundo plano. O servidor do projeto (/api/) nunca passa pelo cache.
 // O nome do cache leva a versão do app: ao publicar versão nova, troque aqui, e o cache antigo é apagado na ativação.
-const CACHE = 'uprx-0.28';  // 0.28: correções do teste em celular (foto de novo, estrato gravado, toque, rolagem, envio quando a rede volta)
+const CACHE = 'uprx-0.29';  // 0.29: quatro passos, várias fotos de uma vez, leitura automática para o residente e proposta sem medidas
 const LIMITE_MS = 3000;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
