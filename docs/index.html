@@ -283,6 +283,27 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 .g-opcoes>li{font-weight:700}
 .g-opcoes ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-weight:400}
 .g-opcoes ul li{font-size:14px;max-width:68ch}
+.g-estrato{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.g-estrato[hidden]{display:none}
+.e-cab{font-weight:700;font-size:15px;margin:0}
+.e-marcas{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.e-marca{font-size:12px;font-weight:700;border:1px solid var(--warn);color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:2px 8px}
+.e-intro{font-size:14px;margin:0;max-width:68ch}
+.e-ops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.e-ops>li{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.e-op{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-weight:700}
+.e-papel{font-size:12px;font-weight:700;letter-spacing:.02em;border-radius:4px;padding:2px 6px;border:1px solid var(--line);background:var(--surface-2)}
+.e-papel[data-p="P"]{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.e-papel[data-p="A"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.e-papel[data-p="E"]{background:transparent;color:var(--muted);border-style:dashed}
+.e-ops ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-weight:400}
+.e-ops ul li{font-size:14px;max-width:68ch}
+.e-ops details,.e-disc{font-size:13px}
+.e-ops summary,.e-disc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.e-pop{display:block;margin-top:2px}
+.e-atencao{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.e-disc select{min-height:44px;max-width:100%}
+.e-nota{margin:0}
 .g-alertas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .g-alertas li{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:6px;padding:6px 10px;font-size:14px;max-width:68ch}
 .g-alertas li[data-l="crit"]{border-left-color:var(--crit);background:var(--crit-soft)}
@@ -553,12 +574,25 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
             </div>
             <small class="ia-nota" id="gLuxIA" hidden></small>
           </fieldset>
+          <fieldset class="field" id="gRedBox" hidden><legend>Já reduzida no PS, com raio-X depois da redução sem traço no colo?</legend>
+            <div class="seg toque">
+              <input type="radio" name="gRed" id="gred_s" value="sim"><label for="gred_s">Sim</label>
+              <input type="radio" name="gRed" id="gred_n" value="nao"><label for="gred_n">Não</label>
+            </div>
+          </fieldset>
           <fieldset class="field"><legend>Head-split ou traço articular</legend>
             <div class="seg toque">
               <input type="radio" name="gHs" id="ghs_n" value="nao"><label for="ghs_n">Não vejo</label>
               <input type="radio" name="gHs" id="ghs_s" value="suspeita"><label for="ghs_s">Suspeita</label>
             </div>
             <small class="ia-nota" id="gHsIA" hidden></small>
+          </fieldset>
+          <fieldset class="field" id="gTcBox" hidden><legend>Tomografia (TC)</legend>
+            <div class="seg toque">
+              <input type="radio" name="gTc" id="gtc_n" value="nao_feita"><label for="gtc_n">Não feita</label>
+              <input type="radio" name="gTc" id="gtc_s" value="sem_headsplit"><label for="gtc_s">Feita, sem head-split</label>
+              <input type="radio" name="gTc" id="gtc_c" value="com_headsplit"><label for="gtc_c">Feita, com head-split</label>
+            </div>
           </fieldset>
           <div class="row" id="gConfRow" hidden><button class="btn toque" id="gConfirma" type="button">Confirmo as duas respostas</button></div>
           <small class="hint">A resposta é sua: a IA só sugere. Sem perfil nem axilar, a luxação posterior não pode ser excluída.</small>
@@ -651,10 +685,24 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
               <option value="nao_avaliavel">Não avaliável nestas incidências</option>
             </select>
           </div>
+          <fieldset class="field" id="redBox" hidden><legend>Já reduzida no PS, com raio-X depois da redução sem traço no colo?</legend>
+            <div class="seg">
+              <input type="radio" name="redps" id="red_s" value="sim"><label for="red_s">Sim</label>
+              <input type="radio" name="redps" id="red_n" value="nao"><label for="red_n">Não</label>
+            </div>
+            <small class="hint">Só para a fratura-luxação com fratura isolada do tubérculo maior. A luxação continua informada como anterior ou posterior.</small>
+          </fieldset>
           <fieldset class="field"><legend>Head-split ou traço articular</legend>
             <div class="seg">
               <input type="radio" name="hs" id="hs_n" value="nao"><label for="hs_n">Não vejo</label>
               <input type="radio" name="hs" id="hs_s" value="suspeita"><label for="hs_s">Suspeita</label>
+            </div>
+          </fieldset>
+          <fieldset class="field" id="tcBox" hidden><legend>Tomografia (TC)</legend>
+            <div class="seg">
+              <input type="radio" name="tc" id="tc_n" value="nao_feita"><label for="tc_n">Não feita</label>
+              <input type="radio" name="tc" id="tc_s" value="sem_headsplit"><label for="tc_s">Feita, sem head-split</label>
+              <input type="radio" name="tc" id="tc_c" value="com_headsplit"><label for="tc_c">Feita, com head-split</label>
             </div>
           </fieldset>
           <fieldset class="field"><legend>Bandeiras vermelhas</legend>
@@ -704,11 +752,18 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
               <input type="radio" name="indep" id="ind_d" value="dependente"><label for="ind_d">Dependente</label>
             </div>
           </fieldset>
-          <fieldset class="field"><legend>Comorbidades e fumo</legend>
-            <div class="checks">
-              <label for="comorb"><input type="checkbox" id="comorb"> Comorbidade grave (ASA 4 ou Charlson acima de 5)</label>
-              <label for="tabaco"><input type="checkbox" id="tabaco"> Tabagismo</label>
+          <fieldset class="field"><legend>Comorbidade grave (ASA 4 ou Charlson acima de 5)</legend>
+            <div class="seg">
+              <input type="radio" name="comorb" id="comorb_s" value="sim"><label for="comorb_s">Sim</label>
+              <input type="radio" name="comorb" id="comorb_n" value="nao"><label for="comorb_n">Não</label>
             </div>
+          </fieldset>
+          <fieldset class="field"><legend>Tabagismo</legend>
+            <div class="seg">
+              <input type="radio" name="tabaco" id="tabaco_s" value="sim"><label for="tabaco_s">Sim</label>
+              <input type="radio" name="tabaco" id="tabaco_n" value="nao"><label for="tabaco_n">Não</label>
+            </div>
+            <small class="hint">Sem resposta, o app trata como não informado, e não como "não".</small>
           </fieldset>
           <details class="g-mais" id="gMais" open>
             <summary class="g-so">Mais dados</summary>
@@ -717,6 +772,20 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
                 <input type="radio" name="cog" id="cog_p" value="preservada"><label for="cog_p">Preservada</label>
                 <input type="radio" name="cog" id="cog_g" value="grave"><label for="cog_g">Comprometimento grave</label>
               </div>
+            </fieldset>
+            <fieldset class="field"><legend>Atividade acima da cabeça, no trabalho ou no esporte (opcional)</legend>
+              <div class="seg">
+                <input type="radio" name="acima" id="acima_s" value="sim"><label for="acima_s">Sim</label>
+                <input type="radio" name="acima" id="acima_n" value="nao"><label for="acima_n">Não</label>
+              </div>
+              <small class="hint">Só muda a linha da fixação do tubérculo maior isolado (a partir de 3 mm), com rótulo de opinião.</small>
+            </fieldset>
+            <fieldset class="field"><legend>Artropatia do manguito prévia (opcional)</legend>
+              <div class="seg">
+                <input type="radio" name="artrop" id="artrop_s" value="sim"><label for="artrop_s">Sim</label>
+                <input type="radio" name="artrop" id="artrop_n" value="nao"><label for="artrop_n">Não</label>
+              </div>
+              <small class="hint">Fica só registrada: nesta versão não muda nenhuma sugestão.</small>
             </fieldset>
           </details>
           <fieldset class="field estudo" id="estudoAntes">
@@ -771,6 +840,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
           <section aria-labelledby="gCondT">
             <h3 id="gCondT">Conduta sugerida pela literatura</h3>
             <div class="g-cx" id="gCaixa"></div>
+            <div class="g-estrato" id="gEstrato" hidden></div>
             <ol class="g-opcoes" id="gOpcoes"></ol>
             <p class="hint" id="gOpcoesNota"></p>
           </section>
@@ -785,6 +855,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
         <div class="card">
           <div class="verdict" id="verdict"></div>
           <div class="sga-linha" id="sgaLinha"></div>
+          <div class="g-estrato" id="fEstrato" hidden></div>
           <p class="hint">Rascunho de pesquisa, versão do app <span data-versao></span>, para discussão em consenso de especialistas. Não substitui o julgamento clínico. A decisão é sua.</p>
           <div id="groups"></div>
         </div>
@@ -1010,7 +1081,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.26';
+  var VERSAO = '0.27';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1131,6 +1202,7 @@ var Core = (function () {
   var CONDUTAS_FEITAS = ['nao_operatorio', 'placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'hemiartroplastia', 'reversa', 'outra'];
   var FONTES_RES = ['tc', 'cirurgia', 'staff', 'dois_staff', 'outro'];
   var VIU_APP = ['nao', 'sim', 'nao_sei'];
+  var HS_RES = ['sim', 'nao', 'nao_avaliado'];   /* 0.27: head-split confirmado depois, na TC ou na cirurgia */
   function umDe(v, lista) { v = (typeof v === 'number' && isFinite(v)) ? String(v) : v; return lista.indexOf(v) >= 0 ? v : null; }
   function intEntre(v, a, b) { return (typeof v === 'number' && isFinite(v) && v >= a && v <= b) ? Math.round(v) : null; }
   function isoOuNada(v) { return (typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v))) ? v : null; }
@@ -1142,7 +1214,7 @@ var Core = (function () {
   /* o resultado confirmado, limpo; null quando não há partes, luxação nem conduta. "fonte" (como foi confirmado) é obrigatória para guardar. */
   function desfechoLimpo(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
-    var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP) };
+    var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP), headSplit: umDe(d.headSplit, HS_RES) };
     return (o.partes || o.luxacao || o.conduta) ? o : null;
   }
   /* o que o servidor guarda à parte de cada caso (coluna estudo), para a lista e o painel sem abrir o caso inteiro. Nada identifica o paciente. */
@@ -1158,7 +1230,9 @@ var Core = (function () {
       partes: umDe(f.partes, PARTES_NEER), luxacao: umDe(f.lux, LUX_ANTES), condutaServico: umDe(b.conduta, CONDUTAS_FEITAS), idade: intEntre(p.idade, 16, 110),
       sugestao: typeof d.sugestao === 'string' ? d.sugestao.slice(0, 160) : null, estadoCaixa: typeof d.estadoCaixa === 'string' ? d.estadoCaixa.slice(0, 40) : null,
       dupla: (md && typeof md.diferenca === 'number' && isFinite(md.diferenca)) ? Math.round(md.diferenca * 10) / 10 : null,
-      fotoTrocada: isoOuNada(e.fotoTrocada) };
+      fotoTrocada: isoOuNada(e.fotoTrocada),
+      /* 0.27: o estrato congelado quando o resultado abriu, a TC e a redução no PS */
+      estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']) };
   }
   /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
      'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
@@ -1237,7 +1311,9 @@ var Core = (function () {
     'segundos_ate_resultado', 'ia_usada', 'vistas', 'antes_partes', 'antes_luxacao', 'antes_headsplit', 'antes_conduta', 'antes_certeza', 'partes_sugeridas', 'certeza_depois',
     'partes_final', 'luxacao_final', 'conduta_servico', 'idade', 'sugestao_caixa', 'estado_caixa', 'dupla_diferenca_graus', 'foto_trocada',
     'resultado_partes', 'resultado_luxacao', 'resultado_conduta', 'resultado_fonte', 'resultado_viu_app', 'resultado_quem', 'resultado_em', 'resultado_trocas',
-    'acerto_partes', 'acerto_luxacao', 'acerto_conduta', 'retirado_em', 'retirado_por'];
+    'acerto_partes', 'acerto_luxacao', 'acerto_conduta', 'retirado_em', 'retirado_por',
+    'estrato', 'estrato_versao', 'estrato_risco_completo', 'marcas_estrato', 'opcoes_estrato', 'papel_conduta_antes', 'papel_conduta_servico', 'discordo_estrato', 'discordo_motivo',
+    'tc_status', 'resultado_headsplit', 'reduzida_ps'];
   function celula(v) {
     if (v === null || v === undefined) return '';
     if (typeof v === 'boolean') return v ? 'sim' : 'nao';
@@ -1254,12 +1330,16 @@ var Core = (function () {
     (casos || []).forEach(function (c) {
       var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
       var temRes = !!(d.partes || d.luxacao || d.conduta);
+      var es = (e.estrato && typeof e.estrato === 'object') ? e.estrato : null, PN = { P: 'padrao', A: 'alternativa', D: 'discutir', E: 'evitar', nao_listada: 'nao_listada' };
       linhas.push([c.id, c.residente_id, r.nome || '', r.ano || '', r.criado || null, c.ano_no_caso || '', e.nivel, c.codigo || '', horaLocal(c.criado), c.criado, a.hora, c.antes_em, a.versao,
         e.segundos, e.antes ? a.iaUsada === true : null, Array.isArray(c.vistas) ? c.vistas.filter(function (v) { return typeof v === 'string'; }).join('+') : '',
         a.partes, a.luxacao, a.headSplit, a.conduta, a.certeza, a.partesSugeridas, e.certezaDepois,
         e.partes, e.luxacao, e.condutaServico, e.idade, e.sugestao, e.estadoCaixa, e.dupla, e.fotoTrocada,
         d.partes, d.luxacao, d.conduta, d.fonte, d.viuApp, temRes ? c.desfecho_quem : null, temRes ? c.desfecho_em : null, c.desfecho_trocas || 0,
-        ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null].map(celula).join(';'));
+        ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null,
+        es ? es.id : null, es ? es.versao : null, es ? es.riscoCompleto : null, es ? (es.marcas || []).join('+') : null, es ? String(es.opcoes || '').replace(/;/g, ' ') : null,   /* os papéis separados por espaço: a célula não leva ponto e vírgula */
+        PN[papelDe(a.conduta, es)] || null, PN[papelDe(d.conduta || e.condutaServico, es)] || null, es ? !!es.discordo : null, (es && es.discordo) ? es.discordo.motivo : null,
+        e.tc, d.headSplit, e.reduzidaPS].map(celula).join(';'));
     });
     return linhas.join('\r\n') + '\r\n';
   }
@@ -1340,14 +1420,15 @@ var Core = (function () {
   var SRC = {
     cochrane: { n: 'Cochrane 2022', u: 'https://pubmed.ncbi.nlm.nih.gov/35727196/' },
     profher: { n: 'PROFHER 2015', u: 'https://pubmed.ncbi.nlm.nih.gov/25756440/' },
-    nitep: { n: 'NITEP 2023', u: 'https://trepo.tuni.fi/bitstream/10024/153632/1/journal.pmed.1004308.pdf' },
+    nitep: { n: 'NITEP 2023', u: 'https://trepo.tuni.fi/bitstream/10024/153632/1/journal.pmed.1004308.pdf', pmid: '38015877' },
     delphi: { n: 'DelPhi 2020', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7508281' },
-    lopiz19: { n: 'Lopiz 2019', u: 'https://docta.ucm.es/entities/publication/49655f70-1f61-4601-a9fd-ab7b6e393a5e' },
-    lopiz25: { n: 'Lopiz 2025', u: 'https://docta.ucm.es/entities/publication/98b67ba2-ab5a-4d7e-bfd2-4a70934afebb/full' },
+    lopiz19: { n: 'Lopiz 2019', u: 'https://docta.ucm.es/entities/publication/49655f70-1f61-4601-a9fd-ab7b6e393a5e', pmid: '31500986' },
+    lopiz26crit: { n: 'Lopiz 2026 (critérios para reversa)', u: 'https://pubmed.ncbi.nlm.nih.gov/41397513/', pmid: '41397513' },
+    lopiz25lp: { n: 'Lopiz 2025 (7 anos)', u: 'https://pubmed.ncbi.nlm.nih.gov/39579859/', pmid: '39579859' },
     lapner: { n: 'Posição canadense 2024', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10959448/' },
     neer: { n: 'Neer Circle 2025', u: 'https://pubmed.ncbi.nlm.nih.gov/39855326/' },
     dach: { n: 'Delphi DACH 2023', u: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10635939/' },
-    kersch: { n: 'Kerschbaum 2025', u: 'https://epub.uni-regensburg.de/76703/' },
+    kersch: { n: 'Kerschbaum 2025', u: 'https://epub.uni-regensburg.de/76703/', pmid: '39579861' },
     hertel: { n: 'Hertel 2004', u: 'https://pubmed.ncbi.nlm.nih.gov/15220884/' },
     vacc: { n: 'Vaccalluzzo 2026', u: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12842701/' },
     spross15: { n: 'Spross 2015', u: 'https://link.springer.com/doi/10.1007/s11999-015-4322-x' },
@@ -1383,7 +1464,20 @@ var Core = (function () {
     kriechling24: { n: 'Kriechling 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/39084641/' },
     matheron24: { n: 'Matheron 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38517527/' },
     miquel24: { n: 'Miquel 2024', u: 'https://pubmed.ncbi.nlm.nih.gov/38548095/' },
-    hanisch26: { n: 'Hanisch 2026', u: 'https://pubmed.ncbi.nlm.nih.gov/41768092/' }
+    hanisch26: { n: 'Hanisch 2026', u: 'https://pubmed.ncbi.nlm.nih.gov/41768092/' },
+    /* 0.27: fontes da estratificação, todas pelo PubMed */
+    nitep2: { n: 'NITEP 2019 (2 partes)', u: 'https://pubmed.ncbi.nlm.nih.gov/31318863/', pmid: '31318863' },
+    cb2001: { n: 'Court-Brown 2001', u: 'https://pubmed.ncbi.nlm.nih.gov/11521917/', pmid: '11521917' },
+    cb2002: { n: 'Court-Brown 2002', u: 'https://pubmed.ncbi.nlm.nih.gov/12043768/', pmid: '12043768' },
+    cb2004: { n: 'Court-Brown 2004', u: 'https://pubmed.ncbi.nlm.nih.gov/15762264/', pmid: '15762264' },
+    solberg: { n: 'Solberg 2009', u: 'https://pubmed.ncbi.nlm.nih.gov/19169103/', pmid: '19169103' },
+    boons: { n: 'Boons 2012', u: 'https://pubmed.ncbi.nlm.nih.gov/22895694/', pmid: '22895694' },
+    fast: { n: 'Robinson 2026 (FAST)', u: 'https://pubmed.ncbi.nlm.nih.gov/42061872/', pmid: '42061872' },
+    mennesT: { n: 'Mennes 2026 (prazo)', u: 'https://pubmed.ncbi.nlm.nih.gov/42780974/', pmid: '42780974' },
+    mennesM: { n: 'Mennes 2026 (mortalidade em 1 ano)', u: 'https://pubmed.ncbi.nlm.nih.gov/41564299/', pmid: '41564299' },
+    du26: { n: 'Du 2026', u: 'https://pubmed.ncbi.nlm.nih.gov/41834043/', pmid: '41834043' },
+    park97: { n: 'Park 1997', u: 'https://pubmed.ncbi.nlm.nih.gov/9361919/', pmid: '9361919' },
+    ripoll: { n: 'Ripoll 2023', u: 'https://pubmed.ncbi.nlm.nih.gov/37373779/', pmid: '37373779' }
   };
 
   function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
@@ -1603,6 +1697,11 @@ var Core = (function () {
   function evaluate(ctx) {
     var m = ctx.m, f = ctx.f, c = ctx.c, th = ctx.T || T, age = c.idade;
     var items = [];
+    /* 0.27: comorbidade e tabagismo são sim/não (a caixa marcada dos casos antigos conta como sim; em branco nunca conta como não).
+       A TC responde o head-split: feita sem head-split tira a suspeita; feita com head-split leva à caixa própria. */
+    var comorbSim = c.comorb === true || c.comorb === 'sim', tabacoSim = c.tabaco === true || c.tabaco === 'sim';
+    var tcFeita = f.tc === 'sem_headsplit' || f.tc === 'com_headsplit', hsConf = f.tc === 'com_headsplit', hsSusp = f.headsplit === 'suspeita' && !tcFeita;
+    var partes34 = f.partes === '3' || f.partes === '4', p34 = has(age) && age >= th.idadeECR && partes34, cirMotivos = [], alertaTipos = [];
     function add(id, kind, text, ev, src, curto) { var it = { id: id, kind: kind, text: text, ev: ev, src: src || [] }; if (curto) it.curto = curto; items.push(it); }
     /* escala em dúvida: os milímetros do AP ficam fora das regras, e a caixa não tranquiliza com eles */
     var escRuim = !!m.escalaAviso, gtBruto = m.gtMm;
@@ -1612,11 +1711,16 @@ var Core = (function () {
     /* 0.23: fratura-luxação. Com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior, não reduzir no PS (Green 2022);
        com fratura isolada da tuberosidade maior (só a caixa ou o traço da TM marcados, sem colo, sem TM menor, sem head-split), a redução no PS é aceitável (Mackenzie 2021). */
     var fxLux = f.lux === 'anterior' || f.lux === 'posterior';
-    var soTM = !!f.fx_tm && !f.fx_cc && !f.fx_ca && !f.fx_tme && f.headsplit !== 'suspeita' && (!f.partes || f.partes === '1' || f.partes === '2');
-    if (fxLux && soTM) add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    var soTM = !!f.fx_tm && !f.fx_cc && !f.fx_ca && !f.fx_tme && !hsSusp && !hsConf && (!f.partes || f.partes === '1' || f.partes === '2');
+    /* 0.27: fratura-luxação do tubérculo maior isolado já reduzida no PS, com raio-X depois da redução sem traço no colo: sai da urgência.
+       A luxação continua informada como anterior ou posterior, e o alerta vascular (R48) fica. */
+    var luxReduzida = fxLux && soTM && f.reduzidaPS === 'sim';
+    if (luxReduzida) add('R02b', 'info', 'Fratura-luxação com fratura isolada da tuberosidade maior, já reduzida no PS e com raio-X depois da redução sem traço no colo. Meça o desvio da tuberosidade no raio-X depois da redução: é ele que orienta a conduta. Numa série, a redução fechada deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Se aparecer traço no colo, TC e avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    else if (fxLux && soTM) add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
     else if (fxLux) add('R02', 'urg', 'Fratura-luxação com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior: não reduza no PS. Peça TC antes de qualquer redução e a avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Coorte', [SRC.green22, SRC.robinson19, SRC.neer]);
 
-    if (f.headsplit === 'suspeita') add('R03', 'cir', 'Suspeita de head-split ou traço articular: peça TC. O RX não é confiável para isso, e head-split teve 100% de acordo como gatilho de cirurgia em dois consensos. Numa série de osteossínteses de head-split houve 88% de complicações e 42% de necrose.', 'Consenso', [SRC.dach, SRC.floyd, SRC.peters]);
+    if (hsSusp) add('R03', 'cir', 'Suspeita de head-split ou traço articular: peça TC. O RX não é confiável para isso, e head-split teve 100% de acordo como gatilho de cirurgia em dois consensos. Numa série de osteossínteses de head-split houve 88% de complicações e 42% de necrose.', 'Consenso', [SRC.dach, SRC.floyd, SRC.peters]);
+    if (hsConf) add('R51', 'op', 'Head-split ou traço articular confirmado na TC. Os ensaios randomizados e a posição canadense não cobrem esse padrão. Numa série de 30 casos, a osteossíntese teve complicações em 88% e necrose em 42%; os autores concluem que a reversa pode ser a opção mais previsível em idosos. Head-split é fator de decisão em dois consensos de especialistas.', 'Série de casos', [SRC.peters, SRC.dach, SRC.floyd, SRC.cochrane, SRC.lapner]);
     var TX04 = 'Só com o AP, a luxação posterior não pode ser excluída. Peça o perfil escapular ou a axilar.', TX04b = 'Luxação não avaliável nestas incidências: peça axilar, Velpeau ou TC.';
     var TX25 = 'Convulsão, choque elétrico ou alta energia aumentam a chance de luxação posterior: peça axilar, Velpeau ou TC antes de decidir.', TX40 = '';
     var semVista = !f.v_ap && !f.v_y && !f.v_ax, soAP = !semVista && !f.v_y && !f.v_ax;
@@ -1631,7 +1735,7 @@ var Core = (function () {
       else if (!foraGl) add('R42', 'img', 'No axilar marcado, a cabeça está descentrada (' + fmt(m.axCentro, 0) + '%; o centro é 50%). Avalie subluxação.', 'Limiar de trabalho');
     }
     if (f.mec && !f.v_ax) add('R25', 'img', TX25, 'Regra de segurança');
-    if ((f.partes === '3' || f.partes === '4' || f.fx_ca) && f.headsplit !== 'suspeita') add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
+    if ((partes34 || f.fx_ca) && f.headsplit !== 'suspeita' && !tcFeita) add('R26', 'img', 'Em padrões de três ou quatro partes ou de colo anatômico, o head-split e o desvio posterior da tuberosidade escapam do AP e do perfil. Considere TC.', 'Regra de segurança');
     [['AP', m.tiltAP], ['perfil', m.tiltPF], ['axilar', m.tiltAX]].forEach(function (t) {
       if (t[1] && t[1].max > th.inclinacao) add('R28' + t[0], 'img', 'A foto do ' + t[0] + ' está inclinada: os lados opostos do quadro diferem ' + fmt((t[1].max - 1) * 100, 0) + '%. Refaça de frente para a tela. Em simulação com 64 radiografias (pontos da base BLAB), 10° de inclinação mudaram o ângulo cervicodiafisário em 1,7° em média e 20°, em 3,6° (até 8,5°); de lado a foto empurra para o varo, e de cima esconde o varo.', 'Limiar de trabalho', [SRC.fotoinc]);
     });
@@ -1658,8 +1762,8 @@ var Core = (function () {
       vascular = 'Alerta vascular (' + vascMot.join(' e ') + '): cheque os pulsos e a perfusão distal e compare com o outro lado. A isquemia pode estar mascarada pela circulação colateral: pulso palpável não exclui lesão arterial. Se houver dúvida, considere angio-TC. Numa série de lesões arteriais em fratura do úmero proximal, a diáfise medializada com separação completa teve razão de chances de 39,5, e a fratura-luxação, de 5,0.';
       add('R48', 'vasc', vascular, 'Coorte', [SRC.kriechling24]);
     }
-    if (temTr && tr >= th.translSemContato) add('R05', 'cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
-    if (has(m.gtMm) && m.gtMm > th.tmCirurgia) add('R06', 'cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.', 'Consenso', [SRC.lapner]);
+    if (temTr && tr >= th.translSemContato) { cirMotivos.push('transl100'); add('R05', 'cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia (recomendação condicional, com certeza muito baixa).', 'Consenso', [SRC.lapner]); }
+    if (has(m.gtMm) && m.gtMm > th.tmCirurgia) { cirMotivos.push('tm10'); add('R06', 'cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia (recomendação condicional, com certeza muito baixa).', 'Consenso', [SRC.lapner]); }
     else if (has(m.gtMm) && m.gtMm >= th.tmDesvio) add('R07', 'mod', 'Tuberosidade maior desviada entre 5 e 10 mm: as fontes divergem. A AO considera significativo acima de 5 mm, e a posição canadense só recomenda cirurgia acima de 10 mm. A radiografia subestima o desvio posterior. Em paciente ativo, discuta com ombrista.', 'Opinião de especialistas', [SRC.ao, SRC.lapner, SRC.tmtc]);
     else if (has(m.gtMm) && f.fx_tm) add('R07c', 'cons', 'Tuberosidade maior desviada menos de 5 mm: 97% de resultados bons ou excelentes sem cirurgia numa série de 135 pacientes.', 'Série de casos', [SRC.platzer]);
 
@@ -1684,7 +1788,8 @@ var Core = (function () {
     var partesDesv = f.partes === '2' || f.partes === '3' || f.partes === '4', graveDelphi = false;
 
     if (has(age) && age >= th.idadeECR) {
-      add('R08', 'cons', 'A partir de 60 anos, o tratamento não operatório é o padrão: nos ensaios randomizados a cirurgia não deu melhor função em 1 e 2 anos e pode aumentar reoperações.', 'ECR', [SRC.cochrane, SRC.profher]);
+      /* 0.27: cada linha só aparece na população da própria fonte (o tubérculo maior isolado e a fratura sem desvio ficaram fora dos ensaios; reversa, placa e DelPhi são de 3 e 4 partes) */
+      if (!soTM && !(f.partes === '1' && !desv.length)) add('R08', 'cons', 'A partir de 60 anos, o tratamento não operatório é o padrão: nos ensaios randomizados a cirurgia não deu melhor função em 1 e 2 anos e pode aumentar reoperações.', 'ECR', [SRC.cochrane, SRC.profher]);
       /* 0.23: 3 ou 4 partes a partir de 60 anos: dois ECRs de reversa contra não operatório (Miquel 2024, acima de 70; Hanisch 2026, 60 a 90) */
       if (f.partes === '3' || f.partes === '4') add('R49', 'op', 'Em fratura de 3 ou 4 partes, dois ensaios randomizados compararam a artroplastia reversa com o tratamento não operatório. Acima de 70 anos, Constant de 61,2 contra 52,4 com a reversa (diferença de 8,8, perto da diferença mínima importante). De 60 a 90 anos, WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 pacientes que migraram para cirurgia no grupo não operatório; o estudo é pequeno.', 'ECR', [SRC.miquel24, SRC.hanisch26],
         'Em 3 ou 4 partes, a reversa contra o não operatório: Constant de 61,2 contra 52,4 acima de 70 anos; WOOS de 76,9 contra 56,2 de 60 a 90 anos (estudo pequeno).');
@@ -1692,11 +1797,11 @@ var Core = (function () {
       var grave = (has(m.nsa) && (m.nsa <= th.delphiVaro || m.nsa >= th.delphiValgo)) || (has(m.pfAng) && m.pfAng > th.angPerfil) || (temTr && tr > th.translDesvio);
       graveDelphi = age >= 65 && age <= 85 && !!grave;
       var r09fim = temMed ? (grave ? ' As medidas deste caso atingem esse desvio.' : ' As medidas deste caso não atingem esse desvio, tomando 135° como alinhamento normal.') : '';
-      if (age >= 65 && age <= 85) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + r09fim, 'ECR', [SRC.delphi],
+      if (age >= 65 && age <= 85 && partes34) add('R09', 'op', 'Entre 65 e 85 anos, com desvio grave (mais de 45° de valgo ou 30° de varo no AP, mais de 45° no perfil, ou mais de 50% de desvio), a artroplastia reversa superou a placa (Constant 68,0 contra 54,6), sobretudo nas fraturas AO/OTA C2 e entre 65 e 74 anos.' + r09fim, 'ECR', [SRC.delphi],
         'Entre 65 e 85 anos, com desvio grave, a reversa superou a placa (Constant 68,0 contra 54,6).' + r09fim);
-      if (age >= 65) add('R34', 'op', 'Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.', 'ECR', [SRC.kussad]);
-      add('R10', 'op', 'A placa em fraturas de 3 ou 4 partes, a partir de 60 anos, teve 45% de complicações e 22% de revisão.', 'ECR', [SRC.nitep]);
-      if (age >= 80) add('R11', 'op', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.', 'ECR', [SRC.lopiz19]);
+      if (age >= 65 && partes34) add('R34', 'op', 'Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.', 'ECR', [SRC.kussad]);
+      if (partes34) add('R10', 'op', 'A placa em fraturas de 3 ou 4 partes, a partir de 60 anos, teve 45% de complicações e 22% de revisão.', 'ECR', [SRC.nitep]);
+      if (age >= 80 && partes34) add('R11', 'op', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.', 'ECR', [SRC.lopiz19]);
     } else if (has(age)) {
       add('R13a', 'info', 'Abaixo de 60 anos, os ensaios randomizados são insuficientes para orientar a conduta.', 'ECR', [SRC.cochrane]);
       if (desv.length) add('R13b', 'cir', 'Fratura desviada (' + desv.join(', ') + ') abaixo de 60 anos: discuta redução e fixação com ombrista. No Delphi do Neer Circle houve consenso para operar quase todos os padrões desviados em jovens saudáveis.', 'Consenso', [SRC.neer]);
@@ -1707,9 +1812,9 @@ var Core = (function () {
       avisoIdade = 'Idade no limite das populações dos ensaios: o corte de 60 anos vem da população dos ensaios randomizados, e as fontes usam cortes de 50 a 80 anos. Entre 55 e 65 anos, um ano a mais ou a menos troca a sugestão do rascunho.';
       add('R43', 'info', avisoIdade, 'Limiar de trabalho', [SRC.cochrane]);
     }
-    if (c.cog === 'grave' || c.indep === 'dependente' || c.comorb) add('R12', 'cons', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.', 'Critérios publicados', [SRC.lopiz25]);
-    if (has(age) && age < 50) add('R20', 'op', 'Num levantamento com 340 cirurgiões, a preferência abaixo de 50 anos foi a placa.', 'Opinião de cirurgiões', [SRC.kersch]);
-    if (has(age) && age > 70) add('R20b', 'op', 'Num levantamento com 340 cirurgiões, a preferência acima de 70 anos foi a artroplastia reversa.', 'Opinião de cirurgiões', [SRC.kersch]);
+    if (c.cog === 'grave' || c.indep === 'dependente' || comorbSim) add('R12', 'cons', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.', 'Critérios publicados', [SRC.lopiz26crit]);
+    if (has(age) && age < 50 && partes34) add('R20', 'op', 'Num levantamento com 340 cirurgiões, a preferência abaixo de 50 anos, em padrões complexos, foi a placa.', 'Opinião de cirurgiões', [SRC.kersch]);
+    if (has(age) && age > 70 && partes34) add('R20b', 'op', 'Num levantamento com 340 cirurgiões, a preferência acima de 70 anos foi a artroplastia reversa.', 'Opinião de cirurgiões', [SRC.kersch]);
 
     if (has(m.dti) && m.dti < th.dti) add('R14', 'mod', 'DTI abaixo de 1,4: sugere baixa densidade óssea local. O índice é contestado: num estudo independente a concordância entre observadores foi de 0,55, e ele não previu falha da placa. Use como modificador, não como chave entre fixação e artroplastia.', 'Critério publicado', [SRC.spross15, SRC.dasilva, SRC.moosmann]);
     if (has(m.nsa) && m.nsa < th.varoPlaca) add('R35', 'op', 'Ângulo pré-operatório abaixo de 110° foi fator independente de perda de redução depois de placa.', 'Coorte', [SRC.jung]);
@@ -1743,7 +1848,7 @@ var Core = (function () {
       /* o corte de 119° de Jacxsens foi medido no AP em rotação interna: a regra só vale nesse filme */
       if (m.nsa < th.varoFuncao && f.rot === 'interna') add('R33', 'prog', 'Varo abaixo de 119° neste AP em tipoia ou rotação interna. O corte foi medido no AP em rotação interna, e por isso o rascunho só o aplica a esse filme: somado a tuberosidade maior alta no perfil, foi o pior grupo de função sem cirurgia numa coorte de 272 pacientes. Lido só no resumo.', 'Coorte', [SRC.jacxsens]);
     }
-    if (c.tabaco) add('R31', 'prog', 'Tabagismo é preditor independente de pseudartrose.', 'Coorte', [SRC.goudie]);
+    if (tabacoSim) add('R31', 'prog', 'Tabagismo é preditor independente de pseudartrose.', 'Coorte', [SRC.goudie]);
     if (has(age)) add('R32', 'prog', 'Sem cirurgia, a consolidação foi de 98% e o Constant médio de 74 numa revisão de 650 pacientes. Imobilizar por uma semana em vez de três não mudou dor nem função até dois anos.', 'Revisão e ECR', [SRC.iyengar, SRC.martinez]);
 
     var temCir = items.some(function (i) { return i.kind === 'cir'; });
@@ -1768,8 +1873,13 @@ var Core = (function () {
     /* resposta que pode ter vindo da IA, em caso salvo antes da 0.21, só vale depois de confirmada pelo médico */
     var conf = Array.isArray(f.confirmar) ? f.confirmar : [], luxMed = !!f.lux && conf.indexOf('lux') < 0, hsMed = !!f.headsplit && conf.indexOf('headsplit') < 0;
     var alertas = [];
-    if (has(age) && age >= th.idadeECR && r30ruim) alertas.push('Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia numa coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.');
-    if (graveDelphi) alertas.push('As medidas atingem o desvio grave do ensaio DelPhi (65 a 85 anos), em que a artroplastia reversa superou a placa (Constant 68,0 contra 54,6). Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.');
+    if (has(age) && age >= th.idadeECR && r30ruim) { alertaTipos.push('goudie'); alertas.push('Ângulo até 90° com translação de 50% ou mais: pseudartrose de 83,7% sem cirurgia numa coorte de 2.230 pacientes; a forma de medir do estudo pode diferir da deste app.'); }
+    /* 0.27: o DelPhi incluiu só 3 e 4 partes. Fora disso o alerta continua (a caixa não sai verde com esse desvio), com texto próprio. */
+    if (graveDelphi) alertaTipos.push('delphi');
+    if (graveDelphi && !partes34) alertas.push(f.partes === '2'
+      ? 'Desvio grave em 2 partes: as medidas atingem o desvio grave usado no ensaio DelPhi (65 a 85 anos), que só incluiu fraturas de 3 e 4 partes. Nos ensaios de 2 partes, operar não melhorou a função, e a reversa não foi testada em 2 partes. Confira as partes e as medidas antes de decidir.'
+      : 'As medidas atingem o desvio grave usado no ensaio DelPhi (65 a 85 anos), que só incluiu fraturas de 3 e 4 partes. Confira as partes de Neer informadas antes de decidir.');
+    else if (graveDelphi) alertas.push('As medidas atingem o desvio grave do ensaio DelPhi (65 a 85 anos), em que a artroplastia reversa superou a placa (Constant 68,0 contra 54,6). Contra o tratamento não operatório, a reversa somou 8,5 pontos de Constant em 12 meses em três ensaios, abaixo da diferença mínima importante de 9,3.');
 
     /* 0.22, trava 2: a partir de 60 anos, ângulo no corte de varo ou abaixo sem a translação medida não tranquiliza (o grupo de 83,7% não foi excluído) */
     var faltaTr = has(age) && age >= th.idadeECR && has(m.nsa) && m.nsa <= th.varo && !temTr;
@@ -1780,7 +1890,7 @@ var Core = (function () {
     var cortesVaro60 = [], idMatheron = has(age) && age >= th.idadeECR && age < 65;
     /* 0.23: de 60 a 64 anos (fora da faixa do DelPhi), o corte de 115° em neutro de Matheron 2024: abaixo dele, pior resultado funcional sem cirurgia */
     var varoRel = idMatheron && has(m.nsa) && m.nsa < th.varoMatheron;
-    if (varoRel) add('R50', 'mod', 'Varo abaixo de 115° (ângulo de ' + fmt(m.nsa, 0) + '° neste AP' + (neu ? ', ainda menor em neutro' : '') + '): numa coorte de tratamento não operatório, o ângulo abaixo de 115° teve pior Oxford Shoulder Score. Entre 60 e 64 anos não há ensaio randomizado que decida.', 'Coorte', [SRC.matheron24]);
+    if (varoRel) add('R50', 'mod', 'Varo abaixo de 115° (ângulo de ' + fmt(m.nsa, 0) + '° neste AP' + (neu ? ', ainda menor em neutro' : '') + '): numa coorte de fraturas de 3 e 4 partes tratadas sem cirurgia, o ângulo abaixo de 115° teve pior Oxford Shoulder Score. Em 2 partes impactadas em varo, noutra coorte, o grau de varo não piorou a função em 1 ano. Entre 60 e 64 anos não há ensaio randomizado que decida.', 'Coorte', [SRC.matheron24, SRC.cb2004]);
     if (has(age) && age >= th.idadeECR && neu) {
       if (idMatheron && m.nsa >= th.varoMatheron && neu.lo < th.varoMatheron) cortesVaro60.push(th.varoMatheron);
       if (age >= 65 && age <= 85 && m.nsa > th.delphiVaro && neu.lo <= th.delphiVaro) cortesVaro60.push(th.delphiVaro);
@@ -1838,37 +1948,70 @@ var Core = (function () {
       else { title = 'Responda sobre luxação e head-split'; lead = 'São os dois achados que mais mudam a conduta e os que o AP e o perfil mais deixam passar. O rascunho não sugere nada sem essas duas respostas.'; }
     }
     else if (semVista) { estado = 'sem_incidencias'; level = 'na'; title = 'Informe as incidências disponíveis'; lead = 'Sem saber quais incidências existem, o rascunho não considera a luxação excluída e não sugere nada.'; }
-    else if (f.headsplit === 'suspeita') { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
+    else if (hsConf) { estado = 'head_split'; level = 'warn'; title = 'Head-split ou traço articular confirmado na TC: decisão com ombrista'; lead = 'A TC confirmou head-split ou traço articular. Os ensaios randomizados e a posição canadense não cobrem esse padrão: o rascunho não aponta um padrão, e a lista de opções não tem papéis.'; }
+    else if (hsSusp) { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
     else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); }
-    else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.'; }
+    else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.';
+      /* 0.27: o título acompanha o padrão da fratura; o estado e a cor não mudam */
+      if (soTM && cirMotivos.indexOf('tm10') >= 0) { title = 'Tubérculo maior isolado desviado mais de 10 mm: fora dos ensaios, discuta a fixação com ombrista'; lead = 'Os ensaios randomizados e a posição canadense não incluíram o tubérculo maior isolado. Acima de 10 mm de desvio, a escolha entre fixar e não operar é do ombrista, com o paciente.'; }
+      else if (p34) { title = 'Decisão compartilhada, com critério para discutir cirurgia'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente, e este caso tem pelo menos um critério de consenso para discutir cirurgia.'; } }
     else if (temCir) { estado = 'discutir_cirurgia'; level = 'warn'; title = 'Discutir cirurgia com ombrista'; lead = 'Há critério de desvio numa faixa etária em que os consensos favorecem operar.'; }
     else if (escRuim && has(gtBruto)) { estado = 'sem_escala'; level = 'na'; title = 'Confira a escala para ver a sugestão'; lead = 'O círculo da cabeça (H1 a H3) parece errado, e o desvio da tuberosidade maior em milímetros não é confiável. Confira os três pontos: o rascunho não sugere conduta com a escala em dúvida.'; }
     else if (faltaTr) { estado = 'falta_translacao'; level = 'warn'; title = 'Falta medir a translação'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°, no corte de varo (' + th.varo + '°) ou abaixo, e a translação entre a cabeça e a diáfise não foi medida. ' + TXTR + ' Marque S1, S2 e a diáfise (P1, P2, X1, X4) no AP, ou os pontos do perfil: o rascunho não sugere conduta sem a translação.'; }
-    else if (alertas.length) { estado = 'alerta'; level = 'warn'; title = 'Padrão não operatório, com alerta'; lead = 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados, mas as medidas deste caso pedem atenção antes de decidir.'; }
+    else if (alertas.length) { estado = 'alerta'; level = 'warn'; title = 'Padrão não operatório, com alerta'; lead = 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados, mas as medidas deste caso pedem atenção antes de decidir.';
+      if (p34) { title = 'Decisão compartilhada, com alerta: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente, e as medidas deste caso pedem atenção antes de decidir.'; } }
     else if (minFalta.length) { estado = 'sem_medidas'; level = 'na'; title = 'Faltam dados para ver a sugestão'; lead = 'O rascunho só sugere tratamento não operatório como padrão com as partes de Neer informadas e as medidas essenciais feitas. Falta: ' + minFalta.join(', ') + '.'; }
-    else if (age >= th.idadeECR && (f.partes === '3' || f.partes === '4')) { estado = 'decisao_compartilhada'; level = 'warn'; title = 'Decisão compartilhada: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente: em dois ensaios randomizados recentes a reversa deu melhor função, com ganho perto da diferença mínima importante.' + ((c.demanda === 'baixa' || c.indep === 'dependente' || c.cog === 'grave' || c.comorb) ? ' Baixa demanda, dependência, cognição comprometida ou comorbidade grave pesam a favor do não operatório.' : ''); }
-    else if (varoRel) { estado = 'varo_relevante'; level = 'warn'; title = 'Varo relevante: discuta antes de decidir'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°' + (neu ? ' neste AP (em neutro seria ainda menor)' : ' em neutro') + ', abaixo de 115°. Numa coorte de tratamento não operatório, o varo abaixo de 115° teve pior resultado funcional. Entre 60 e 64 anos não há ensaio randomizado que decida: o rascunho não sugere o não operatório como padrão neste caso.'; }
+    else if (age >= th.idadeECR && (f.partes === '3' || f.partes === '4')) { estado = 'decisao_compartilhada'; level = 'warn'; title = 'Decisão compartilhada: não operatório ou artroplastia reversa'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente: em dois ensaios randomizados recentes a reversa deu melhor função, com ganho perto da diferença mínima importante.' + ((c.demanda === 'baixa' || c.indep === 'dependente' || c.cog === 'grave' || comorbSim) ? ' Baixa demanda, dependência, cognição comprometida ou comorbidade grave pesam a favor do não operatório.' : ''); }
+    else if (varoRel) { estado = 'varo_relevante'; level = 'warn'; title = 'Varo relevante: discuta antes de decidir'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°' + (neu ? ' neste AP (em neutro seria ainda menor)' : ' em neutro') + ', abaixo de 115°. Numa coorte de fraturas de 3 e 4 partes tratadas sem cirurgia, o varo abaixo de 115° teve pior resultado funcional; em 2 partes impactadas em varo, noutra coorte, o grau de varo não piorou a função em 1 ano. Entre 60 e 64 anos não há ensaio randomizado que decida: o rascunho não sugere o não operatório como padrão neste caso.'; }
     else if (age < th.idadeECR && partesDesv) { estado = 'nao_bate'; level = 'warn'; title = 'Achados e medidas não batem: confira'; lead = 'Você marcou ' + { '2': 'duas', '3': 'três', '4': 'quatro' }[f.partes] + ' partes de Neer (segmento desviado mais de 1 cm ou 45°), mas nenhuma das medidas feitas atinge o limiar de desvio. Confira os pontos e as partes antes de seguir; o rascunho não sugere conduta com essa diferença.'; }
     else if (age < th.idadeECR && varoNaoExcl) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de varo de ' + th.varo + '°. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
     else if (cortesVaro60.length) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (neu.tipoia ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + '. ' + TXNEU + ' Essa faixa cruza o corte de ' + cortesVaro60.map(function (k) { return CORTE_NOME[k]; }).join(' e o de ') + '. Repita o AP em neutro ou meça no controle: o rascunho não sugere tratamento não operatório só por este ângulo.'; }
     else if (semAngTipoia) { estado = 'varo_nao_excluido'; level = 'warn'; title = 'Varo não excluído neste filme'; lead = (f.rot === 'interna' ? 'O AP foi feito em tipoia ou rotação interna' : 'A posição do braço no AP não foi informada, e o rascunho trata o filme como se fosse de tipoia') + ', e o ângulo cervicodiafisário não foi medido. Nesse filme o ângulo aparece 13 a 19° maior que em neutro, e o varo passa despercebido. Marque a cabeça (H1 a H3) e a diáfise, ou repita o AP em neutro: o rascunho não sugere tratamento não operatório sem excluir o varo.'; }
     else if (limite.length) { estado = 'limitrofe'; level = 'warn'; title = 'Medida no limite: confira antes de decidir'; lead = soFoto ? 'Sem essa ressalva, a sugestão seria tratamento não operatório como padrão. Mas a foto do AP está inclinada, e a inclinação muda o ângulo o bastante para trocar a sugestão. Refaça a foto de frente para a tela e marque de novo.' : 'Sem essa medida, a sugestão seria tratamento não operatório como padrão. Mas ' + (limite.length === 1 ? 'uma medida que muda a caixa está' : 'há medidas que mudam a caixa') + ' dentro do erro de medida de um corte: 1 ou 2 pixels de diferença na marcação trocariam a sugestão. Meça de novo com zoom ou no PACS.'; }
-    else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.'; }
+    else { estado = 'padrao'; level = 'ok'; title = 'Tratamento não operatório como padrão'; lead = age >= th.idadeECR ? 'Nesta idade, operar não deu melhor resultado funcional nos ensaios randomizados.' : 'As medidas feitas não atingem os limiares de desvio.';
+      /* 0.27: o verde do tubérculo maior isolado e o da fratura sem desvio não citam ensaios que não incluíram esses padrões */
+      if (soTM && has(m.gtMm)) lead = m.gtMm < th.tmDesvio ? 'Tubérculo maior isolado com desvio abaixo de 5 mm: numa série de 135 pacientes tratados sem cirurgia, 97% tiveram resultado bom ou excelente. Os ensaios randomizados não incluíram o tubérculo maior isolado.'
+        : 'Tubérculo maior isolado com desvio de 5 a 10 mm: não há ensaio randomizado, e as fontes divergem sobre fixar a partir de 5 mm. Em paciente ativo, discuta com ombrista.';
+      else if (age >= th.idadeECR && f.partes === '1' && !desv.length) lead = 'Fratura sem desvio (1 parte): sem cirurgia, a consolidação foi de 98% numa revisão de séries. Os ensaios de cirurgia incluíram fraturas desviadas.'; }
 
     return { estado: estado, level: level, title: title, lead: lead, items: items, falta: falta, desvio: desv, fired: items.map(function (i) { return i.id; }),
       faltaLux: estado === 'falta_luxacao' ? faltaLux : [], alertas: (estado === 'alerta' || estado === 'falta_translacao') ? alertas : [], avisoIdade: avisoIdade, anguloNeutro: neu ? { lo: neu.lo, hi: neu.hi, tipoia: neu.tipoia } : null, ecr: has(age) && age >= th.idadeECR,
-      limite: limite, faltaTranslacao: faltaTr, minFalta: has(age) ? minFalta : [], vascular: vascular };
+      limite: limite, faltaTranslacao: faltaTr, minFalta: has(age) ? minFalta : [], vascular: vascular,
+      soTM: soTM, partesDesv: partesDesv, r30ruim: r30ruim, graveDelphi: graveDelphi, varoRel: varoRel, cirMotivos: cirMotivos, alertaTipos: alertaTipos, hsConfirmado: hsConf, luxReduzida: luxReduzida, p34: p34 };
   }
 
   /* Linha fixa sob a caixa: o que o St. Gallen indicaria e, quando ele e a caixa apontam para lados diferentes, o motivo. */
-  function sgaLinha(res, sg) {
+  /* a opção do estrato que corresponde ao que o St. Gallen indicaria (pelo texto da conduta) */
+  function sgaOpcoes(conduta) {
+    if (/^Não operatório/.test(conduta)) return ['naoop'];
+    if (/tuberosidade/.test(conduta)) return ['fixtm', 'fix'];
+    if (/^Osteossíntese/.test(conduta)) return ['placa', 'fix'];
+    if (/^Artroplastia reversa/.test(conduta)) return ['reversa', 'artro'];
+    if (/^Hemiartroplastia/.test(conduta)) return ['hemi', 'artro'];
+    return [];
+  }
+  function sgaLinha(res, sg, est) {
     if (!sg || sg.falta || !sg.conduta) return { linha: 'St. Gallen 2019 indicaria: faltam dados para percorrer a árvore (' + ((sg && sg.falta) || ['idade']).join(', ') + ').', opera: null, diverge: false, frase: '' };
-    var opera = !/^Não operatório/.test(sg.conduta), est = res ? res.estado : '';
-    var naoOp = est === 'padrao' || est === 'alerta', cir = est === 'excecao_cirurgia' || est === 'discutir_cirurgia', frase = '';
+    var opera = !/^Não operatório/.test(sg.conduta), estd = res ? res.estado : '';
+    var naoOp = estd === 'padrao' || estd === 'alerta', cir = estd === 'excecao_cirurgia' || estd === 'discutir_cirurgia', frase = '';
     var SGA = 'o St. Gallen é um algoritmo de nível III, e na validação externa a conduta coincidiu com ele em 43% dos casos.';
-    if (naoOp && opera) frase = 'Diverge da caixa. ' + (res.ecr ? 'A caixa segue os ensaios randomizados, em que operar não deu melhor função nesta idade; ' : 'A caixa segue as medidas deste caso, que não atingem os limiares de desvio, numa idade sem ensaio randomizado que oriente; ') + SGA;
+    var linha = 'St. Gallen 2019 indicaria: ' + sg.conduta.charAt(0).toLowerCase() + sg.conduta.slice(1) + ' (via ' + sg.via + ').';
+    /* 0.27: fratura-luxação do tubérculo maior já reduzida: a árvore foi percorrida com a luxação marcada. Fica "conferir", sem frase de divergência. */
+    if (res && res.luxReduzida) return { linha: linha, opera: opera, diverge: false, conferir: true, papelEstrato: null,
+      frase: 'Conferir: a árvore foi percorrida com a luxação marcada como presente. Com a luxação já reduzida e a fratura isolada do tubérculo maior, esse ramo pode não se aplicar: confira no fluxograma original.' };
+    /* 0.27: tubérculo maior isolado marcado como 2 partes: a leitura da árvore cai na via da placa. Fica "conferir", sem frase de divergência. */
+    if (res && res.soTM && /^Osteossíntese/.test(sg.conduta)) return { linha: linha, opera: opera, diverge: false, conferir: true, papelEstrato: null,
+      frase: 'Conferir: com a fratura isolada do tubérculo maior marcada como 2 partes, a leitura da árvore cai na via da placa. A via que trata da tuberosidade é a 1 (fixação da tuberosidade com desvio acima de 5 mm): confira no fluxograma original.' };
+    var papel = null, ops = (est && !est.semPapeis) ? (est.opcoes || []) : [], alvo = sgaOpcoes(sg.conduta);
+    for (var i = 0; i < alvo.length && !papel; i++) for (var j = 0; j < ops.length; j++) if (ops[j].id === alvo[i] && ops[j].papel) { papel = ops[j].papel; break; }
+    /* 0.27: sempre que o St. Gallen indicar uma opção que o estrato marca EVITAR, a linha ganha a frase de divergência */
+    if (papel === 'E') frase = 'Diverge do estrato: o St. Gallen indicaria uma opção que o estrato marca como EVITAR. ' + ((res && res.p34 && /^Osteossíntese/.test(sg.conduta)) ? 'O estrato segue os ensaios de 3 e 4 partes, em que a placa não superou o não operatório e teve mais complicações. ' : '')
+      + 'O St. Gallen é um algoritmo de nível III; na validação externa, a conduta coincidiu com ele em 43% dos casos, com falha parecida (11% contra 14%).';
+    /* em 3 e 4 partes a partir de 60 anos a frase "operar não deu melhor função" não vale para a reversa: ali só a divergência com o estrato */
+    else if (naoOp && opera && res && res.soTM) frase = 'Diverge da caixa. Não há ensaio randomizado para o tubérculo maior isolado, e as fontes divergem sobre fixar entre 5 e 10 mm; ' + SGA;
+    else if (naoOp && opera && !(res && res.p34)) frase = 'Diverge da caixa. ' + (res.ecr ? 'A caixa segue os ensaios randomizados, em que operar não deu melhor função nesta idade; ' : 'A caixa segue as medidas deste caso, que não atingem os limiares de desvio, numa idade sem ensaio randomizado que oriente; ') + SGA;
     else if (cir && !opera) frase = 'Diverge da caixa. A caixa aponta critério de consenso para discutir cirurgia, e o St. Gallen indicaria não operar; ' + SGA;
-    return { linha: 'St. Gallen 2019 indicaria: ' + sg.conduta.charAt(0).toLowerCase() + sg.conduta.slice(1) + ' (via ' + sg.via + ').', opera: opera, diverge: !!frase, frase: frase };
+    return { linha: linha, opera: opera, diverge: !!frase, frase: frase, papelEstrato: papel };
   }
 
   /* 0.22: a conduta da tela de resultado, em lista curta e ordenada. Não cria regra nem número: agrupa as regras que já dispararam
@@ -1887,8 +2030,8 @@ var Core = (function () {
     R32: ['naoop', 'Sem cirurgia, consolidação de 98% e Constant médio de 74 (650 pacientes).'],
     R31: ['naoop', 'Tabagismo é preditor independente de pseudartrose.'],
     R13b: ['fix', 'Fratura desviada abaixo de 60 anos: no Delphi do Neer Circle houve consenso para operar quase todos os padrões desviados em jovens saudáveis.'],
-    R05: ['cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia, com baixa certeza.'],
-    R06: ['cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia, com baixa certeza.'],
+    R05: ['cir', 'Diáfise sem contato com a cabeça (translação de 100% ou mais): a posição canadense sugere cirurgia (recomendação condicional, com certeza muito baixa).'],
+    R06: ['cir', 'Tuberosidade maior desviada mais de 10 mm: a posição canadense sugere cirurgia (recomendação condicional, com certeza muito baixa).'],
     R03: ['cir', 'Suspeita de head-split: peça TC. Gatilho de cirurgia com 100% de acordo em dois consensos; na osteossíntese, 88% de complicações e 42% de necrose numa série.'],
     R09: ['reversa', null],
     R49: ['reversa', null],
@@ -1896,32 +2039,311 @@ var Core = (function () {
     R11: ['reversa', 'A partir de 80 anos, a reversa só melhorou a dor em 12 meses, sem ganho funcional sobre o não operatório.'],
     R20b: ['reversa', 'Acima de 70 anos, a reversa foi a preferência num levantamento com 340 cirurgiões.'],
     R12: ['reversa', 'Comprometimento cognitivo grave, dependência ou comorbidade grave pesam contra a artroplastia.'],
-    R20: ['placa', 'Abaixo de 50 anos, a placa foi a preferência num levantamento com 340 cirurgiões.'],
+    R20: ['placa', 'Abaixo de 50 anos, a placa foi a preferência em padrões complexos num levantamento com 340 cirurgiões.'],
     R10: ['placa', 'Placa em 3 ou 4 partes a partir de 60 anos: 45% de complicações e 22% de revisão.'],
     R35: ['placa', 'Ângulo abaixo de 110° antes da cirurgia: fator independente de perda de redução depois de placa.']
   };
+  /* 0.27: a linha que pesa contra (ou que limita a população) vem primeiro e nunca é cortada pelo limite de três linhas */
+  var PRIO_LINHA = { R12: 1, R11: 1 };
   function opcoesConduta(res) {
-    if (!res || res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '')) return [];
-    var por = {};
+    if (!res || res.estado === 'urgente' || res.estado === 'head_split' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '')) return [];
+    var por = {}, n = 0;
     res.items.forEach(function (i) {
       var d = CONDUTA_LINHA[i.id]; if (!d) return;
       var txt = d[1] || i.curto || i.text;
-      (por[d[0]] = por[d[0]] || []).push({ id: i.id, texto: txt, ev: i.ev, fontes: i.src.map(function (q) { return { n: q.n, u: q.u }; }) });
+      (por[d[0]] = por[d[0]] || []).push({ prio: PRIO_LINHA[i.id] || 2, n: n++, l: { id: i.id, texto: txt, ev: i.ev, fontes: i.src.map(function (q) { return { n: q.n, u: q.u }; }) } });
     });
     var ordem;
     if (res.estado === 'discutir_cirurgia') ordem = ['fix', 'cir', 'placa', 'naoop'];
     else if (res.estado === 'excecao_cirurgia') ordem = ['naoop', 'cir', 'reversa', 'placa'];
     else if (res.ecr) ordem = ['naoop', 'reversa', 'placa'];
     else ordem = ['naoop', 'fix', 'placa'];
-    return ordem.filter(function (k) { return por[k] && por[k].length; }).map(function (k) { return { id: k, nome: OPCOES[k], linhas: por[k].slice(0, 3) }; });
+    return ordem.filter(function (k) { return por[k] && por[k].length; }).map(function (k) {
+      return { id: k, nome: OPCOES[k], linhas: por[k].sort(function (a, b) { return (a.prio - b.prio) || (a.n - b.n); }).slice(0, 3).map(function (x) { return x.l; }) };
+    });
   }
   /* 0.23: a frase sob a lista. "A primeira é a que a evidência apoia" só na caixa verde; nos estados âmbar (alerta, limítrofe, decisão compartilhada,
      varo relevante, critério de cirurgia) as opções são apresentadas como equivalentes, a discutir. */
-  function opcoesNota(res, ops) {
+  function opcoesNota(res, ops, est) {
+    /* 0.27: com estrato e papéis (ou a lista fixa do head-split), a frase é a do estrato */
+    if (est && est.opcoes && est.opcoes.length && est.nota) return est.nota;
     ops = ops || opcoesConduta(res);
     if (!ops.length) return res && res.estado === 'urgente' ? 'Urgência: as opções de tratamento ficam para depois do atendimento da urgência.' : 'O app não lista opções enquanto faltar o que está acima.';
     if (res.level === 'ok') return 'Em ordem: a primeira é a que a evidência apoia para este quadro; as seguintes são as alternativas a discutir.';
     return 'Opções equivalentes, a discutir com o paciente e com ombrista: nenhuma é o padrão para este quadro, e a ordem da lista não é de preferência.';
+  }
+
+  /* 0.27: estratificação do tratamento (tabela E1). O estrato fica sob a caixa e nunca muda estado, cor nem título; onde a caixa não lista opções, ele não aparece.
+     Cinco estratos (sem desvio, jovem desviada, 60+ simples, 60+ complexa, 60+ baixa reserva) e dois subtipos (tubérculo maior isolado; impactada em valgo).
+     Cada opção leva um papel: PADRÃO (só na caixa verde), ALTERNATIVA, DISCUTIR ou EVITAR. Cada linha tem fonte, tipo de evidência e população; a linha que pesa contra vem primeiro. */
+  var ESTRATO_VERSAO = 'E1';
+  var PAPEIS = { P: 'PADRÃO', A: 'ALTERNATIVA', D: 'DISCUTIR', E: 'EVITAR' };
+  var PRIORIDADE_MARCAS = ['alerta', 'excecao', 'vascular', 'varo6064', 'fora_ensaios', 'fronteira_idade', 'no_limite'];
+  var MARCA_NOME = { alerta: 'alerta', excecao: 'exceção', vascular: 'vascular', varo6064: 'varo 60–64', fora_ensaios: 'fora dos ensaios', fronteira_idade: 'fronteira de idade', no_limite: 'no limite' };
+  var MARCA_TEXTO = {
+    alerta: 'Alerta: as medidas deste caso pedem atenção antes de decidir (o motivo está na caixa).',
+    excecao: 'Exceção: translação de 100% ou mais, ou tubérculo maior desviado mais de 10 mm, a partir de 60 anos.',
+    vascular: 'Vascular: diáfise medializada com translação de 100% ou mais, ou fratura-luxação. Cheque pulsos e perfusão.',
+    varo6064: 'Varo entre 60 e 64 anos: ângulo abaixo de 115°, numa faixa de idade sem ensaio randomizado.',
+    fora_ensaios: 'Fora dos ensaios: os ensaios randomizados não cobrem o tubérculo maior isolado.',
+    fronteira_idade: 'Fronteira de idade: entre 55 e 65 anos, um ano a mais ou a menos troca o estrato.',
+    no_limite: 'No limite: uma medida está dentro do erro de medida de um corte que muda a sugestão.'
+  };
+  var DISCORDO_MOTIVOS = ['idade', 'reserva', 'padrao_fratura', 'medida', 'preferencia_paciente', 'outro'];
+  var TC_STATUS = ['nao_feita', 'sem_headsplit', 'com_headsplit'];
+  var OPCOES_ESTRATO = { naoop: 'Tratamento não operatório', fix: 'Redução e fixação (placa ou haste)', placa: 'Osteossíntese com placa', reversa: 'Artroplastia reversa',
+    hemi: 'Hemiartroplastia', fixtm: 'Fixação do tubérculo maior', artro: 'Artroplastia (hemi ou reversa)' };
+  function LE(texto, src, ev, pop, det) { return { texto: texto, ev: ev, pop: pop || '', det: det || '', fontes: (src || []).map(function (q) { return { n: q.n, u: q.u, pmid: q.pmid || null }; }) }; }
+  var POP_GOUDIE = '2.230 adultos, mediana de 72 anos; a forma de medir do estudo pode diferir da deste app';
+  var LN = {
+    iyengar: LE('Sem cirurgia, a consolidação foi de 98% numa revisão de séries.', [SRC.iyengar], 'Revisão', '12 estudos, 650 pacientes, média de 65 anos, a maioria com 1 ou 2 partes', 'Complicações em 13%; Constant médio de 74.'),
+    martinez: LE('Imobilizar por 1 semana em vez de 3 não mudou dor nem função até 2 anos.', [SRC.martinez], 'ECR', '143 randomizados e 111 analisados, tratados sem cirurgia, média de 70 anos, padrões de fratura variados'),
+    nitep2: LE('Em 2 partes a partir de 60 anos, operar não melhorou a função: diferença de 1,1 ponto no DASH.', [SRC.nitep2], 'ECR', '88 pacientes de 60 anos ou mais, 2 partes com desvio acima de 1 cm ou 45°, colo cirúrgico ou anatômico', 'IC 95% de −7,8 a 9,4; diferença mínima importante de 10. As 3 complicações que exigiram nova cirurgia foram no grupo operado.'),
+    profher: LE('Com o colo cirúrgico envolvido, operar não melhorou o Oxford: diferença de 0,75 ponto.', [SRC.profher], 'ECR', '250 adultos, média de 66 anos, fratura desviada com o colo cirúrgico envolvido', 'IC 95% de −1,33 a 2,84; diferença mínima importante de 5.'),
+    cb2001: LE('Em 2 partes com translação no idoso, operar não melhorou o resultado em nenhum grau de translação.', [SRC.cb2001], 'Coorte', '126 fraturas de 2 partes com translação, média de 72 anos'),
+    nitep34: LE('Em 3 e 4 partes a partir de 60 anos, placa e hemiartroplastia não superaram o não operatório.', [SRC.nitep], 'ECR', '160 pacientes de 60 anos ou mais, média de 70 anos; a classificação exigia contato ósseo entre os fragmentos', 'DASH contra placa: 1,07 (−9,5 a 11,7); contra hemiartroplastia: 3,78 (−7,0 a 14,6). Complicações em 5,8% (não operatório), 45% (placa) e 10% (hemiartroplastia).'),
+    boons: LE('Em 4 partes a partir de 65 anos, a hemiartroplastia não superou o não operatório.', [SRC.boons], 'ECR', '50 pacientes de 65 anos ou mais com fratura de 4 partes'),
+    cb2002: LE('Impactada em valgo tratada sem cirurgia: 81% de resultados bons ou excelentes no primeiro ano.', [SRC.cb2002, SRC.moosmann], 'Coorte', '125 fraturas B1.1 impactadas em valgo, tratadas sem cirurgia e documentadas prospectivamente', '80,6%, conforme a idade e o desvio. Na validação retrospectiva do St. Gallen (Moosmann 2026, 730 pacientes), um único paciente seguiu a via 10 (impactada em valgo, sem cirurgia) e teve cirurgia secundária: não permite conclusão.'),
+    contraGoudie: LE('Pesa contra: ângulo até 90° com translação de 50% ou mais teve pseudartrose em 84% sem cirurgia.', [SRC.goudie], 'Coorte', POP_GOUDIE, '83,7% nesse grupo; com ângulo acima de 90° e translação abaixo de 50%, em torno de 1%.'),
+    contraSemContato: LE('Pesa contra: sem contato entre cabeça e diáfise, o caso fica fora da definição usada no NITEP; a posição canadense sugere cirurgia, com certeza muito baixa.', [SRC.lapner, SRC.nitep], 'Consenso', 'posição canadense: população acima de 60 anos, recomendação condicional; NITEP: contato ósseo entre os fragmentos'),
+    tm10em34: LE('Em 3 e 4 partes, o tubérculo desviado mais de 1 cm faz parte da própria definição de Neer usada nos ensaios: aqui é informação, não motivo a mais.', [SRC.nitep], 'ECR', 'NITEP: 3 e 4 partes pela definição de Neer (segmento desviado mais de 1 cm ou 45°)'),
+    varo6064: LE('Pesa contra: varo abaixo de 115° teve pior Oxford sem cirurgia numa coorte de 3 e 4 partes.', [SRC.matheron24], 'Coorte', '104 pacientes com fratura de 3 e 4 partes tratados sem cirurgia'),
+    cb2004: LE('Em 2 partes impactadas em varo, o grau de varo não piorou a função em 1 ano; a idade foi o principal preditor.', [SRC.cb2004], 'Coorte', '99 pacientes com fratura A2.2 impactada em varo, tratados sem cirurgia'),
+    tabaco: LE('Tabagismo é preditor independente de pseudartrose sem cirurgia.', [SRC.goudie], 'Coorte', POP_GOUDIE),
+    jovemSemEnsaio: LE('Sem ensaio nesta idade: o resultado dos ensaios a partir de 60 anos não se transfere.', [SRC.cochrane, SRC.lapner], 'Revisão', 'Cochrane 2022: evidência ausente ou insuficiente abaixo de 60 anos; posição canadense: efeito desconhecido nos mais jovens', 'Em andamento: Young Shoulder CARE, ensaio de 50 a 65 anos, osteossíntese contra não operatório, 60 pacientes previstos.'),
+    sgaPlaca: LE('St. Gallen: placa se a reconstrução estável for possível, abaixo de 65 anos.', [SRC.spross19], 'Coorte', 'algoritmo de nível III, coorte prospectiva de 192 pacientes'),
+    kersch: LE('Abaixo de 50 anos, a placa foi a preferência em padrões complexos num levantamento de cirurgiões.', [SRC.kersch], 'Opinião de cirurgiões', '340 cirurgiões, 7.012 cenários; preferência, não resultado', 'Entre 50 e 70 anos houve equilíbrio entre placa e reversa.'),
+    artroSga: LE('Último recurso nesta idade: o St. Gallen indica hemiartroplastia quando a reconstrução estável não é possível, abaixo de 65 anos. Não há ensaio.', [SRC.spross19], 'Coorte', 'algoritmo de nível III, coorte prospectiva de 192 pacientes'),
+    cochraneAdd: LE('Pesa contra: sem ganho de função e com mais cirurgia adicional, com risco relativo de 2,06.', [SRC.cochrane], 'Revisão', 'ensaios de cirurgia contra tratamento não operatório, a maioria com pacientes de 60 anos ou mais', 'IC 95% de 1,21 a 3,51; 38 cirurgias adicionais a mais por 1.000; certeza baixa. Placa e haste tiveram resultado parecido (posição canadense; condicional, certeza moderada).'),
+    motGoudie: LE('Motivo para discutir: ângulo até 90° com translação de 50% ou mais, grupo com pseudartrose em 84% sem cirurgia.', [SRC.goudie, SRC.fast], 'Coorte', POP_GOUDIE, 'Separação entre cabeça e diáfise na TC 3D (classificação FAST): razão de riscos de pseudartrose em 1 ano de 6,5 (3,9 a 10,9) sem cirurgia, em 993 pacientes com TC, estudo retrospectivo (Robinson 2026).'),
+    motDelphi2: LE('Motivo para discutir: desvio grave pelas medidas. Nos ensaios de 2 partes, operar não melhorou a função, e a reversa não foi testada em 2 partes.', [SRC.nitep2, SRC.profher], 'ECR', 'NITEP: 88 pacientes de 60 anos ou mais com 2 partes; PROFHER: 250 adultos com o colo cirúrgico envolvido'),
+    motTransl100: LE('Motivo para discutir: translação de 100% ou mais. A posição canadense sugere cirurgia, com certeza muito baixa.', [SRC.lapner], 'Consenso', 'posição canadense: população acima de 60 anos, recomendação condicional'),
+    motTm10: LE('Motivo para discutir: tubérculo maior desviado mais de 10 mm. A posição canadense sugere cirurgia, com certeza muito baixa.', [SRC.lapner], 'Consenso', 'posição canadense: população acima de 60 anos, recomendação condicional'),
+    motVaro: LE('Motivo para discutir: varo abaixo de 115° entre 60 e 64 anos, faixa de idade sem ensaio que decida.', [SRC.matheron24], 'Coorte', '104 pacientes com fratura de 3 e 4 partes tratados sem cirurgia; em 2 partes o corte não foi estudado'),
+    motVasc: LE('Motivo para discutir: alerta vascular. Se houver lesão arterial, redução e fixação fazem parte do reparo.', [SRC.kriechling24], 'Coorte', 'série de lesões arteriais em fratura do úmero proximal'),
+    placaNitep: LE('Pesa contra: placa em 3 e 4 partes a partir de 60 anos teve 45% de complicações.', [SRC.nitep], 'ECR', '160 pacientes de 60 anos ou mais, média de 70 anos, com contato ósseo entre os fragmentos', 'Revisão em 22%. A posição canadense relata mais reoperação com placa em 3 e 4 partes (recomendação forte, certeza moderada).'),
+    delphi: LE('Entre 65 e 85 anos, com desvio grave, a reversa superou a placa em 13 pontos de Constant.', [SRC.delphi], 'ECR', '124 pacientes de 65 a 85 anos, fraturas AO/OTA B2 e C2 com desvio grave; o ensaio excluiu demência e doença neurológica', 'Constant de 68,0 contra 54,6: diferença de 13,4 (6,2 a 20,6); no grupo C2, 18,7 (9,3 a 28,2); no B2, 7,6 (−3,8 a 19,1).'),
+    placa6064ok: LE('De 60 a 64 anos não há ensaio da placa contra a reversa. A placa se discute se a reconstrução estável for possível na TC: aqui o DTI é de 1,4 ou mais, não há cominuição medial e os critérios de Hertel estão ausentes.', [SRC.spross19, SRC.vacc, SRC.osterhoff], 'Coorte', 'St. Gallen: placa abaixo de 65 anos ou com osso bom, nível III; Hertel ausente com valor preditivo negativo de 99,2% para necrose em 204 pacientes de 65 anos ou mais'),
+    jung: LE('Ângulo abaixo de 110° antes da cirurgia: fator independente de perda de redução depois de placa.', [SRC.jung], 'Coorte', '252 placas bloqueadas'),
+    osterhoff: LE('Cominuição do calcar: razão de chances de 4,4 para resultado funcional ruim depois de placa.', [SRC.osterhoff], 'Coorte', '74 placas, média de 63 anos', 'IC 95% de 1,4 a 13,7, para Constant abaixo de 65.'),
+    placaValgoOk: LE('No valgo, a placa falhou bem menos que no varo: complicações em 19% contra 79%.', [SRC.solberg], 'Coorte', '70 placas bloqueadas em pacientes acima de 55 anos com 3 e 4 partes, estudo retrospectivo', 'Constant de 71 contra 63; melhor resultado com extensão metafisária acima de 2 mm.'),
+    placaValgoLim: LE('No valgo, a placa só se discute abaixo de 70 anos e com osso bom (DTI de 1,4 ou mais).', [SRC.solberg, SRC.spross19], 'Coorte', 'Solberg: 70 placas acima de 55 anos, retrospectivo; St. Gallen: abaixo de 65 anos ou osso bom, nível III'),
+    kussad: LE('Contra o não operatório, a reversa somou 8 pontos de Constant em média, perto do mínimo importante (9,3), com certeza baixa.', [SRC.kussad, SRC.miquel24, SRC.hanisch26, SRC.du26], 'ECR', 'metanálise de 3 ensaios, 190 pacientes de 60 anos ou mais com 3 e 4 partes', '+8,49 (0,53 a 16,46); com o intervalo modificado, −0,55 a 17,53. Complicações em 5 de 90 contra 4 de 100; reoperação só após reversa (2 de 90). Miquel 2024, acima de 70 anos: 8,84 (1,57 a 16,11). Hanisch 2026, 60 a 90 anos: WOOS de 76,9 contra 56,2 (mínimo importante de 12,4), estudo pequeno. Reversa primária com menos revisão que a de salvamento: risco relativo de 0,41 em 17 estudos observacionais (Du 2026); parte da diferença pode ser seleção.'),
+    revIdade: LE('Os ensaios da reversa tiveram média de idade acima de 70 anos.', [SRC.miquel24, SRC.hanisch26], 'ECR', 'Miquel 2024: acima de 70 anos; Hanisch 2026: 60 a 90 anos, média de 72,9'),
+    rev80: LE('A partir de 80 anos, a reversa melhorou a dor, sem ganho de função sobre o não operatório.', [SRC.lopiz19, SRC.lopiz25lp], 'ECR', '59 pacientes analisados, de 80 anos ou mais, com 3 ou 4 partes', 'Nos sobreviventes do mesmo ensaio, com cerca de 7,5 anos, o Constant foi de 62 contra 51 a favor da reversa (29 de 62 pacientes; Lopiz 2025).'),
+    revValgo: LE('Não equivalente neste padrão: os ensaios da reversa não separaram a impactada em valgo.', [SRC.delphi, SRC.hanisch26], 'ECR', 'o DelPhi incluiu só fraturas AO/OTA B2 e C2; NITEP e Hanisch não relataram o valgo à parte'),
+    contraParcial: LE('Pesa contra: a ajuda parcial se associou a pior resultado depois da reversa, com razão de chances de 3,6.', [SRC.lopiz26crit], 'Coorte', '117 reversas em pacientes de 75 anos ou mais com 3 ou 4 partes, coorte retrospectiva', 'IC 95% de 1,5 a 8,4, em análise univariada; na multivariada, só o ASA ficou independente.'),
+    revIndep: LE('Os ensaios da reversa incluíram pacientes independentes.', [SRC.delphi, SRC.hanisch26], 'ECR', 'DelPhi: sem demência nem doença neurológica; Hanisch: sem pacientes institucionalizados nem com baixa cooperação'),
+    revExcl: LE('Os ensaios da reversa excluíram demência ou pacientes institucionalizados.', [SRC.delphi, SRC.hanisch26], 'ECR', 'DelPhi: sem demência nem doença neurológica; Hanisch: sem pacientes institucionalizados nem com baixa cooperação'),
+    hemiCan: LE('Pesa contra: a reversa superou a hemiartroplastia em função e dor.', [SRC.lapner], 'Consenso', 'posição canadense: recomendação forte, certeza moderada', 'Diferença média de 16,1 pontos (11,5 a 20,7). A Cochrane 2022 (2 ensaios, 161 participantes) não achou diferença de função entre reversa e hemiartroplastia, com certeza muito baixa: diverge da posição canadense.'),
+    fragilFix: LE('Pesa contra: mais complicações sem ganho de função, numa população que os ensaios excluíram.', [SRC.cochrane, SRC.delphi], 'ECR', 'o DelPhi excluiu demência e doença neurológica; os demais ensaios incluíram poucos pacientes dependentes'),
+    platzer: LE('Desvio abaixo de 5 mm: 97% de resultados bons ou excelentes sem cirurgia.', [SRC.platzer], 'Série de casos', '135 pacientes com desvio de 1 a 5 mm, tratados sem cirurgia e seguidos por 3,7 anos em média', 'Acima de 3 mm o resultado foi um pouco pior, sem significância estatística; pacientes na oitava e na nona décadas tiveram resultado pior.'),
+    park: LE('Atividade acima da cabeça: fixar a partir de 3 mm é opinião, tirada de uma série pequena de operados.', [SRC.park97], 'Opinião de especialistas', '14 pacientes operados', 'A mesma fonte sugere fixar acima de 5 mm em jovem ativo.'),
+    tmDiverge: LE('Entre 5 e 10 mm as fontes divergem: a AO considera significativo acima de 5 mm, e o St. Gallen indica fixar acima de 5 mm abaixo de 65 anos ou com osso bom.', [SRC.ao, SRC.spross19], 'Opinião de especialistas', 'St. Gallen: algoritmo de nível III, coorte prospectiva de 192 pacientes'),
+    tmSemEnsaio: LE('Sem ensaio para o tubérculo maior isolado: para a Cochrane, a evidência é ausente ou insuficiente.', [SRC.cochrane], 'Revisão', 'fratura de tubérculo em 2 partes; PROFHER e NITEP exigiam traço no colo'),
+    tmFora: LE('Acima de 10 mm não há ensaio: a posição canadense excluiu o tubérculo isolado, e para a Cochrane a evidência é ausente ou insuficiente.', [SRC.lapner, SRC.cochrane], 'Revisão', 'tubérculo maior isolado: fora da posição canadense, do PROFHER e do NITEP'),
+    ripoll: LE('Medidas em 2D subestimaram o desvio do tubérculo em 1 a 2,6 mm contra a medida 3D: perto de 5 ou de 10 mm, considere TC.', [SRC.ripoll], 'Estudo de medida', '77 TCs; medidas 2D projetadas da própria TC, não de radiografia simples'),
+    tmFragil: LE('Pesa contra: na baixa reserva, a fixação do tubérculo é evitada por consenso; não há estudo nesta população.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado'),
+    hsPeters: LE('Osteossíntese do head-split: complicações em 88% numa série de casos.', [SRC.peters], 'Série de casos', '30 casos (24 osteossínteses, 4 reversas e 2 hemiartroplastias), nível IV', 'Necrose em 42%, revisão em 29% e falha clínica em 50% das osteossínteses.'),
+    hsReversa: LE('Os autores da série concluem que a reversa pode ser a opção mais previsível em idosos.', [SRC.peters], 'Série de casos', '30 casos, nível IV; só 4 reversas'),
+    hsCons: LE('Head-split é fator de decisão em dois consensos de especialistas.', [SRC.dach, SRC.floyd], 'Consenso', 'Delphi com 18 ombristas e Delphi com 29 cirurgiões'),
+    hsFora: LE('Para a Cochrane, a evidência é insuficiente em fratura da superfície articular; a posição canadense excluiu o head-split.', [SRC.cochrane, SRC.lapner], 'Revisão', 'head-split e traço articular: fora das populações dos ensaios'),
+    hsPrazo: LE('Se operar, quando: fixação em 3 a 5 dias quando o envolvimento articular é de 35% ou mais. É prazo, não indicação.', [SRC.mennesT], 'Consenso', 'Delphi com 61 especialistas, consenso de 80% ou mais'),
+    prazoArtro: LE('Se operar, quando: artroplastia entre 6 e 14 dias quando há varo da cabeça ou translação quase completa da diáfise. É prazo, não indicação.', [SRC.mennesT], 'Consenso', 'Delphi com 61 especialistas, consenso de 80% ou mais; sem consenso para a maioria das fraturas não urgentes')
+  };
+  function simNao(v) { return v === true ? 'sim' : ((v === 'sim' || v === 'nao') ? v : ''); }
+  /* eixo do paciente a partir de 60 anos: 'com' (com reserva), 'leve' (demanda baixa ou ajuda parcial) ou 'fragil' (dependente, cognição grave ou comorbidade grave).
+     Resposta em branco nunca vira "com reserva": devolve todos os níveis ainda possíveis com as respostas dadas. */
+  function reservaDo(c) {
+    c = c || {};
+    var R = { demanda: ['baixa', 'moderada', 'alta'], indep: ['independente', 'parcial', 'dependente'], cog: ['preservada', 'grave'], comorb: ['nao', 'sim'] };
+    var NOME = { demanda: 'demanda funcional', indep: 'independência', cog: 'cognição', comorb: 'comorbidade grave (sim ou não)' };
+    var v = { demanda: c.demanda, indep: c.indep, cog: c.cog, comorb: simNao(c.comorb) }, ks = ['demanda', 'indep', 'cog', 'comorb'];
+    var faltam = ks.filter(function (k) { return R[k].indexOf(v[k]) < 0; });
+    function nivel(x) { return (x.indep === 'dependente' || x.cog === 'grave' || x.comorb === 'sim') ? 'fragil' : ((x.demanda === 'baixa' || x.indep === 'parcial') ? 'leve' : 'com'); }
+    var poss = {};
+    (function rec(i, x) {
+      if (i === ks.length) { poss[nivel(x)] = true; return; }
+      var k = ks[i];
+      (faltam.indexOf(k) >= 0 ? R[k] : [v[k]]).forEach(function (val) { var y = Object.assign({}, x); y[k] = val; rec(i + 1, y); });
+    })(0, {});
+    var niveis = ['com', 'leve', 'fragil'].filter(function (n) { return poss[n]; });
+    return { completa: !faltam.length, faltam: faltam.map(function (k) { return NOME[k]; }), niveis: niveis, nivel: niveis.length === 1 ? niveis[0] : null,
+      motivos: { dependente: v.indep === 'dependente', cog: v.cog === 'grave', comorb: v.comorb === 'sim', demanda: v.demanda === 'baixa', parcial: v.indep === 'parcial' } };
+  }
+  /* marcações do caso, já na ordem de prioridade: [alerta] e [exceção] vêm primeiro e nunca saem do cartão */
+  function marcasDoEstrato(res, c) {
+    var age = c && c.idade, out = [];
+    if ((res.alertaTipos || []).length) out.push('alerta');
+    if (res.ecr && (res.cirMotivos || []).length) out.push('excecao');
+    if (res.vascular) out.push('vascular');
+    if (res.varoRel) out.push('varo6064');
+    if (res.soTM && (res.ecr || res.luxReduzida)) out.push('fora_ensaios');
+    if (has(age) && age >= 55 && age <= 65) out.push('fronteira_idade');
+    if (res.estado === 'limitrofe') out.push('no_limite');
+    return out;
+  }
+  function listaOu(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' ou ' + l[l.length - 1] : (l[0] || ''); }
+  /* as opções e os papéis de um estrato, para um nível de reserva ('com', 'leve' ou 'fragil'; ignorado abaixo de 60 e sem desvio) */
+  function opcoesDoEstrato(E, nivel) {
+    var res = E.res, f = E.f, c = E.c, m = E.m, th = E.th, age = c.idade, M = E.marcas, ops = [];
+    var tem = function (k) { return M.indexOf(k) >= 0; }, P = res.level === 'ok' ? 'P' : 'A', vasc = tem('vascular');
+    var p34 = f.partes === '3' || f.partes === '4', jov = age < th.idadeECR, mot = E.reserva.motivos;
+    var aGoudie = (res.alertaTipos || []).indexOf('goudie') >= 0, aDelphi = (res.alertaTipos || []).indexOf('delphi') >= 0;
+    var exTransl = res.ecr && (res.cirMotivos || []).indexOf('transl100') >= 0, exTm = res.ecr && (res.cirMotivos || []).indexOf('tm10') >= 0, varo = tem('varo6064');
+    var fuma = simNao(c.tabaco) === 'sim' ? LN.tabaco : null;
+    var r30 = null;
+    res.items.forEach(function (i) { if (i.id === 'R30' && i.curto && !aGoudie) r30 = LE(i.curto, [SRC.goudie], 'Coorte', POP_GOUDIE); });
+    function op(id, papel, linhas, nome) { ops.push({ id: id, nome: nome || OPCOES_ESTRATO[id], papel: papel, linhas: linhas.filter(Boolean) }); }
+    var fragTx = [mot.dependente ? 'dependência' : '', mot.cog ? 'comprometimento cognitivo grave' : '', mot.comorb ? 'comorbidade grave' : ''].filter(Boolean);
+    var leveTx = [mot.demanda ? 'baixa demanda' : '', mot.parcial ? 'ajuda parcial' : ''].filter(Boolean);
+    var favorFragil = LE('Pesa a favor: ' + listaOu(fragTx.length ? fragTx : ['dependência', 'comprometimento cognitivo grave', 'comorbidade grave']) + '.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado');
+    var favorLeve = LE('Pesa a favor: ' + listaOu(leveTx.length ? leveTx : ['baixa demanda', 'ajuda parcial']) + '.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado');
+    var contraFragil = LE('Pesa contra: ' + listaOu(fragTx.length ? fragTx : ['dependência', 'comprometimento cognitivo grave', 'comorbidade grave']) + ' se associou a pior resultado depois da reversa, em estudo retrospectivo.', [SRC.lopiz26crit], 'Coorte',
+      '117 reversas em pacientes de 75 anos ou mais com 3 ou 4 partes, coorte retrospectiva', 'Comprometimento cognitivo grave foi o preditor mais forte (p < 0,001); Charlson acima de 5 com razão de chances de 2,7 (1,1 a 6,3); falta de apoio social, 4,1 (1,2 a 13,6). Análise univariada: na multivariada, só o ASA ficou independente.');
+    var prazo = (has(m.nsa) && m.nsa < th.varo) || exTransl ? LN.prazoArtro : null;
+
+    if (E.osso === 'sem_desvio') op('naoop', P, [LN.iyengar, LN.martinez, fuma]);
+    else if (E.osso === 'tm') {
+      var gt = m.gtMm, banda = gt < th.tmDesvio ? 'lt5' : (gt <= th.tmCirurgia ? 'm5a10' : 'gt10'), acima = c.acimaCabeca === 'sim' && gt >= 3;
+      var baixa = !jov && nivel !== 'com', favor = jov ? null : (nivel === 'fragil' ? favorFragil : (nivel === 'leve' ? favorLeve : null));
+      if (banda === 'lt5') {
+        op('naoop', P, [favor, LN.platzer, fuma]);
+        if (acima && !baixa) op('fixtm', 'D', [LN.park]);
+      } else if (banda === 'm5a10') {
+        if (jov) { op('fixtm', 'A', [LN.tmDiverge, LN.ripoll]); op('naoop', 'A', [LN.tmSemEnsaio, fuma]); }
+        else { op('naoop', P, [favor, LN.tmSemEnsaio, fuma]); op('fixtm', baixa ? 'E' : 'D', baixa ? [LN.tmFragil, LN.tmDiverge] : [LN.tmDiverge, LN.ripoll]); }
+      } else if (jov) { op('fixtm', 'A', [LN.tmDiverge, LN.tmFora]); op('naoop', 'D', [LN.tmFora, fuma]); }
+      else if (nivel === 'com') { op('naoop', 'A', [LN.tmFora, fuma]); op('fixtm', 'A', [LN.tmFora, LN.tmDiverge, LN.ripoll]); }
+      else { op('naoop', 'A', [favor, LN.tmFora, fuma]); op('fixtm', nivel === 'leve' ? 'D' : 'E', nivel === 'leve' ? [LN.tmFora, LN.tmDiverge] : [LN.tmFragil, LN.tmFora]); }
+    } else if (jov) {
+      var fragJ = mot.dependente || mot.cog || mot.comorb, pct = f.partes === '4' ? (f.impac === 'valgo' ? 95 : 100) : 98;
+      op('fix', 'A', [LE('Especialistas: ' + pct + '% operariam uma vinheta parecida, num paciente de 55 anos saudável. É preferência, não resultado.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; o resumo não informa o grau de desvio da vinheta'),
+        LN.sgaPlaca, (p34 && age < 50) ? LN.kersch : null]);
+      op('naoop', (!p34 || fragJ) ? 'A' : 'D', [fragJ ? favorFragil : null, LN.jovemSemEnsaio, r30, fuma]);
+      if (p34) op('artro', 'D', [LN.artroSga]);
+    } else if (!p34) {
+      /* 60+ com 2 partes: simples (com reserva) ou baixa reserva */
+      var motivos = [aGoudie ? LN.motGoudie : null, (aDelphi && !aGoudie) ? LN.motDelphi2 : null, exTransl ? LN.motTransl100 : null, exTm ? LN.motTm10 : null,
+        (varo && nivel === 'com') ? LN.motVaro : null, vasc ? LN.motVasc : null].filter(Boolean);
+      if (nivel === 'fragil') motivos = vasc ? [LN.motVasc] : [];
+      op('naoop', P, [aGoudie ? LN.contraGoudie : null, nivel === 'fragil' ? favorFragil : (nivel === 'leve' ? favorLeve : null), varo ? LN.varo6064 : null, varo ? LN.cb2004 : null, LN.nitep2, LN.profher, LN.cb2001, r30, fuma]);
+      op('fix', motivos.length ? 'D' : 'E', [nivel === 'fragil' ? LN.fragilFix : LN.cochraneAdd].concat(motivos));
+    } else {
+      /* 60+ com 3 ou 4 partes: complexa (com reserva), complexa impactada em valgo, ou baixa reserva */
+      var valgo = f.impac === 'valgo', nEvid = valgo ? LN.cb2002 : LN.nitep34;
+      var contraN = [aGoudie ? LN.contraGoudie : null, exTransl ? LN.contraSemContato : null, varo ? LN.varo6064 : null];
+      var hc = has(m.calcarMm) && has(m.hingeMm), hertelNeg = hc && m.calcarMm >= th.calcar && m.hingeMm <= th.dobradica, dtiOk = has(m.dti) && m.dti >= th.dti;
+      var falta = [!has(m.dti) ? 'DTI não medido' : (dtiOk ? '' : 'DTI abaixo de 1,4'), f.com_med ? 'cominuição medial' : '', !hc ? 'critérios de Hertel não medidos' : (hertelNeg ? '' : 'critério de Hertel presente')].filter(Boolean);
+      var reservaLinhas = nivel === 'fragil' ? [contraFragil, LN.revExcl] : (nivel === 'leve' ? [mot.parcial ? LN.contraParcial : null, LN.revIndep] : []);
+      var extraPlaca = [(age >= 65 && age <= 85) ? LN.delphi : null, (has(m.nsa) && m.nsa < th.varoPlaca) ? LN.jung : null, f.com_med ? LN.osterhoff : null];
+      var papelPlaca, lPlaca;
+      if (nivel === 'fragil') { papelPlaca = 'E'; lPlaca = [LN.placaNitep, LN.fragilFix]; }
+      else if (nivel === 'leve') { var ml = [aGoudie ? LN.motGoudie : null, exTransl ? LN.motTransl100 : null].filter(Boolean); papelPlaca = ml.length ? 'D' : 'E'; lPlaca = [LN.placaNitep].concat(ml, extraPlaca); }
+      else if (valgo) { var pv = age <= 69 && dtiOk; papelPlaca = pv ? 'D' : 'E'; lPlaca = pv ? [LN.placaNitep, LN.placaValgoOk, LN.placaValgoLim] : [LN.placaValgoLim, LN.placaNitep].concat(extraPlaca); }
+      else if (age < 65) {
+        var c4 = !falta.length; papelPlaca = c4 ? 'D' : 'E';
+        lPlaca = [LN.placaNitep, c4 ? LN.placa6064ok : LE('De 60 a 64 anos, a placa só se discute com DTI de 1,4 ou mais, sem cominuição medial e com os critérios de Hertel ausentes. Neste caso: ' + falta.join('; ') + '.', [SRC.spross19, SRC.vacc, SRC.osterhoff], 'Coorte', 'St. Gallen: placa abaixo de 65 anos ou com osso bom, nível III')].concat(extraPlaca);
+      } else { papelPlaca = 'E'; lPlaca = [LN.placaNitep].concat(extraPlaca); }
+      op('naoop', (nivel === 'com') ? 'A' : P, contraN.concat([nivel === 'fragil' ? favorFragil : (nivel === 'leve' ? favorLeve : null), nEvid, valgo ? LN.nitep34 : ((f.partes === '4' && age >= 65) ? LN.boons : null), exTm ? LN.tm10em34 : null, fuma]));
+      op('reversa', (nivel === 'com' && !valgo) ? 'A' : 'D', reservaLinhas.concat([(valgo && nivel === 'com') ? LN.revValgo : null, age < 65 ? LN.revIdade : null, age >= 80 ? LN.rev80 : null, LN.kussad, (aDelphi && age >= 65 && age <= 85) ? LN.delphi : null, prazo]));
+      op('placa', papelPlaca, lPlaca);
+      op('hemi', 'E', [LN.hemiCan, (f.partes === '4' && age >= 65) ? LN.boons : null]);
+    }
+    /* com alerta vascular, fixação nunca fica em EVITAR: se houver lesão arterial, redução e fixação fazem parte do reparo */
+    ops.forEach(function (o) {
+      if (vasc && (o.id === 'fix' || o.id === 'placa' || o.id === 'fixtm')) {
+        if (o.papel === 'E') o.papel = 'D';
+        if (o.papel === 'D' && o.linhas.indexOf(LN.motVasc) < 0) o.linhas.splice(Math.min(1, o.linhas.length), 0, LN.motVasc);
+      }
+      o.detalhes = o.linhas.slice(); o.linhas = o.linhas.slice(0, 3); o.papelNome = PAPEIS[o.papel];
+    });
+    return ops;
+  }
+  function papeisTexto(ops) { return (ops || []).map(function (o) { return o.id + ':' + (o.papel || '-'); }).join(';'); }
+  /* o estrato do caso. Devolve null onde a caixa não lista opções (urgência, dado faltando, TC pendente, partes e medidas que não batem, varo não excluído),
+     sem as partes de Neer, ou com 1 parte e medida que atinge desvio. */
+  function estratoDo(res, ctx) {
+    if (!res || !ctx) return null;
+    var f = ctx.f || {}, c = ctx.c || {}, m = ctx.m || {}, th = ctx.T || T, age = c.idade;
+    if (m.escalaAviso) m = Object.assign({}, m, { gtMm: undefined, calcarMm: undefined, hingeMm: undefined });
+    if (res.estado === 'head_split') {
+      var hs = [{ id: 'reversa', linhas: [LN.hsReversa, LN.hsFora] }, { id: 'fix', linhas: [LN.hsPeters, LN.hsPrazo] }, { id: 'hemi', linhas: [LN.hsFora] }, { id: 'naoop', linhas: [LN.hsCons, LN.hsFora] }];
+      hs.forEach(function (o) { o.nome = OPCOES_ESTRATO[o.id]; o.papel = null; o.papelNome = ''; o.detalhes = o.linhas.slice(); });
+      return { versao: ESTRATO_VERSAO, id: 'fora_headsplit', nome: 'Fora dos estratos · head-split ou traço articular confirmado na TC', intro: 'Os ensaios randomizados e a posição canadense não cobrem head-split: a lista não tem papéis.',
+        osso: 'fora', paciente: null, reserva: { completa: reservaDo(c).completa, faltam: [] }, marcas: [], marcasVisiveis: [], atencao: [], calculadora: null, semPapeis: true, pedir: [], opcoes: hs,
+        nota: 'Nenhuma é o padrão, e a ordem da lista não é preferência: decisão com ombrista.' };
+    }
+    if (res.estado === 'urgente' || SEM_SUGESTAO.indexOf(res.estado) >= 0 || /^sem_/.test(res.estado || '') || !has(age)) return null;
+    var partes = f.partes, osso;
+    if (PARTES_NEER.indexOf(partes) < 0) return null;
+    if (res.soTM) { if (!has(m.gtMm)) return null; osso = 'tm'; }
+    else if (partes === '1') { if ((res.desvio || []).length) return null; osso = 'sem_desvio'; }
+    else osso = (partes === '2') ? 'p2' : 'p34';
+    var jov = age < th.idadeECR, rv = reservaDo(c), marcas = marcasDoEstrato(res, c);
+    var E = { res: res, f: f, c: c, m: m, th: th, osso: osso, marcas: marcas, reserva: rv };
+    var NP = { 1: '1 parte', 2: '2 partes', 3: '3 partes', 4: '4 partes' }, RT = { com: 'com reserva', leve: 'baixa reserva, leve', fragil: 'baixa reserva, fragilidade' };
+    var valgo = osso === 'p34' && f.impac === 'valgo', ops = null, id, nome, intro = '', paciente = jov ? 'jovem' : null, semPapeis = false, pedir = [];
+    var bandaTx = osso === 'tm' ? (m.gtMm < th.tmDesvio ? 'desvio abaixo de 5 mm' : (m.gtMm <= th.tmCirurgia ? 'desvio de 5 a 10 mm' : 'desvio acima de 10 mm')) : '';
+    if (osso === 'sem_desvio') { id = 'sem_desvio'; nome = 'Sem desvio · 1 parte'; ops = opcoesDoEstrato(E, rv.nivel || 'com'); paciente = jov ? 'jovem' : (rv.nivel || 'a_informar'); }
+    else if (jov) {
+      ops = opcoesDoEstrato(E, 'com');
+      if (osso === 'tm') { id = 'tm_jovem'; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · abaixo de 60 anos'; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
+      else { id = 'jovem'; nome = 'Jovem desviada · ' + NP[partes] + (valgo ? ', impactada em valgo' : ''); intro = 'Abaixo de 60 anos não há ensaio randomizado: os papéis vêm de consenso de especialistas.'; }
+    } else {
+      var nivel = rv.nivel;
+      if (!nivel) {
+        /* reserva a informar: os papéis só aparecem se a resposta que falta não mudar nenhum deles */
+        var vs = rv.niveis.map(function (n) { return opcoesDoEstrato(E, n); }), t0 = papeisTexto(vs[0]);
+        if (vs.every(function (v) { return papeisTexto(v) === t0; })) ops = vs[0];
+        else { semPapeis = true; ops = []; }
+        pedir = rv.faltam.slice(); paciente = 'a_informar';
+        id = (osso === 'tm' ? 'tm_' : '') + 'reserva_a_informar';
+        nome = (osso === 'tm' ? 'Tubérculo maior isolado · ' + bandaTx : '60+ · ' + NP[partes] + (valgo ? ', impactada em valgo' : '')) + ' · reserva a informar';
+        intro = semPapeis ? 'Para ver o papel de cada opção, responda no passo do paciente: ' + pedir.join(', ') + '. Sem isso, a lista abaixo não tem papéis.'
+          : 'Falta responder sobre o paciente (' + pedir.join(', ') + '), mas a resposta não mudaria nenhum papel abaixo.';
+      } else {
+        ops = opcoesDoEstrato(E, nivel); paciente = nivel;
+        if (osso === 'tm') { id = 'tm_' + nivel; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · ' + RT[nivel]; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
+        else if (nivel === 'com') {
+          id = osso === 'p2' ? 'simples' : (valgo ? 'valgo' : 'complexa');
+          nome = (osso === 'p2' ? '60+ simples · ' : '60+ complexa · ') + NP[partes] + (valgo ? ', impactada em valgo' : '') + ' · com reserva';
+          if (valgo) intro = 'Os ensaios da reversa não separaram a impactada em valgo: aqui o não operatório é a única alternativa sem ressalva.';
+        } else {
+          id = 'baixa_' + nivel; nome = '60+ baixa reserva · ' + (nivel === 'leve' ? 'leve' : 'fragilidade') + ' · ' + NP[partes] + (valgo ? ', impactada em valgo' : '');
+          intro = 'Nenhum ensaio mostrou que a reserva muda o efeito do tratamento: ela entra por prognóstico e por consenso de especialistas.';
+        }
+      }
+    }
+    var vis = marcas.slice(0, 2), atencao = marcas.slice(2).map(function (k) { return MARCA_TEXTO[k]; });
+    var calc = (!jov && has(age) && age >= 65 && (paciente === 'leve' || paciente === 'fragil')) ? { n: SRC.mennesM.n, u: SRC.mennesM.u, pmid: SRC.mennesM.pmid } : null;
+    if (calc) atencao.push('Para pesar o risco: existe uma calculadora externa de mortalidade em 1 ano, validada a partir de 65 anos. O app não calcula nem mostra esse número; o artigo traz o endereço.');
+    return { versao: ESTRATO_VERSAO, id: id, nome: nome, intro: intro, osso: osso === 'p34' && valgo ? 'p34_valgo' : osso, paciente: paciente, reserva: { completa: rv.completa, faltam: rv.faltam }, marcas: marcas, marcasVisiveis: vis,
+      atencao: atencao, calculadora: calc, semPapeis: semPapeis, pedir: pedir, opcoes: ops,
+      nota: semPapeis ? '' : (res.level === 'ok' ? 'PADRÃO é o que a evidência apoia; as demais têm o papel escrito ao lado.' : 'Opções com o mesmo papel são equivalentes: a ordem entre elas não é preferência.') };
+  }
+  /* o papel que o estrato dá a uma conduta (a marcada antes pelo residente, ou a feita pelo serviço): 'P', 'A', 'D', 'E', 'nao_listada', ou null sem estrato com papéis */
+  function papelDe(conduta, est) {
+    var ops = est && !est.semPapeis ? (est.opcoes || []) : null;
+    if (!ops || !ops.length || !conduta || conduta === 'nao_sei' || conduta === 'outra') return null;
+    if (typeof ops === 'string') { var l = []; ops.split(';').forEach(function (s) { var q = s.split(':'); if (q[0]) l.push({ id: q[0], papel: q[1] }); }); ops = l; }
+    var alvo = conduta === 'nao_operatorio' ? ['naoop'] : (conduta === 'fixacao_tuberosidade' ? ['fixtm', 'fix', 'placa'] : ((conduta === 'placa' || conduta === 'haste' || conduta === 'percutanea' || conduta === 'fixacao') ? ['fix', 'placa', 'fixtm']
+      : (conduta === 'hemiartroplastia' ? ['hemi', 'artro'] : (conduta === 'reversa' ? ['reversa', 'artro'] : []))));
+    for (var i = 0; i < alvo.length; i++) for (var j = 0; j < ops.length; j++) if (ops[j].id === alvo[i]) return (ops[j].papel && ops[j].papel !== '-') ? ops[j].papel : null;
+    return alvo.length ? 'nao_listada' : null;
+  }
+  /* o que fica gravado no caso quando o resultado abre (versão congelada da tabela) */
+  function estratoCompacto(est, hora) {
+    if (!est) return { versao: ESTRATO_VERSAO, id: 'sem_estrato', marcas: [], opcoes: '', riscoCompleto: null, hora: hora || null };
+    return { versao: est.versao, id: est.id, marcas: est.marcas.slice(), opcoes: papeisTexto(est.opcoes), riscoCompleto: est.reserva ? est.reserva.completa === true : null, hora: hora || null };
+  }
+  function estratoLimpo(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+    var curto = function (s, n) { return typeof s === 'string' ? s.slice(0, n) : null; };
+    var d = (e.discordo && typeof e.discordo === 'object' && !Array.isArray(e.discordo)) ? e.discordo : null;
+    return { versao: curto(e.versao, 8), id: curto(e.id, 40), marcas: (Array.isArray(e.marcas) ? e.marcas : []).filter(function (k) { return PRIORIDADE_MARCAS.indexOf(k) >= 0; }),
+      opcoes: curto(e.opcoes, 120) || '', riscoCompleto: e.riscoCompleto === true ? true : (e.riscoCompleto === false ? false : null), hora: isoOuNada(e.hora),
+      discordo: d ? { motivo: umDe(d.motivo, DISCORDO_MOTIVOS), hora: isoOuNada(d.hora) } : null };
   }
 
   /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
@@ -1931,7 +2353,7 @@ var Core = (function () {
     f = Object.assign({}, f, { partes: f.partes === '4' ? '3' : f.partes });   // a árvore trata três e quatro partes juntas
     var age = c.idade;
     if (!has(age)) return { falta: ['idade'] };
-    var lux = f.lux === 'anterior' || f.lux === 'posterior', hs = f.headsplit === 'suspeita';
+    var lux = f.lux === 'anterior' || f.lux === 'posterior', hs = (f.headsplit === 'suspeita' && f.tc !== 'sem_headsplit') || f.tc === 'com_headsplit';
     var temTub = f.fx_tm || f.fx_tme;
     function jovem(via6, comReversa) {
       var pre = via6 ? '6, pela árvore dos menores de 65 anos (via ' : '', pos = via6 ? ')' : '';
@@ -2094,7 +2516,7 @@ var Core = (function () {
     { n: 'Delphi DACH 2023', u: SRC.dach.u, quem: 'Especialistas da Alemanha, Áustria e Suíça.', achado: 'Head-split, tuberosidades desviadas e fratura-luxação foram os fatores da fratura com acordo.' },
     { n: 'Spross 2021', u: 'https://pubmed.ncbi.nlm.nih.gov/34129538/', quem: '334 pacientes tratados com um algoritmo explícito.', achado: 'Quando a conduta seguiu o algoritmo: complicações de 16,3% contra 30,8% e revisões de 10,6% contra 26,9%.' },
     { n: 'Kerschbaum 2025', u: SRC.kersch.u, quem: '340 cirurgiões, 7.012 cenários.', achado: 'Preferência por placa abaixo de 50 anos e por reversa acima de 70.' },
-    { n: 'Lopiz 2025', u: SRC.lopiz25.u, quem: 'Critérios antes de indicar reversa em idosos.', achado: 'Pesam contra: comprometimento cognitivo grave, dependência, falta de apoio social e Charlson acima de 5.' },
+    { n: 'Lopiz 2026 (critérios para reversa)', u: SRC.lopiz26crit.u, quem: '117 artroplastias reversas em pacientes de 75 anos ou mais com 3 ou 4 partes, coorte retrospectiva.', achado: 'Pesam contra: comprometimento cognitivo grave, dependência, falta de apoio social e Charlson acima de 5.' },
     { n: 'Hertel 2004 e Vaccalluzzo 2026', u: SRC.vacc.u, quem: 'Preditores de isquemia da cabeça: calcar abaixo de 8 mm e dobradiça medial rompida.', achado: 'Em idosos: sensibilidade de 95,5%, valor preditivo negativo de 99,2% e positivo de 24,7%. Serve para excluir isquemia, não para indicar artroplastia.' },
     { n: 'Spross 2015', u: SRC.spross15.u, quem: 'Índice da tuberosidade deltoide (DTI) no AP.', achado: 'Correlação de 0,80 com a densidade óssea local. Abaixo de 1,4 indica osso de baixa densidade.' },
     { n: 'Mennes 2026', u: SRC.mort.u, quem: '2.999 pacientes holandeses a partir de 65 anos.', achado: 'Calculadora de mortalidade em 1 ano, com AUC de 0,83 a 0,85 na validação externa.' },
@@ -2615,7 +3037,9 @@ var Core = (function () {
     ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES,
     ANOS_RES: ANOS_RES, PARTES_NEER: PARTES_NEER, LUX_CONF: LUX_CONF, CONDUTAS_FEITAS: CONDUTAS_FEITAS, FONTES_RES: FONTES_RES, VIU_APP: VIU_APP, grupoConduta: grupoConduta,
     desfechoLimpo: desfechoLimpo, estudoCompacto: estudoCompacto, acertoCaso: acertoCaso, resumoAcertos: resumoAcertos, textoAcertos: textoAcertos,
-    PLANILHA_COLUNAS: PLANILHA_COLUNAS, planilhaResidentes: planilhaResidentes, horaLocal: horaLocal };
+    PLANILHA_COLUNAS: PLANILHA_COLUNAS, planilhaResidentes: planilhaResidentes, horaLocal: horaLocal,
+    estratoDo: estratoDo, ESTRATO_VERSAO: ESTRATO_VERSAO, PAPEIS: PAPEIS, papelDe: papelDe, estratoCompacto: estratoCompacto, estratoLimpo: estratoLimpo, reservaDo: reservaDo,
+    MARCA_NOME: MARCA_NOME, MARCA_TEXTO: MARCA_TEXTO, DISCORDO_MOTIVOS: DISCORDO_MOTIVOS, TC_STATUS: TC_STATUS, HS_RES: HS_RES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -2819,20 +3243,28 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (sample) {
       setRadio('lado', 'direito'); $('v_ap').checked = true; $('v_y').checked = true; $('v_ax').checked = true; $('fx_cc').checked = true; $('fx_tm').checked = true;
       setRadio('rot', 'interna'); setRadio('partes', '2'); setRadio('impac', 'varo'); $('lux').value = 'nao';
-      setRadio('hs', 'nao'); $('idade').value = 72; setRadio('sexo', 'F'); setRadio('dom', 'sim'); setRadio('demanda', 'moderada'); setRadio('indep', 'independente'); setRadio('cog', 'preservada');
+      setRadio('hs', 'nao'); $('idade').value = 72; setRadio('sexo', 'F'); setRadio('dom', 'sim'); setRadio('demanda', 'moderada'); setRadio('indep', 'independente'); setRadio('cog', 'preservada'); setRadio('comorb', 'nao'); setRadio('tabaco', 'nao');
     }
+  }
+  /* 0.27: a TC só é perguntada com suspeita de head-split, 3 ou 4 partes ou colo anatômico; a redução no PS, só na fratura-luxação do tubérculo maior isolado.
+     Campo que não está na tela não vale: uma resposta antiga não fica agindo escondida. */
+  function tcVisivel(f) { return f.headsplit === 'suspeita' || f.partes === '3' || f.partes === '4' || !!f.fx_ca; }
+  function redVisivel(f) {
+    return (f.lux === 'anterior' || f.lux === 'posterior') && !!f.fx_tm && !f.fx_cc && !f.fx_ca && !f.fx_tme && !(f.headsplit === 'suspeita' && f.tc !== 'sem_headsplit') && f.tc !== 'com_headsplit'
+      && (!f.partes || f.partes === '1' || f.partes === '2');
   }
   function readF() {
     var f = { lado: radio('lado'), v_ap: $('v_ap').checked, v_y: $('v_y').checked, v_ax: $('v_ax').checked,
       fx_cc: $('fx_cc').checked, fx_tm: $('fx_tm').checked, fx_tme: $('fx_tme').checked, fx_ca: $('fx_ca').checked,
       com_med: $('com_med').checked, lux: $('lux').value || null, headsplit: radio('hs'), exposta: $('exposta').checked, neurovasc: $('neurovasc').checked,
       mec: $('mec').checked, rot: radio('rot'), partes: radio('partes'), impac: radio('impac') };
+    f.tc = tcVisivel(f) ? radio('tc') : null; f.reduzidaPS = redVisivel(f) ? radio('redps') : null;
     if (S.confirmar.length) f.confirmar = S.confirmar.slice();
     return f;
   }
   function readC() {
     var a = parseInt($('idade').value, 10);
-    return { idade: (isFinite(a) && a >= 16 && a <= 110) ? a : null, dominante: radio('dom'), demanda: radio('demanda'), indep: radio('indep'), cog: radio('cog'), comorb: $('comorb').checked, tabaco: $('tabaco').checked };
+    return { idade: (isFinite(a) && a >= 16 && a <= 110) ? a : null, dominante: radio('dom'), demanda: radio('demanda'), indep: radio('indep'), cog: radio('cog'), comorb: radio('comorb') || '', tabaco: radio('tabaco') || '', acimaCabeca: radio('acima'), artropatia: radio('artrop') };
   }
   /* escala em milímetros: medida no visor > presumida pelo sexo > 46 mm fixo dos casos salvos antes da 0.21 */
   function escalaAtual() { return C.escala({ origem: S.escala.origem, sexo: radio('sexo'), visorMm: $('headD').value, antigoMm: S.escala.antigoMm }); }
@@ -3168,13 +3600,72 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var KINDS = [['urg', 'Urgência'], ['vasc', 'Alerta vascular'], ['cir', 'Critérios para discutir cirurgia'], ['cons', 'A favor do tratamento não operatório'], ['prog', 'O que esperar sem cirurgia'], ['op', 'Se a opção for operar'], ['mod', 'O que pesa na escolha'], ['img', 'Imagem'], ['info', 'Lembretes']];
   function evClass(ev) { return ev === 'ECR' ? 'ecr' : (ev === 'Consenso' ? 'consenso' : (ev === 'Limiar de trabalho' || ev === 'Dado ausente' || ev === 'Regra de segurança' ? 'trabalho' : '')); }
+  /* 0.27: o estrato do caso, sob a caixa: nome, até duas marcações, cada opção com o papel e até três linhas (a que pesa contra primeiro),
+     "Ver detalhes" com a população e os números, e a lista "Atenção". Não muda a caixa. */
+  function linhaEstrato(l, completo) {
+    var meta = el('small', { 'class': 'meta' }, el('span', { 'class': 'ev', 'data-e': evClass(l.ev), text: l.ev }));
+    l.fontes.forEach(function (q) { meta.appendChild(document.createTextNode(' ')); meta.appendChild(el('a', { href: q.u, target: '_blank', rel: 'noopener', text: q.n })); });
+    var li = el('li', {}, el('span', { text: l.texto + ' ' }), meta);
+    if (completo && l.pop) li.appendChild(el('small', { 'class': 'e-pop', text: 'População: ' + l.pop + '.' }));
+    if (completo && l.det) li.appendChild(el('small', { 'class': 'e-pop', text: l.det }));
+    return li;
+  }
+  var DISCORDO_NOME = { idade: 'Idade', reserva: 'Reserva do paciente', padrao_fratura: 'Padrão da fratura', medida: 'Medida', preferencia_paciente: 'Preferência do paciente', outro: 'Outro' };
+  function poeEstrato(box, est) {
+    box.textContent = ''; box.hidden = !est;
+    if (!est) return;
+    box.appendChild(el('p', { 'class': 'e-cab', text: 'Estrato: ' + est.nome }));
+    if (est.marcasVisiveis.length) {
+      var mk = el('p', { 'class': 'e-marcas' });
+      est.marcasVisiveis.forEach(function (k) { mk.appendChild(el('span', { 'class': 'e-marca', title: C.MARCA_TEXTO[k], text: C.MARCA_NOME[k] })); });
+      box.appendChild(mk);
+    }
+    if (est.intro) box.appendChild(el('p', { 'class': 'e-intro', text: est.intro }));
+    if (est.opcoes.length) {
+      var ul = el('ul', { 'class': 'e-ops' });
+      est.opcoes.forEach(function (o) {
+        var cab = el('div', { 'class': 'e-op' }, el('span', { text: o.nome }), o.papel ? el('span', { 'class': 'e-papel', 'data-p': o.papel, text: o.papelNome }) : null);
+        var sub = el('ul', {}), dl = el('ul', {});
+        o.linhas.forEach(function (l) { sub.appendChild(linhaEstrato(l, false)); });
+        o.detalhes.forEach(function (l) { dl.appendChild(linhaEstrato(l, true)); });
+        ul.appendChild(el('li', {}, cab, sub, el('details', {}, el('summary', { text: 'Ver detalhes: população e números' }), dl)));
+      });
+      box.appendChild(ul);
+      if (est.nota) box.appendChild(el('p', { 'class': 'hint e-nota', text: est.nota }));   /* a nota da lista fica junto da lista, antes de "Atenção" e de "Discordo" */
+    }
+    if (est.atencao.length) {
+      box.appendChild(el('p', { 'class': 'e-cab', text: 'Atenção' }));
+      var ua = el('ul', { 'class': 'e-atencao' }); est.atencao.forEach(function (t) { ua.appendChild(el('li', { text: t })); }); box.appendChild(ua);
+      if (est.calculadora) box.appendChild(el('p', { 'class': 'e-intro' }, el('a', { href: est.calculadora.u, target: '_blank', rel: 'noopener', text: est.calculadora.n })));
+    }
+    /* "Discordo do estrato": só com o estrato já congelado no estudo deste caso (fica registrado; não muda a caixa nem a lista) */
+    var E = S.estudo;
+    if (E && E.estrato && E.estrato.id && E.estrato.id !== 'sem_estrato' && !S.estudoAlheio && !S.sample) {
+      var disc = E.estrato.discordo, sel = el('select', { 'aria-label': 'Motivo da discordância com o estrato' });
+      sel.appendChild(el('option', { value: '', text: 'Não discordo' }));
+      C.DISCORDO_MOTIVOS.forEach(function (k) { sel.appendChild(el('option', { value: k, text: DISCORDO_NOME[k] || k })); });
+      sel.value = (disc && disc.motivo) || '';
+      sel.addEventListener('change', function () { E.estrato.discordo = sel.value ? { motivo: sel.value, hora: new Date().toISOString() } : null; scheduleSave(); });
+      box.appendChild(el('details', { 'class': 'e-disc' }, el('summary', { text: disc ? 'Você discordou do estrato (' + (DISCORDO_NOME[disc.motivo] || disc.motivo).toLowerCase() + ')' : 'Discordo do estrato' }),
+        el('p', { 'class': 'hint', text: 'Fica registrado no caso, para o estudo. Não muda a caixa nem a lista.' }), sel));
+    }
+  }
+  /* 0.27: o estrato mostrado fica gravado no estudo junto com a trava da leitura de antes. Na troca de aba a trava acontece sem redesenhar o resultado:
+     aí o estrato é calculado aqui, com as mesmas medidas e respostas que estão na tela. Devolve true quando gravou. */
+  function congelaEstrato(est) {
+    var E = S.estudo;
+    if (!E || !E.antes || E.estrato !== undefined || S.estudoAlheio || S.sample) return false;
+    if (est === undefined) { var ctx = { m: S.m, f: readF(), c: readC(), T: C.T }; est = C.estratoDo(C.evaluate(ctx), ctx); S.est = est; }
+    E.estrato = C.estratoCompacto(est, new Date().toISOString());
+    return true;
+  }
   function renderResult(rows) {
     var res = C.evaluate({ m: S.m, f: readF(), c: readC(), T: C.T }); S.res = res;
     var sg = C.sga2019(S.m, readF(), readC(), C.T), sbox = $('sga'); S.sga = sg; sbox.textContent = '';
     if (sg.falta) sbox.appendChild(el('p', { text: 'Faltam dados para percorrer a árvore: ' + sg.falta.join(', ') + '.' }));
     else { sbox.appendChild(el('p', {}, el('strong', { text: sg.conduta + '.' }))); sbox.appendChild(el('p', { 'class': 'hint', text: 'Via ' + sg.via + ' da árvore.' })); }
     var v = $('verdict'); v.textContent = ''; v.setAttribute('data-l', res.level);
-    var lvl = (res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido' || res.estado === 'falta_translacao' || res.estado === 'tc_antes') ? 'Sem sugestão' : (res.estado === 'limitrofe' ? 'Sugestão com ressalva' : { ok: 'Sugestão do rascunho', warn: 'Sugestão do rascunho', crit: 'Atenção', na: 'Faltam dados' }[res.level]);
+    var lvl = (res.estado === 'falta_luxacao' || res.estado === 'nao_bate' || res.estado === 'varo_nao_excluido' || res.estado === 'falta_translacao' || res.estado === 'tc_antes') ? 'Sem sugestão' : (res.estado === 'head_split' ? 'Sem padrão' : res.estado === 'limitrofe' ? 'Sugestão com ressalva' : { ok: 'Sugestão do rascunho', warn: 'Sugestão do rascunho', crit: 'Atenção', na: 'Faltam dados' }[res.level]);
     v.appendChild(el('span', { 'class': 'lvl', text: lvl })); v.appendChild(el('h2', { text: res.title })); v.appendChild(el('p', { text: res.lead }));
     if (res.vascular) v.appendChild(el('p', { 'class': 'g-vasc', text: res.vascular }));
     [res.faltaLux, res.alertas].forEach(function (l) {
@@ -3183,7 +3674,12 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     if (res.avisoIdade) v.appendChild(el('p', { 'class': 'hint', text: res.avisoIdade }));
     if (res.limite && res.limite.length && res.estado !== 'limitrofe') { var ulL = el('ul', { 'class': 'lista' }); res.limite.forEach(function (l) { ulL.appendChild(el('li', { text: 'Limítrofe: ' + l.texto })); }); v.appendChild(ulL); }
-    var ls = C.sgaLinha(res, sg), lb = $('sgaLinha'); S.sgaL = ls; lb.textContent = '';
+    /* 0.27: o estrato do caso; congela no estudo na primeira vez que o resultado é desenhado com a leitura de antes travada */
+    var fv = readF(), est = C.estratoDo(res, { m: S.m, f: fv, c: readC(), T: C.T }); S.est = est;
+    $('tcBox').hidden = !tcVisivel(fv); $('redBox').hidden = !redVisivel(fv);
+    congelaEstrato(est);
+    poeEstrato($('fEstrato'), est);
+    var ls = C.sgaLinha(res, sg, est), lb = $('sgaLinha'); S.sgaL = ls; lb.textContent = '';
     lb.appendChild(el('p', { text: ls.linha })); if (ls.frase) lb.appendChild(el('p', { text: ls.frase }));
     if (res.falta.length) v.appendChild(el('p', { 'class': 'hint', text: 'Não medido: ' + res.falta.join(', ') + '. O que não foi medido não entra na sugestão.' }));
     var box = $('groups'); box.textContent = '';
@@ -3233,6 +3729,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       regioes: C.regioesSaida(S.reg), banco: readB(), conferido: $('conferido').checked,
       achadosIA: Object.keys(S.iaCampos).sort(), pontosSugeridos: Object.keys(S.sug).filter(function (k) { return !!S.pts[k]; }).sort(), sugestaoIA: Object.keys(S.ia).length ? S.ia : null, semIdentificacao: $('semId').checked,
       sugestao: res.title, estadoCaixa: res.estado, regrasDisparadas: res.fired,
+      estrato: S.est ? Object.assign(C.estratoCompacto(S.est, null), { nome: S.est.nome }) : null,
       stGallen2019: (S.sga && !S.sga.falta) ? { via: S.sga.via, conduta: S.sga.conduta, diverge: !!(S.sgaL && S.sgaL.diverge) } : null,
       estudo: estudoSaida() };
   }
@@ -3244,7 +3741,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return { nivelLeitor: E.nivel || $('nivel').value || null, tempos: Object.keys(t).length ? t : null,
       segundosAteResultado: C.segundosEntre(t.foto, t.resultado), leituraAntes: E.antes || null,
       antesRascunho: (!E.antes && (rc || rt)) ? { conduta: rc, certeza: rt ? parseInt(rt, 10) : null } : undefined,   /* 0.26: o que já foi marcado antes da trava, para voltar se o app fechar */
-      certezaDepois: dc ? parseInt(dc, 10) : null, marcacaoDupla: E.dupla || null, legado: E.legado === true || undefined, fotoTrocada: E.fotoTrocada || undefined };
+      certezaDepois: dc ? parseInt(dc, 10) : null, marcacaoDupla: E.dupla || null, legado: E.legado === true || undefined, fotoTrocada: E.fotoTrocada || undefined, estrato: E.estrato || undefined };
   }
   function marcaTempo(k) { var t = S.estudo.tempos; if (!t[k]) t[k] = new Date().toISOString(); }
   function travaAntes() {
@@ -3253,7 +3750,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     S.estudo.nivel = (RES.on && RES.ano) ? RES.ano : ($('nivel').value || null);
     S.estudo.antes = { conduta: radio('antesCond'), certeza: c ? parseInt(c, 10) : null, partes: radio('partes'), luxacao: $('lux').value || null, headSplit: radio('hs'),
       iaUsada: Object.keys(S.ia).length > 0, hora: new Date().toISOString(), versao: C.VERSAO,
-      partesSugeridas: (typeof GUIA !== 'undefined' && neerSugerido()) ? String(neerSugerido()) : null };   /* 0.26b: a sugestão de partes que o app mostrava, para separar a concordância com ela */
+      partesSugeridas: (typeof GUIA !== 'undefined' && neerSugerido()) ? String(neerSugerido()) : null };
+    /* 0.26b: partesSugeridas é a sugestão de partes que o app mostrava, para separar a concordância com ela.
+       0.27: o estrato mostrado é gravado logo depois desta trava, por congelaEstrato (no desenho do resultado ou na troca de aba) */
+    S.estudo.estrato = undefined;
   }
   /* carimbos de hora: foto do AP, entrada em cada passo e primeira vez que o resultado aparece (aí a leitura de antes trava) */
   function estudoTick() {
@@ -3450,7 +3950,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
     /* 0.26: a trava da leitura (e a hora de cada passo) é gravada na hora; antes só ia junto da mudança seguinte, e se perdia se o app fechasse logo depois */
-    if (duplaFecha()) { refresh(); } else { estudoTick(); renderEstudo(); scheduleSave(); }
+    if (duplaFecha()) { refresh(); } else { estudoTick(); if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); renderEstudo(); scheduleSave(); }
     renderGuia();
     if (tab === 'pontos' || guiaAtivo()) requestAnimationFrame(resize);
   }
@@ -4275,12 +4775,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (typeof f.headsplit === 'string') setRadio('hs', f.headsplit);
     ['v_ap', 'v_y', 'v_ax', 'fx_cc', 'fx_tm', 'fx_tme', 'fx_ca', 'com_med', 'exposta', 'neurovasc', 'mec'].forEach(function (k) { $(k).checked = f[k] === true; });
     setSel('lux', f.lux);
+    setRadio('tc', typeof f.tc === 'string' ? f.tc : ''); setRadio('redps', typeof f.reduzidaPS === 'string' ? f.reduzidaPS : '');
   }
   function writeC(c) {
     c = (c && typeof c === 'object') ? c : {};
     $('idade').value = (num(c.idade) && c.idade >= 16 && c.idade <= 110) ? Math.round(c.idade) : '';
     [['dominante', 'dom'], ['demanda', 'demanda'], ['indep', 'indep'], ['cog', 'cog']].forEach(function (p) { if (typeof c[p[0]] === 'string') setRadio(p[1], c[p[0]]); });
-    $('comorb').checked = c.comorb === true; $('tabaco').checked = c.tabaco === true;
+    /* 0.27: caso antigo com a caixa marcada vira "sim"; desmarcada ou ausente fica em branco (não informado), nunca "não" */
+    var sn = function (v) { return v === true ? 'sim' : ((v === 'sim' || v === 'nao') ? v : ''); };
+    setRadio('comorb', sn(c.comorb)); setRadio('tabaco', sn(c.tabaco)); setRadio('acima', sn(c.acimaCabeca)); setRadio('artrop', sn(c.artropatia));
   }
   function writeB(b) {
     b = (b && typeof b === 'object') ? b : {};
@@ -4367,7 +4870,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     ['foto', 'passo2', 'passo3', 'passo4', 'resultado'].forEach(function (k) { if (typeof tp[k] === 'string' && !isNaN(Date.parse(tp[k]))) t[k] = tp[k]; });
     var a = (e.leituraAntes && typeof e.leituraAntes === 'object') ? e.leituraAntes : null;
     return { tempos: t, antes: a, dupla: (e.marcacaoDupla && typeof e.marcacaoDupla === 'object') ? e.marcacaoDupla : null, nivel: C.NIVEIS.indexOf(e.nivelLeitor) >= 0 ? e.nivelLeitor : null, legado: e.legado === true,
-      fotoTrocada: (typeof e.fotoTrocada === 'string' && !isNaN(Date.parse(e.fotoTrocada))) ? e.fotoTrocada : null };
+      fotoTrocada: (typeof e.fotoTrocada === 'string' && !isNaN(Date.parse(e.fotoTrocada))) ? e.fotoTrocada : null, estrato: C.estratoLimpo(e.estrato) };
   }
   function newCase() {
     return guardaAntes().then(function (segue) {
@@ -4511,6 +5014,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     f.appendChild(el('p', { 'class': 'hint', text: (pre ? 'Preenchida com a conduta escolhida no caso: confira. ' : '') + 'Uma conversão depois (por exemplo, falha do tratamento não operatório) não muda esta resposta.' }));
     add(frSel('fonte', 'Confirmado por', OP_FONTE, atual.fonte, 'Escolha'));
     add(frSeg('viuApp', 'Quem confirmou viu a resposta do app?', [['nao', 'Não'], ['sim', 'Sim'], ['nao_sei', 'Não sei']], atual.viuApp));
+    add(frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?', [['nao', 'Não'], ['sim', 'Sim'], ['nao_avaliado', 'Não avaliado']], atual.headSplit));
     var msg = el('p', { 'class': 'hint res-msg', role: 'status', 'aria-live': 'polite' });
     var bG = el('button', { 'class': 'btn primary toque', type: 'button', text: 'Guardar o resultado' });
     var bA = (atual.partes || atual.luxacao || atual.conduta) ? el('button', { 'class': 'btn toque', type: 'button', text: 'Apagar o resultado' }) : null;
@@ -5284,7 +5788,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       r.addEventListener('change', function () { if (!r.checked) return; if (alvo === 'lux') { $('lux').value = r.value; $('lux').dispatchEvent(new Event('change', { bubbles: true })); } else { setRadio(alvo, r.value); var o = document.querySelector('input[name="' + alvo + '"][value="' + r.value + '"]'); if (o) o.dispatchEvent(new Event('change', { bubbles: true })); } });
     });
   }
-  espelhoRadio('gPartes', 'partes'); espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');
+  espelhoRadio('gPartes', 'partes'); espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs'); espelhoRadio('gTc', 'tc'); espelhoRadio('gRed', 'redps');
   Array.prototype.forEach.call(document.querySelectorAll('[data-espelho]'), function (c) {
     c.addEventListener('change', function (e) { e.stopPropagation(); var o = $(c.getAttribute('data-espelho')); o.checked = c.checked; o.dispatchEvent(new Event('change', { bubbles: true })); });
   });
@@ -5427,6 +5931,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     } else {
       var lx = $('lux').value, sg = C.iaSugere(S.ia);
       setRadio('gLux', lx); setRadio('gHs', radio('hs'));
+      var fx3 = readF(); setRadio('gTc', radio('tc')); setRadio('gRed', radio('redps')); $('gTcBox').hidden = !tcVisivel(fx3); $('gRedBox').hidden = !redVisivel(fx3);   /* 0.27 */
       $('gLuxIA').hidden = !sg.lux.length; $('gLuxIA').textContent = sg.lux.length ? 'A IA sugere: ' + sg.lux.map(function (x) { return LUX_NOME[x.valor] + ' (' + C.VIEWS[x.v].nome + ')'; }).join('; ') + '. Ela não responde por você.' : '';
       $('gHsIA').hidden = !sg.headsplit.length; $('gHsIA').textContent = sg.headsplit.length ? 'A IA sugere suspeita de head-split (' + sg.headsplit.map(function (x) { return C.VIEWS[x.v].nome; }).join(', ') + ').' : '';
       $('gConfRow').hidden = !S.confirmar.length;
@@ -5472,7 +5977,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (res.vascular) cx.appendChild(el('span', { 'class': 'g-vasc', text: res.vascular }));
     var porque = (res.alertas || []).concat((res.limite || []).map(function (l) { return 'Limítrofe: ' + l.texto; }));
     if (porque.length) { cx.appendChild(el('span', { 'class': 'g-porque', text: 'Por que o alerta:' })); var ulp = el('ul', { 'class': 'g-porque-l' }); porque.forEach(function (t) { ulp.appendChild(el('li', { text: t })); }); cx.appendChild(ulp); }
-    var ops = C.opcoesConduta(res), ol = $('gOpcoes'); ol.textContent = '';
+    /* 0.27: com estrato e lista própria, a lista antiga dá lugar à do estrato; sem estrato (ou com a reserva a informar mudando papéis), fica a lista de sempre */
+    var est = S.est || null, temEst = !!(est && est.opcoes.length); poeEstrato($('gEstrato'), est);
+    var ops = temEst ? [] : C.opcoesConduta(res), ol = $('gOpcoes'); ol.textContent = '';
     ops.forEach(function (o) {
       var sub = el('ul', {});
       o.linhas.forEach(function (l) {
@@ -5483,7 +5990,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       ol.appendChild(el('li', {}, el('span', { text: o.nome }), sub));
     });
     ol.hidden = !ops.length;
-    $('gOpcoesNota').textContent = C.opcoesNota(res, ops);   /* 0.23: "a primeira é a que a evidência apoia" só na caixa verde */
+    $('gOpcoesNota').textContent = temEst ? '' : C.opcoesNota(res, ops, est);   /* 0.23: "a primeira é a que a evidência apoia" só na caixa verde */
     /* d) alertas */
     var al = $('gAlertas'); al.textContent = '';
     function poe(t, l) { al.appendChild(el('li', { 'data-l': l || 'warn', text: t })); }

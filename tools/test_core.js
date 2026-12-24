@@ -65,9 +65,9 @@ const F0 = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', f
 const ev = (m, f, c) => C.evaluate({ m, f: Object.assign({ partes: '1' }, F0, f), c: Object.assign({ idade: null }, c) });   // 0.23: o verde exige as partes de Neer; estes testes são de outras regras
 r = ev(ms, {}, { idade: 72 });
 // 0.22: o exemplo (108°) com a posição do braço em branco cai em 89 a 95° em neutro, abaixo do corte de 105° do DelPhi aos 72 anos: varo não excluído
-chk('72 anos, exemplo, posição do braço em branco -> varo não excluído (0.22: a trava vale a partir de 60 anos)', r.estado === 'varo_nao_excluido' && r.level === 'warn' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07', 'R24b'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.estado + ' ' + r.fired.join(','));
+chk('72 anos, exemplo, posição do braço em branco -> varo não excluído (0.22: a trava vale a partir de 60 anos)', r.estado === 'varo_nao_excluido' && r.level === 'warn' && ['R04c', 'R14', 'R15b', 'R07', 'R24b'].every(x => r.fired.includes(x)) && !r.fired.includes('R04') && !r.fired.includes('R08') && !r.fired.includes('R09'), r.estado + ' ' + r.fired.join(','));
 r = ev(Object.assign({}, ms, { nsa: 125 }), { rot: 'neutra' }, { idade: 72 });
-chk('72 anos, exemplo com 125° em neutro -> não operatório', r.level === 'ok' && ['R08', 'R09', 'R04c', 'R14', 'R15b', 'R07'].every(x => r.fired.includes(x)) && !r.fired.includes('R04'), r.level + ' ' + r.fired.join(','));
+chk('72 anos, exemplo com 125° em neutro -> não operatório', r.level === 'ok' && ['R04c', 'R14', 'R15b', 'R07'].every(x => r.fired.includes(x)) && !r.fired.includes('R04') && !r.fired.includes('R08') && !r.fired.includes('R09'), r.level + ' ' + r.fired.join(','));
 r = ev(ms, {}, { idade: 40 });
 chk('40 anos, exemplo -> discutir cirurgia', r.level === 'warn' && r.fired.includes('R13b'), r.title + ' | ' + r.desvio.join(','));
 r = ev(ms, { lux: 'posterior', fx_cc: true }, { idade: 72 });   // 0.23: com traço no colo (sem ele, só a TM marcada, vira a R02b)
@@ -81,7 +81,7 @@ chk('70 anos, sem contato só no perfil -> exceção', r.level === 'warn' && r.f
 r = ev({ nsa: 134, translPct: 5, pfAng: 52 }, { fx_tm: false }, { idade: 45 });
 chk('45 anos, só angulação no perfil 52° -> discutir cirurgia', r.level === 'warn' && r.desvio.join() === 'angulação no perfil' && r.fired.includes('R23'), r.title + ' | ' + r.desvio.join(','));
 r = ev({ nsa: 134, translPct: 5, pfAng: 20 }, { fx_tm: false, rot: 'neutra' }, { idade: 45 });   // AP em neutro: sem a posição informada, 134° não exclui varo (WP3)
-chk('45 anos sem desvio -> não operatório', r.level === 'ok' && r.fired.includes('R13c') && r.fired.includes('R20'), r.level);
+chk('45 anos sem desvio -> não operatório', r.level === 'ok' && r.fired.includes('R13c') && !r.fired.includes('R20'), r.level);
 r = ev(ms, { v_y: false }, { idade: 72 });
 chk('só AP -> pede perfil ou axilar', r.fired.includes('R04') && !r.fired.includes('R04c'), r.fired.filter(x => x.startsWith('R04')).join(','));
 
@@ -383,7 +383,7 @@ try {
   const s7 = C.sga2019(m7, f7, c7), l7 = C.sgaLinha(x, s7);
   chk('caixa: 70 anos ativa, desvio grave do DelPhi -> âmbar com o texto do ensaio', x.estado === 'alerta' && x.alertas.some(t => t.includes('DelPhi') && t.includes('8,5 pontos')), diz(x));
   chk('St. Gallen: linha fixa com a conduta e a via', l7.linha === 'St. Gallen 2019 indicaria: artroplastia reversa (via 14).', l7.linha);
-  chk('St. Gallen: caixa não operatória com o algoritmo indicando operar -> frase de divergência', l7.diverge === true && l7.frase.includes('ensaios randomizados') && l7.frase.includes('nível III') && l7.frase.includes('43%'), l7.frase);
+  chk('0.27 St. Gallen: aos 70 anos com 3 partes o algoritmo indica reversa, que é opção da caixa -> sem a frase "operar não deu melhor função"', l7.diverge === false && l7.frase === '' && x.title.indexOf('Decisão compartilhada, com alerta') === 0, l7.frase + ' | ' + x.title);
   x = cx({ nsa: 104, translPct: 60, pfAng: 20 }, {}, { idade: 90 });   // 0.22: 104° (a 14° de 90°, fora da banda de erro); com 100° a caixa seria limítrofe
   chk('caixa: desvio do DelPhi fora de 65 a 85 anos não acende o alerta', x.estado === 'padrao', diz(x));
   let a = cx({ nsa: 112, translPct: 55, pfAng: 20 }, {}, { idade: 59 }), b = cx({ nsa: 112, translPct: 55, pfAng: 20 }, {}, { idade: 60 }), c0 = cx({ nsa: 112, translPct: 55 }, {}, { idade: 54 }), d0 = cx({ nsa: 112, translPct: 8 }, {}, { idade: 66 });
@@ -607,7 +607,7 @@ try {
   // lista de conduta da tela de resultado
   const op = (x) => C.opcoesConduta(x).map(o => o.id).join(',');
   x = cx({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { rot: 'neutra', partes: '2' }, { idade: 72 });
-  chk('conduta: 72 anos, 2 partes, verde -> não operatório primeiro, depois reversa e placa', x.estado === 'padrao' && op(x) === 'naoop,reversa,placa', op(x));
+  chk('0.27 conduta: 72 anos, 2 partes, verde -> só o não operatório (as linhas da reversa e da placa são de 3 e 4 partes)', x.estado === 'padrao' && op(x) === 'naoop', op(x));
   chk('conduta: cada linha tem fonte (autor e ano) e tipo de evidência', C.opcoesConduta(x).every(o => o.linhas.length && o.linhas.every(l => l.texto && l.ev && l.fontes.length && l.fontes.every(f => /\d{4}|Calculadora/.test(f.n)))), JSON.stringify(C.opcoesConduta(x).map(o => o.linhas.map(l => l.fontes.map(f => f.n)))));
   {
     let novos = [];
@@ -783,7 +783,7 @@ try {
     && lin.includes(';' + C.horaLocal('2026-12-24T10:00:00Z') + ';2026-12-24T10:00:00Z;2026-12-24T10:01:00Z;2026-12-24T10:01:05Z;') && lin.includes(';2026-12-01T12:00:00Z;R2;'), lin.slice(0, 200));
   chk('0.26: texto com ponto e vírgula vai entre aspas; nada vira fórmula no Excel', lin.includes('"Ana; ""Souza"""') && lin.includes(";\"'=HYPERLINK(\"\"x\"\")\";"), lin.slice(0, 80));
   chk('0.26: tela do residente: entrar, primeiro acesso, sair, resultado e painel do responsável', ['id="resBar"', 'id="resNome"', 'id="resSenha"', 'id="resAno"', 'id="resTroca"', 'id="resSair"', 'id="painel"', 'id="pnCsv"'].every(x => html.includes(x)), '');
-  chk('0.26: a trava da leitura é gravada na hora em que o resultado abre (antes ia só com a mudança seguinte)', html.includes('estudoTick(); renderEstudo(); scheduleSave(); }'), '');
+  chk('0.26: a trava da leitura é gravada na hora em que o resultado abre (antes ia só com a mudança seguinte)', /estudoTick\(\); (if \(congelaEstrato\(\)\) poeEstrato\(\$\('fEstrato'\), S\.est\); )?renderEstudo\(\); scheduleSave\(\); \}/.test(html), '');
   chk('0.26: a leitura de antes ainda não travada vai no caso e volta ao reabrir', html.includes('antesRascunho: (!E.antes && (rc || rt))') && html.includes("setRadio('antesCond', ar.conduta)"), '');
   chk('0.26: o residente vai ao banco com a sessão, nunca com código, e não usa Treino', html.includes('Object.assign(RES.on ? { token: RES.token } : { codigo: IA.codigo }, corpo)') && html.includes("IA.banco && !RES.on; }"), '');
 }
@@ -811,7 +811,7 @@ try {
     && tl.includes('Luxações confirmadas: reconhecidas antes em 1 de 2 (1 marcadas como "não avaliável").') && tl.includes('Luxação marcada antes, sem luxação no resultado: 1 caso.') && tl.includes('Conduta igual à feita: 2 de 2; "não sei": 1; não respondida: 1; conduta feita "outra", fora da comparação: 1.'), tl.join(' | '));
   const pl2 = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], cl.map((c, i) => Object.assign({ id: 'k' + i, residente_id: 3, criado: '2026-12-24T10:00:00Z' }, c)));
   const ln2 = pl2.split('\r\n');
-  chk('0.26b: planilha marca "nao_avaliavel" e "em_branco" e leva quem retirou', ln2[1].includes(';certo;nao_avaliavel;certo;;') && ln2[3].includes(';certo;errado;em_branco;;') && ln2[4].includes(';em_branco;certo;nao_sabia;;') && ln2[5].endsWith(';2026-12-26T10:00:00Z;'), ln2.slice(1, 6).map(l => l.slice(-60)).join(' | '));
+  chk('0.26b: planilha marca "nao_avaliavel" e "em_branco" e leva quem retirou', ln2[1].includes(';certo;nao_avaliavel;certo;;') && ln2[3].includes(';certo;errado;em_branco;;') && ln2[4].includes(';em_branco;certo;nao_sabia;;') && ln2[5].includes(';2026-12-26T10:00:00Z;;'), ln2.slice(1, 6).map(l => l.slice(-60)).join(' | '));
   chk('0.26b: todas as linhas da planilha têm o número de colunas do cabeçalho', ln2.filter(Boolean).every(l => l.split(';').length === C.PLANILHA_COLUNAS.length), String(C.PLANILHA_COLUNAS.length));
   chk('0.26b: hora local no formato da planilha; texto que não é data vira nada', /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(C.horaLocal('2026-12-24T10:00:00Z')) && C.horaLocal('ontem') === null && C.horaLocal(null) === null, C.horaLocal('2026-12-24T10:00:00Z'));
   const ec2 = C.estudoCompacto({ estudo: { leituraAntes: { conduta: 'fixacao', hora: 'xx', versao: '0.26', partesSugeridas: 3 }, fotoTrocada: '2026-12-24T11:00:00Z' } });
@@ -922,7 +922,7 @@ try {
     const nota = C.opcoesNota(r);
     chk('0.23 B6: ' + nome + ' -> opções equivalentes, sem "a primeira é a que a evidência apoia"', r.estado === est && C.opcoesConduta(r).length > 0 && !nota.includes(NOTA_VERDE) && nota.includes('equivalentes'), r.estado + ' | ' + nota);
   }
-  chk('0.23 B6 (V03a): no alerta de 83,7% a reversa aparece na lista', op(vinh[0][1]).includes('reversa'), op(vinh[0][1]));
+  chk('0.27 (V03a): no alerta de 83,7% a reversa aparece na lista em 3 partes, e não em 2 partes (não foi testada em 2 partes)', !op(vinh[0][1]).includes('reversa') && op(cx({ nsa: 85, translPct: 60, pfAng: 15 }, { partes: '3' }, { idade: 72 })).includes('reversa'), op(vinh[0][1]));
   x = cx({ nsa: 130, translPct: 20, pfAng: 15 }, { partes: '2' }, { idade: 74 });
   chk('0.23 B6: na caixa verde, a frase "a primeira é a que a evidência apoia" continua', C.opcoesNota(x).includes(NOTA_VERDE), C.opcoesNota(x));
   chk('0.23 B6: sem lista (urgência ou dado faltando) a nota explica', C.opcoesNota(cx(BASE, { lux: 'anterior' }, { idade: 70 })).startsWith('Urgência') && C.opcoesNota(cx({}, {}, { idade: 70 })).includes('faltar'), 'ok');
@@ -953,7 +953,7 @@ try {
   chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
   chk('guia passo 3: "Não tenho perfil" desmarca o perfil e a trava de falta de perfil continua valendo', html.includes('id="gSemPF"') && ui.includes("if (GUIA.semPf) { $('v_y').checked = false;"), '');
   chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
-  chk('guia passo 4: o essencial na tela e a cognição em "Mais dados"', /id="gMais"[\s\S]{0,200}name="cog"/.test(html) && html.indexOf('id="comorb"') < html.indexOf('id="gMais"'), '');
+  chk('guia passo 4: o essencial na tela e a cognição em "Mais dados"', /id="gMais"[\s\S]{0,200}name="cog"/.test(html) && html.indexOf('name="comorb"') > 0 && html.indexOf('name="comorb"') < html.indexOf('id="gMais"'), '');
   chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 6000).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
   chk('rótulo velho "Rascunho 0.9" saiu', !html.includes('Rascunho 0.9'), '');
   chk('caixa: falta da translação e varo não excluído aparecem como "Sem sugestão"; limítrofe como "Sugestão com ressalva"', (ui.match(/res\.estado === 'falta_translacao'/g) || []).length === 2 && ui.includes("'Sugestão com ressalva'"), '');
@@ -967,7 +967,7 @@ try {
   chk('0.23 C9: no resultado, botão "Responder Neer" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && !ui.includes('responda no passo 2') && ui.includes("GUIA.irNeer = true; GUIA.voltaRes = true; guiaVai(2);") && ui.includes("if (GUIA.passo === 2 && GUIA.voltaRes) { guiaVai(5); return; }") && ui.includes("'Voltar ao resultado'"), '');
   chk('0.23 C10: na marcação manual não há "Pronto" nem "Está certo" (só para a IA)', fn('renderGLoc', 6000).includes("$('gDecide').hidden = !!GUIA.loc || IA.rodando || !ia;") && fn('renderGLoc', 6000).includes("$('gPronto').hidden = GUIA.loc !== 'ajuste';"), '');
   chk('0.23 C11: sem IA e sem marcação, o botão principal é "Marcar os pontos" e "Seguir sem medir" é link', html.includes('class="g-link" id="gSemMedir"') && ui.includes("marcarPrim ? 'Marcar os pontos'") && ui.includes("$('gSemMedir').addEventListener('click', function () { guiaVai(3, 'fotos'); });"), '');
-  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 6000).includes('C.opcoesNota(res, ops)') && !fn('renderG5', 6000).includes("'Em ordem: a primeira"), '');
+  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 6000).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 6000).includes("'Em ordem: a primeira"), '');
   chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 6000).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 6000).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
   chk('0.23 D: bandeiras vermelhas no passo 1; passo 3 sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gp1"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="gp3a"') && !ui.includes("'Opcionais.") && ui.includes('Responda os dois'), '');
   chk('caixas: uma cor por traço e o nome sempre visível no passo a passo', ui.includes("REGCORES = { cc: '#ff6b5e', tm: '#ffc857'") && fn('paintReg', 600).includes('REGCORES[r.t], gu'), '');
@@ -984,7 +984,7 @@ try {
       const v = C.computeMeasures(buildAP(th, mir), {});
       chk('ângulo com sinal: valgo construído de ' + th + '°' + lado, near(v.nsa, th, 0.01) && !v.nsaAviso, C.has(v.nsa) ? v.nsa.toFixed(2) : String(v.nsaAviso));
     }
-    const v185 = C.computeMeasures(buildAP(185, mir), {}), e185 = cx(v185, {}, { idade: 70 });
+    const v185 = C.computeMeasures(buildAP(185, mir), {}), e185 = cx(v185, { partes: '3' }, { idade: 70 });
     chk('valgo de 185° aos 70 anos atinge o desvio grave do DelPhi' + lado, e185.estado === 'alerta' && e185.items.find(i => i.id === 'R09').text.includes('atingem esse desvio') && !e185.items.find(i => i.id === 'R09').text.includes('não atingem'), e185.estado);
     chk('valgo de 185°: a linha diz 50° de valgo em relação a 135° e explica a mudança' + lado, linha(v185, 'nsa').note.includes('50° de valgo em relação a 135°') && linha(v185, 'nsa').note.includes('aparecia como 175°'), linha(v185, 'nsa').note);
     const v95 = C.computeMeasures(buildAP(95, mir), {});
@@ -1286,7 +1286,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.26'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.27'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1324,8 +1324,284 @@ async function testaSw() {
   } catch (e) { chk('sw: o service worker roda no teste', false, e && e.message); }
 }
 
+
+// --- 0.27: estratificação do tratamento (cinco grupos por osso e paciente, com o papel de cada opção)
+{
+  const F = { v_ap: true, v_y: true, v_ax: false, lux: 'nao', headsplit: 'nao', fx_tm: false, rot: 'neutra', partes: '4', impac: 'nao' };
+  const P = { demanda: 'moderada', indep: 'independente', cog: 'preservada', comorb: 'nao', tabaco: 'nao' };
+  const mk = (m, f, c) => ({ m: Object.assign({}, m), f: Object.assign({}, F, f), c: Object.assign({}, P, c), T: C.T });
+  const roda = (m, f, c) => { const ctx = mk(m, f, c), r = C.evaluate(ctx); return { ctx, r, e: C.estratoDo(r, ctx) }; };
+  const papel = (e, id) => { const o = e && e.opcoes.find(o => o.id === id); return o ? o.papel : undefined; };
+  const pap = (e) => e ? e.opcoes.map(o => o.id + ':' + (o.papel || '-')).join(' ') : '(nenhum)';
+  const NOTA = { E: 0, D: 1, A: 2, P: 3 };
+  const cirMax = (e) => Math.max(-1, ...e.opcoes.filter(o => o.id !== 'naoop' && o.papel).map(o => NOTA[o.papel]));
+  const linhasDe = (e) => e.opcoes.reduce((l, o) => l.concat(o.detalhes.map(x => ({ op: o.id, l: x }))), []);
+
+  // 1 a 10 e 14: uma varredura só
+  const ruim = { muda: [], naoNulo: [], padrao: [], hemi: [], fonte: [], pop: [], contra: [], marca: [], reserva: [], vasc: [], invar: [] };
+  const anota = (k, t) => { if (ruim[k].length < 3) ruim[k].push(t); };
+  let n = 0, comEstrato = 0;
+  const PAC = [{}, { demanda: 'baixa' }, { indep: 'parcial' }, { indep: 'dependente' }, { cog: 'grave' }, { comorb: 'sim' }, { comorb: '' }, { cog: null }, { demanda: null, tabaco: '' }, { tabaco: 'sim' }];
+  const FX = [{}, { impac: 'valgo' }, { fx_tm: true, gtMm: 3 }, { fx_tm: true, gtMm: 7 }, { fx_tm: true, gtMm: 12 }, { lux: 'anterior', v_ax: true }, { com_med: true }, { headsplit: 'suspeita' }, { headsplit: 'suspeita', tc: 'com_headsplit' }];
+  for (const idade of [30, 45, 58, 60, 62, 64, 65, 69, 70, 74, 80, 84, 90])
+    for (const partes of ['1', '2', '3', '4'])
+      for (const nsa of [85, 100, 112, 125, 135, 150, 165])
+        for (const tr of [5, 30, 60, 120])
+          for (const pc of PAC) for (const fx0 of FX) {
+            const fx = Object.assign({ partes }, fx0), gt = fx.gtMm; delete fx.gtMm;
+            const m = { nsa, translPct: tr, pfAng: 15, dti: idade % 2 ? 1.5 : 1.2, calcarMm: 10, hingeMm: 1 }; if (gt) m.gtMm = gt;
+            const ctx = mk(m, fx, Object.assign({ idade }, pc)), r = C.evaluate(ctx), antes = JSON.stringify([r, ctx.m, ctx.f, ctx.c]);
+            const e = C.estratoDo(r, ctx), rot = idade + 'a ' + partes + 'p ' + nsa + '° ' + tr + '% ' + JSON.stringify(pc) + JSON.stringify(fx0) + ' -> ' + r.estado + ' | ' + pap(e);
+            n++;
+            if (JSON.stringify([r, ctx.m, ctx.f, ctx.c]) !== antes || JSON.stringify(C.evaluate(mk(m, fx, Object.assign({ idade }, pc)))) !== JSON.stringify(r)) anota('muda', rot);
+            if ((r.estado === 'urgente' || C.SEM_SUGESTAO.includes(r.estado) || /^sem_/.test(r.estado)) && e) anota('naoNulo', rot);
+            if (!e) continue;
+            comEstrato++;
+            if (r.level !== 'ok' && e.opcoes.some(o => o.papel === 'P')) anota('padrao', rot);
+            if (r.estado === 'head_split') { if (!e.semPapeis || e.opcoes.some(o => o.papel)) anota('padrao', rot); continue; }
+            if (idade >= 60 && (e.opcoes.some(o => o.id === 'hemi' && o.papel !== 'E') || e.opcoes.some(o => o.id === 'artro'))) anota('hemi', rot);
+            for (const { op, l } of linhasDe(e)) {
+              if (/\d/.test(l.texto) && !(l.fontes.length && l.fontes.every(q => /^\d{6,9}$/.test(String(q.pmid || '')) || /pubmed\.ncbi\.nlm\.nih\.gov\/\d+|ncbi\.nlm\.nih\.gov\/pmc|pmc\.ncbi\.nlm\.nih\.gov|doi\.org\/|surgeryreference\.aofoundation\.org\//.test(q.u)) && l.fontes.some(q => !/aofoundation/.test(q.u)) && l.pop)) anota('fonte', op + ': ' + l.texto.slice(0, 80) + ' | ' + l.fontes.map(q => q.u).join(' ') + ' | pop: ' + l.pop);
+              const nomes = l.fontes.map(q => q.n).join(' ') + ' ' + l.texto;
+              if ((e.osso === 'tm') && /PROFHER|NITEP/.test(nomes)) anota('pop', 'PROFHER/NITEP no tubérculo isolado: ' + rot);
+              if (/13 pontos de Constant|superou a placa/.test(l.texto + ' ' + l.det) && !((idade >= 65 && idade <= 85) && (partes === '3' || partes === '4') && !r.soTM)) anota('pop', 'DelPhi fora de 65-85 em 3-4 partes: ' + l.texto.slice(0, 60) + ' | ' + rot);
+              if (/placa em 3 ou 4 partes|Placa nas fraturas complexas|Placa em 3 ou 4 partes/.test(l.texto) && !(e.osso === 'p34' || e.osso === 'p34_valgo')) anota('pop', 'placa de 3-4 partes fora de 3-4 partes: ' + rot);
+            }
+            if (e.opcoes.some(o => o.id === 'reversa') && !(e.osso === 'p34' || e.osso === 'p34_valgo')) anota('pop', 'reversa fora de 3-4 partes: ' + rot);
+            for (const o of e.opcoes) if (o.detalhes.some(l => /^Pesa contra/.test(l.texto)) && !o.linhas.some(l => /^Pesa contra/.test(l.texto))) anota('contra', rot);
+            for (const k of ['alerta', 'excecao']) if (e.marcas.includes(k) && !e.marcasVisiveis.includes(k)) anota('marca', rot);
+            if (e.marcasVisiveis.length > 2) anota('marca', rot);
+            const emBranco = pc.comorb === '' || pc.cog === null || pc.demanda === null;
+            if (idade >= 60 && emBranco && (e.paciente === 'com' || / com reserva/.test(e.nome))) anota('reserva', rot);
+            if (idade >= 60 && emBranco && e.paciente === 'a_informar' && e.osso !== 'sem_desvio') {
+              // a reserva a informar só mostra papéis quando nenhuma resposta possível os mudaria
+              const resp = pc.comorb === '' ? [{ comorb: 'nao' }, { comorb: 'sim' }] : pc.cog === null ? [{ cog: 'preservada' }, { cog: 'grave' }] : [{ demanda: 'baixa' }, { demanda: 'moderada' }, { demanda: 'alta' }];
+              const vs = resp.map(x => { const cx = mk(m, fx, Object.assign({ idade }, pc, x)); return pap(C.estratoDo(C.evaluate(cx), cx)); });
+              const iguais = vs.every(v => v === vs[0]);
+              if (e.semPapeis ? (iguais || e.opcoes.length) : (!iguais || pap(e) !== vs[0])) anota('invar', rot + ' || ' + vs.join(' / '));
+            }
+            if (e.marcas.includes('vascular') && e.opcoes.some(o => ['fix', 'placa', 'fixtm'].includes(o.id) && o.papel === 'E')) anota('vasc', rot);
+          }
+  chk('0.27 estrato (1): calcular o estrato não muda a caixa nem os dados do caso, em ' + n + ' combinações (' + comEstrato + ' com estrato)', ruim.muda.length === 0 && comEstrato > 5000, ruim.muda.join(' ## '));
+  chk('0.27 estrato (2): sem estrato na urgência, nos estados sem sugestão e nos "sem_*"', ruim.naoNulo.length === 0, ruim.naoNulo.join(' ## '));
+  chk('0.27 estrato (3): nenhum PADRÃO fora da caixa verde; head-split confirmado sem papéis', ruim.padrao.length === 0, ruim.padrao.join(' ## '));
+  chk('0.27 estrato (5): a partir de 60 anos a hemiartroplastia nunca passa de EVITAR', ruim.hemi.length === 0, ruim.hemi.join(' ## '));
+  chk('0.27 estrato (6): toda linha com número tem fonte com PMID ou com link do PubMed, do PMC ou doi.org (a AO Surgery Reference só acompanhada de outra) e a população', ruim.fonte.length === 0, ruim.fonte.join(' ## '));
+  chk('0.27 estrato (7): cada fonte só na população dela (reversa e placa de 3-4 partes, DelPhi de 65 a 85, PROFHER e NITEP fora do tubérculo isolado)', ruim.pop.length === 0, ruim.pop.join(' ## '));
+  chk('0.27 estrato (8): a linha "Pesa contra" nunca é cortada pelo limite de 3 linhas', ruim.contra.length === 0, ruim.contra.join(' ## '));
+  chk('0.27 estrato (9): [alerta] e [exceção] sempre entre as duas marcações visíveis', ruim.marca.length === 0, ruim.marca.join(' ## '));
+  chk('0.27 estrato (10): resposta em branco sobre o paciente nunca dá "com reserva"', ruim.reserva.length === 0, ruim.reserva.join(' ## '));
+  chk('0.27 estrato (10): com a reserva a informar, os papéis só aparecem quando nenhuma resposta os mudaria', ruim.invar.length === 0, ruim.invar.join(' ## '));
+  chk('0.27 estrato (14): com alerta vascular, a fixação nunca fica em EVITAR', ruim.vasc.length === 0, ruim.vasc.join(' ## '));
+
+  // 4. monotonia: piorar a translação, o varo ou o tubérculo não baixa o papel cirúrgico mais alto nem tira [alerta] ou [exceção]
+  {
+    const quebra = [];
+    const serie = (nome, casos) => {
+      let ant = null;
+      for (const [rot, x] of casos) {
+        if (!x.e || x.e.semPapeis) { ant = null; continue; }
+        if (ant && ant[1].e.osso === x.e.osso) {
+          if (cirMax(x.e) < cirMax(ant[1].e)) quebra.push(nome + ': ' + ant[0] + ' [' + pap(ant[1].e) + '] -> ' + rot + ' [' + pap(x.e) + ']');
+          for (const k of ['alerta', 'excecao']) if (ant[1].e.marcas.includes(k) && !x.e.marcas.includes(k)) quebra.push(nome + ': perde [' + k + '] de ' + ant[0] + ' para ' + rot + ' (' + ant[1].r.estado + ' -> ' + x.r.estado + ')');
+        }
+        ant = [rot, x];
+      }
+    };
+    for (const idade of [45, 62, 70, 84]) for (const partes of ['2', '3', '4']) for (const pc of [{}, { demanda: 'baixa' }, { indep: 'dependente' }]) {
+      const base = { nsa: 135, translPct: 5, pfAng: 15, dti: 1.5, calcarMm: 10, hingeMm: 1 }, quem = idade + 'a ' + partes + 'p ' + JSON.stringify(pc);
+      for (const nsa of [135, 112, 90]) serie('translação, ' + quem + ' ' + nsa + '°', [5, 30, 60, 90, 120].map(t => [t + '%', roda(Object.assign({}, base, { nsa, translPct: t }), { partes }, Object.assign({ idade }, pc))]));
+      for (const tr of [5, 60]) serie('varo, ' + quem + ' ' + tr + '%', [135, 125, 112, 100, 85].map(a => [a + '°', roda(Object.assign({}, base, { nsa: a, translPct: tr }), { partes }, Object.assign({ idade }, pc))]));
+    }
+    for (const idade of [45, 62, 70, 84]) for (const pc of [{}, { demanda: 'baixa' }, { indep: 'dependente' }])
+      serie('tubérculo, ' + idade + 'a ' + JSON.stringify(pc), [2, 4, 6, 9, 12, 16].map(g => [g + ' mm', roda({ nsa: 135, translPct: 5, pfAng: 10, gtMm: g, dti: 1.5 }, { partes: g > 10 ? '2' : '1', fx_tm: true }, Object.assign({ idade }, pc))]));
+    chk('0.27 estrato (4): piorar a translação, o varo ou o desvio do tubérculo não baixa o papel cirúrgico mais alto nem tira [alerta] ou [exceção]', quebra.length === 0, quebra.slice(0, 4).join(' ## '));
+  }
+
+  // 11. migração da comorbidade e do tabagismo (de caixa de marcar para sim/não)
+  {
+    const rv = (c) => C.reservaDo(Object.assign({}, P, c));
+    chk('0.27 estrato (11): comorbidade "false" de caso antigo conta como não informada; "true" vira sim',
+      rv({ comorb: false }).nivel === null && rv({ comorb: false }).faltam.join().includes('comorbidade') && rv({ comorb: undefined }).nivel === null && rv({ comorb: true }).nivel === 'fragil' && rv({ comorb: 'sim' }).nivel === 'fragil' && rv({ comorb: 'nao' }).nivel === 'com',
+      JSON.stringify([rv({ comorb: false }), rv({ comorb: true }).nivel]));
+    chk('0.27 estrato (11, tela): ao abrir caso antigo, a caixa marcada vira "sim" e a desmarcada fica em branco',
+      html.includes("var sn = function (v) { return v === true ? 'sim' : ((v === 'sim' || v === 'nao') ? v : ''); };") && html.includes("setRadio('comorb', sn(c.comorb)); setRadio('tabaco', sn(c.tabaco));")
+      && html.includes("comorb: radio('comorb') || '', tabaco: radio('tabaco') || ''") && !/id="comorb"|id="tabaco"/.test(html), '');
+    const fumaSim = roda({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { partes: '2' }, { idade: 72, tabaco: 'sim' }), fumaAntigo = roda({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { partes: '2' }, { idade: 72, tabaco: true });
+    const fumaBranco = roda({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { partes: '2' }, { idade: 72, tabaco: '' }), fumaFalso = roda({ nsa: 135, translPct: 10, pfAng: 20, dti: 1.5 }, { partes: '2' }, { idade: 72, tabaco: false });
+    chk('0.27 estrato (11): tabagismo "sim" (ou a caixa antiga marcada) aciona a regra do fumo; em branco ou "false" não',
+      fumaSim.r.fired.includes('R31') && fumaAntigo.r.fired.includes('R31') && !fumaBranco.r.fired.includes('R31') && !fumaFalso.r.fired.includes('R31'), [fumaSim, fumaAntigo, fumaBranco, fumaFalso].map(x => x.r.fired.includes('R31')).join());
+  }
+
+  // 12. TC: confirmado, descartado, não feita
+  {
+    const m = { nsa: 130, translPct: 20, pfAng: 10, dti: 1.5 };
+    const conf = roda(m, { partes: '3', headsplit: 'suspeita', tc: 'com_headsplit' }, { idade: 70 }), semSusp = roda(m, { partes: '3', headsplit: 'nao', tc: 'com_headsplit' }, { idade: 70 });
+    const desc = roda(m, { partes: '3', headsplit: 'suspeita', tc: 'sem_headsplit' }, { idade: 70 }), ref = roda(m, { partes: '3' }, { idade: 70 });
+    const pend = roda(m, { partes: '3', headsplit: 'suspeita', tc: 'nao_feita' }, { idade: 70 }), branco = roda(m, { partes: '3', headsplit: 'suspeita' }, { idade: 70 });
+    chk('0.27 estrato (12): head-split confirmado na TC -> estado próprio, âmbar, R51, sem PADRÃO e sem papéis (mesmo sem a suspeita marcada)',
+      conf.r.estado === 'head_split' && conf.r.level === 'warn' && conf.r.fired.includes('R51') && conf.e.semPapeis && conf.e.opcoes.length === 4 && conf.e.opcoes.every(o => !o.papel) && semSusp.r.estado === 'head_split'
+      && C.opcoesConduta(conf.r).length === 0 && C.papelDe('reversa', conf.e) === null, conf.r.estado + ' | ' + pap(conf.e));
+    chk('0.27 estrato (12): suspeita com TC sem head-split -> o caso volta aos estratos, igual ao caso sem suspeita',
+      desc.r.estado === ref.r.estado && desc.r.title === ref.r.title && pap(desc.e) === pap(ref.e) && !desc.r.fired.includes('R03') && !desc.r.fired.includes('R51'), desc.r.estado + ' | ' + pap(desc.e));
+    chk('0.27 estrato (12): suspeita com TC não feita (ou em branco) -> "TC antes de decidir", como antes, sem estrato',
+      pend.r.estado === 'tc_antes' && branco.r.estado === 'tc_antes' && pend.e === null && branco.e === null && pend.r.fired.includes('R03'), pend.r.estado + ' / ' + branco.r.estado);
+    const s1 = C.sga2019(m, mk(m, { partes: '3', headsplit: 'suspeita', tc: 'sem_headsplit' }, {}).f, { idade: 70 }), s2 = C.sga2019(m, mk(m, { partes: '3' }, {}).f, { idade: 70 });
+    chk('0.27 estrato (12): no St. Gallen, a TC sem head-split desfaz a suspeita', JSON.stringify(s1) === JSON.stringify(s2), JSON.stringify(s1));
+  }
+
+  // 13. fratura-luxação do tubérculo maior isolado já reduzida no PS
+  {
+    const m = { nsa: 135, translPct: 5, pfAng: 10, gtMm: 6, dti: 1.5 }, f0 = { partes: '1', fx_tm: true, lux: 'anterior', v_ax: true };
+    const naoRed = roda(m, f0, { idade: 50 }), red = roda(m, Object.assign({ reduzidaPS: 'sim' }, f0), { idade: 50 });
+    const comColo = roda(m, Object.assign({ reduzidaPS: 'sim', fx_cc: true }, f0, { partes: '2' }), { idade: 50 }), comColoSem = roda(m, Object.assign({ fx_cc: true }, f0, { partes: '2' }), { idade: 50 });
+    chk('0.27 estrato (13): luxação com tubérculo isolado, sem a redução informada -> urgente, sem estrato', naoRed.r.estado === 'urgente' && naoRed.e === null, naoRed.r.estado);
+    chk('0.27 estrato (13): já reduzida no PS com RX sem traço no colo -> sai da urgência, a luxação continua informada e o alerta vascular continua',
+      red.r.estado !== 'urgente' && red.r.luxReduzida === true && red.ctx.f.lux === 'anterior' && red.r.fired.includes('R02b') && red.r.fired.includes('R48') && !!red.r.vascular && red.e && red.e.osso === 'tm' && red.e.marcas.includes('vascular') && red.e.marcas.includes('fora_ensaios'),
+      red.r.estado + ' | ' + red.r.fired.join(',') + ' | ' + (red.e ? red.e.marcas.join(',') : ''));
+    const m72 = roda(m, Object.assign({ reduzidaPS: 'sim' }, f0), { idade: 72 }), sgRed = C.sgaLinha(m72.r, C.sga2019(m72.ctx.m, m72.ctx.f, m72.ctx.c, C.T), m72.e);
+    chk('0.27 estrato (13): com a luxação já reduzida, a linha do St. Gallen avisa que a árvore foi lida com a luxação presente (sem frase de divergência)', sgRed.conferir === true && sgRed.diverge === false && sgRed.frase.indexOf('Conferir: a árvore foi percorrida com a luxação marcada como presente') === 0, sgRed.linha + ' || ' + sgRed.frase);
+    chk('0.27 estrato (13): com traço no colo, "reduzida no PS" não muda nada', comColo.r.estado === 'urgente' && JSON.stringify(comColo.r) === JSON.stringify(comColoSem.r), comColo.r.estado);
+  }
+
+  // 15. baixa reserva: leve x fragilidade
+  {
+    const m120 = { nsa: 135, translPct: 120, pfAng: 15, dti: 1.5, calcarMm: 10, hingeMm: 1 }, mVaro = { nsa: 85, translPct: 60, pfAng: 15, dti: 1.5, calcarMm: 10, hingeMm: 1 }, mLeve = { nsa: 135, translPct: 20, pfAng: 15, dti: 1.5, calcarMm: 10, hingeMm: 1 };
+    const l2ex = roda(m120, { partes: '2' }, { idade: 75, demanda: 'baixa' }), l2al = roda(mVaro, { partes: '2' }, { idade: 75, demanda: 'baixa' }), l2 = roda(mLeve, { partes: '2' }, { idade: 75, demanda: 'baixa' });
+    const mMed = Object.assign({ translDir: 'medial' }, m120);
+    const f2ex = roda(mMed, { partes: '2' }, { idade: 75, indep: 'dependente' }), f2al = roda(mVaro, { partes: '2' }, { idade: 75, indep: 'dependente' }), f2lat = roda(m120, { partes: '2' }, { idade: 75, indep: 'dependente' });
+    const l4ex = roda(m120, { partes: '4' }, { idade: 75, demanda: 'baixa' }), f4ex = roda(mMed, { partes: '4' }, { idade: 75, cog: 'grave' }), f4lat = roda(m120, { partes: '4' }, { idade: 75, cog: 'grave' }), l4 = roda(mLeve, { partes: '4' }, { idade: 75, demanda: 'baixa' });
+    chk('0.27 estrato (15): na baixa reserva leve, [exceção] ou [alerta] levam a fixação a DISCUTIR; sem eles, EVITAR',
+      l2ex.e.id === 'baixa_leve' && l2ex.e.marcas.includes('excecao') && papel(l2ex.e, 'fix') === 'D' && l2al.e.marcas.includes('alerta') && papel(l2al.e, 'fix') === 'D' && papel(l2.e, 'fix') === 'E'
+      && papel(l4ex.e, 'placa') === 'D' && papel(l4.e, 'placa') === 'E' && papel(l4.e, 'reversa') === 'D', [l2ex, l2al, l2, l4ex, l4].map(x => pap(x.e)).join(' | '));
+    const vascF = f2ex.e.marcas.includes('vascular');
+    chk('0.27 estrato (15): na fragilidade, a fixação continua EVITAR com [alerta] ou [exceção]; com [vascular] vira DISCUTIR, com o motivo escrito',
+      f2al.e.id === 'baixa_fragil' && f2al.e.marcas.includes('alerta') && !f2al.e.marcas.includes('vascular') && papel(f2al.e, 'fix') === 'E'
+      && f2lat.e.marcas.includes('excecao') && !f2lat.e.marcas.includes('vascular') && papel(f2lat.e, 'fix') === 'E' && papel(f4lat.e, 'placa') === 'E'
+      && vascF && papel(f2ex.e, 'fix') === 'D' && f2ex.e.opcoes.find(o => o.id === 'fix').linhas.some(l => /arterial|vascular/i.test(l.texto)) && papel(f4ex.e, 'placa') === 'D' && papel(f4ex.e, 'reversa') === 'D' && papel(f4ex.e, 'hemi') === 'E',
+      [f2al, f2lat, f2ex, f4ex, f4lat].map(x => x.e.marcas.join(',') + ' ' + pap(x.e)).join(' | '));
+  }
+
+  // 16. impactada em valgo, 3 ou 4 partes, com reserva
+  {
+    const out = [];
+    for (const idade of [60, 64, 65, 69, 70, 74, 85]) for (const dti of [1.2, 1.4, 1.6, undefined]) for (const partes of ['3', '4']) {
+      const m = { nsa: 155, translPct: 20, pfAng: 15, calcarMm: 10, hingeMm: 1 }; if (dti) m.dti = dti;
+      const x = roda(m, { partes, impac: 'valgo' }, { idade });
+      if (!x.e) { out.push(idade + ' ' + dti + ': sem estrato (' + x.r.estado + ')'); continue; }
+      const espera = (idade <= 69 && dti >= 1.4) ? 'D' : 'E';
+      if (x.e.id !== 'valgo' || papel(x.e, 'reversa') !== 'D' || papel(x.e, 'placa') !== espera || papel(x.e, 'naoop') !== 'A' || papel(x.e, 'hemi') !== 'E') out.push(idade + 'a DTI ' + dti + ' ' + partes + 'p: ' + x.e.id + ' ' + pap(x.e));
+    }
+    chk('0.27 estrato (16): no valgo, a reversa nunca é ALTERNATIVA; a placa é DISCUTIR só de 60 a 69 anos com DTI de 1,4 ou mais', out.length === 0, out.slice(0, 4).join(' ## '));
+  }
+
+  // 17. placa de 60 a 64 anos em 3 ou 4 partes: DISCUTIR só com as quatro condições
+  {
+    const bom = { nsa: 130, translPct: 20, pfAng: 10, dti: 1.5, calcarMm: 10, hingeMm: 1 };
+    const ok = roda(bom, { partes: '3' }, { idade: 62 }), dtiBaixo = roda(Object.assign({}, bom, { dti: 1.2 }), { partes: '3' }, { idade: 62 }), semDti = roda({ nsa: 130, translPct: 20, pfAng: 10, calcarMm: 10, hingeMm: 1 }, { partes: '3' }, { idade: 62 });
+    const comin = roda(bom, { partes: '3', com_med: true }, { idade: 62 }), hertel = roda(Object.assign({}, bom, { calcarMm: 5, hingeMm: 4 }), { partes: '3' }, { idade: 62 }), semHertel = roda({ nsa: 130, translPct: 20, pfAng: 10, dti: 1.5 }, { partes: '3' }, { idade: 62 });
+    const aos65 = roda(bom, { partes: '3' }, { idade: 65 }), aos72 = roda(bom, { partes: '3' }, { idade: 72 });
+    const txt = (x) => x.e.opcoes.find(o => o.id === 'placa').detalhes.map(l => l.texto).join(' ');
+    chk('0.27 estrato (17): placa de 60 a 64 em 3 partes -> DISCUTIR com DTI de 1,4 ou mais, sem cominuição medial e Hertel ausente',
+      papel(ok.e, 'placa') === 'D' && ok.e.marcas.includes('fronteira_idade') && papel(ok.e, 'reversa') === 'A' && papel(ok.e, 'hemi') === 'E', pap(ok.e));
+    chk('0.27 estrato (17): faltando uma das condições (ou a medida), a placa fica EVITAR e a linha diz qual faltou',
+      papel(dtiBaixo.e, 'placa') === 'E' && txt(dtiBaixo).includes('DTI abaixo de 1,4') && papel(semDti.e, 'placa') === 'E' && txt(semDti).includes('DTI não medido') && papel(comin.e, 'placa') === 'E' && txt(comin).includes('cominuição medial')
+      && papel(hertel.e, 'placa') === 'E' && txt(hertel).includes('critério de Hertel presente') && papel(semHertel.e, 'placa') === 'E' && txt(semHertel).includes('critérios de Hertel não medidos'),
+      [dtiBaixo, semDti, comin, hertel, semHertel].map(x => pap(x.e)).join(' | '));
+    chk('0.27 estrato (17): a partir de 65 anos, com reserva e sem valgo, a placa é EVITAR mesmo com osso bom', papel(aos65.e, 'placa') === 'E' && papel(aos72.e, 'placa') === 'E', pap(aos65.e));
+    // divergência com o St. Gallen quando ele indica a placa e o estrato diz EVITAR
+    const sg = C.sga2019(aos72.ctx.m, aos72.ctx.f, aos72.ctx.c, C.T), ln = C.sgaLinha(aos72.r, sg, aos72.e), ln62 = C.sgaLinha(ok.r, C.sga2019(ok.ctx.m, ok.ctx.f, ok.ctx.c, C.T), ok.e);
+    chk('0.27 estrato (17): St. Gallen indicando placa com o estrato em EVITAR -> frase de divergência com os números (11% contra 14%; 43%)',
+      /placa/.test(ln.linha) && ln.diverge === true && ln.frase.indexOf('Diverge do estrato') === 0 && ln.frase.includes('EVITAR') && ln.frase.includes('43%') && ln.papelEstrato === 'E', ln.linha + ' || ' + ln.frase);
+    chk('0.27 estrato (17): com a placa em DISCUTIR (62 anos, quatro condições), sem frase de divergência', /placa/.test(ln62.linha) && ln62.frase === '' && ln62.papelEstrato === 'D', ln62.linha + ' || ' + ln62.frase + ' || ' + ln62.papelEstrato);
+  }
+
+  // 18. vinhetas V1 e V2: 74 anos, 4 partes, 100° e 130°
+  {
+    const v1 = roda({ nsa: 100, translPct: 30, pfAng: 15, dti: 1.3 }, {}, { idade: 74 }), v2 = roda({ nsa: 130, translPct: 30, pfAng: 15, dti: 1.3 }, {}, { idade: 74 });
+    chk('0.27 estrato (18): 74 anos e 4 partes com 100° e com 130° -> os dois títulos começam por "Decisão compartilhada" e os papéis são os mesmos',
+      v1.r.title === 'Decisão compartilhada, com alerta: não operatório ou artroplastia reversa' && v2.r.title.indexOf('Decisão compartilhada') === 0 && v1.r.estado === 'alerta' && v2.r.estado === 'decisao_compartilhada'
+      && pap(v1.e) === pap(v2.e) && pap(v1.e) === 'naoop:A reversa:A placa:E hemi:E' && v1.e.marcasVisiveis.join() === 'alerta' && v2.e.marcas.length === 0, v1.r.title + ' | ' + v2.r.title + ' | ' + pap(v1.e));
+    const ex = roda({ nsa: 135, translPct: 120, pfAng: 15, dti: 1.3 }, {}, { idade: 74 });
+    chk('0.27 estrato (18): 74 anos, 4 partes, translação de 120% -> "Decisão compartilhada, com critério para discutir cirurgia"', ex.r.estado === 'excecao_cirurgia' && ex.r.title.indexOf('Decisão compartilhada, com critério para discutir cirurgia') === 0 && ex.e.marcas.includes('excecao'), ex.r.title);
+  }
+
+  // 19. os três casos de referência da proposta (seção 6)
+  {
+    const a = roda({ nsa: 130, translPct: 80, pfAng: 20, pfTranslPct: 20, dti: 1.6, calcarMm: 12, hingeMm: 1 }, { partes: '2', fx_cc: true }, { idade: 45, demanda: 'alta' });
+    const oa = a.e.opcoes, t = (o) => o.linhas.map(l => l.texto).join(' ');
+    chk('0.27 estrato (19a): 45 anos, 2 partes, translação de 80% -> "Jovem desviada", fixação e não operatório como ALTERNATIVA, sem artroplastia',
+      a.r.title === 'Discutir cirurgia com ombrista' && a.e.nome === 'Jovem desviada · 2 partes' && a.e.intro.includes('Abaixo de 60 anos não há ensaio randomizado') && pap(a.e) === 'fix:A naoop:A'
+      && oa[0].nome === 'Redução e fixação (placa ou haste)' && oa[0].papelNome === 'ALTERNATIVA' && t(oa[0]).includes('98% operariam') && oa[0].linhas[0].ev === 'Consenso' && oa[0].linhas[0].fontes[0].n === 'Neer Circle 2025'
+      && !oa[0].detalhes.some(l => /abaixo de 50 anos/i.test(l.texto)) && a.e.nota.includes('equivalentes'), a.r.title + ' | ' + a.e.nome + ' | ' + pap(a.e) + ' | ' + t(oa[0]));
+    const sa = C.sgaLinha(a.r, C.sga2019(a.ctx.m, a.ctx.f, a.ctx.c, C.T), a.e);
+    chk('0.27 estrato (19a): St. Gallen na mesma direção -> sem frase de divergência', /placa bloqueada/.test(sa.linha) && sa.frase === '', sa.linha + ' || ' + sa.frase);
+
+    const mb = { nsa: 155, translPct: 20, pfAng: 20, pfTranslPct: 15, gtMm: 7, dti: 1.3, calcarMm: 10, hingeMm: 1 };
+    const b = roda(mb, { partes: '3', fx_cc: true, fx_tm: true, impac: 'valgo' }, { idade: 72 }), ob = b.e.opcoes;
+    chk('0.27 estrato (19b): 72 anos, 3 partes em valgo -> não operatório ALTERNATIVA, reversa DISCUTIR, placa e hemi EVITAR',
+      b.r.title === 'Decisão compartilhada: não operatório ou artroplastia reversa' && b.e.nome === '60+ complexa · 3 partes, impactada em valgo · com reserva' && pap(b.e) === 'naoop:A reversa:D placa:E hemi:E'
+      && ob[0].linhas[0].fontes.some(q => q.n.includes('Court-Brown 2002')) && t(ob[1]).includes('não separaram a impactada em valgo') && ob[1].detalhes.some(l => l.fontes.some(q => q.n.includes('Kussad')))
+      && ob[2].linhas.some(l => /valgo/.test(l.texto)) && ob[3].linhas[0].fontes.length > 0, b.r.title + ' | ' + b.e.nome + ' | ' + pap(b.e) + ' | ' + ob.map(t).join(' / ').slice(0, 300));
+    const b15 = roda(Object.assign({}, mb, { dti: 1.5 }), { partes: '3', fx_cc: true, fx_tm: true, impac: 'valgo' }, { idade: 72 }), sb = C.sgaLinha(b15.r, C.sga2019(b15.ctx.m, b15.ctx.f, b15.ctx.c, C.T), b15.e);
+    chk('0.27 estrato (19b): com DTI de 1,5 o St. Gallen passa a indicar a placa, que continua EVITAR aos 72 -> frase de divergência', papel(b15.e, 'placa') === 'E' && /placa/.test(sb.linha) && sb.frase.indexOf('Diverge do estrato') === 0, sb.linha + ' || ' + sb.frase);
+
+    const mc = { nsa: 125, translPct: 30, pfAng: 25, pfTranslPct: 20, gtMm: 8, dti: 1.2, calcarMm: 6, hingeMm: 3 };
+    const c = roda(mc, { partes: '4', fx_cc: true, fx_tm: true, fx_tme: true }, { idade: 84, demanda: 'baixa', indep: 'dependente', comorb: 'sim' }), oc = c.e.opcoes;
+    chk('0.27 estrato (19c): 84 anos, 4 partes, dependente com comorbidade grave -> fragilidade: não operatório primeiro, reversa DISCUTIR com o "Pesa contra" à vista',
+      c.r.title === 'Decisão compartilhada: não operatório ou artroplastia reversa' && c.e.nome === '60+ baixa reserva · fragilidade · 4 partes' && pap(c.e) === 'naoop:A reversa:D placa:E hemi:E'
+      && oc[0].linhas[0].texto === 'Pesa a favor: dependência ou comorbidade grave.' && oc[1].linhas[0].texto.indexOf('Pesa contra: dependência ou comorbidade grave') === 0 && oc[1].linhas[0].fontes[0].n.includes('Lopiz 2026')
+      && oc[1].linhas.length === 3 && oc[1].detalhes.length > 3 && oc[1].detalhes.some(l => /80 anos/.test(l.texto)) && c.e.atencao.some(x => /mortalidade em 1 ano/.test(x) && /não calcula nem mostra/.test(x)) && c.e.calculadora && c.e.calculadora.pmid === '41564299' && a.e.calculadora === null,
+      c.e.nome + ' | ' + pap(c.e) + ' | ' + oc[0].linhas[0].texto + ' | ' + oc[1].linhas.map(l => l.texto.slice(0, 50)).join(' / '));
+    const c100 = roda(Object.assign({}, mc, { nsa: 100 }), { partes: '4', fx_cc: true, fx_tm: true, fx_tme: true }, { idade: 84, demanda: 'baixa', indep: 'dependente', comorb: 'sim' });
+    chk('0.27 estrato (19c): a variante com 100° ganha [alerta], muda o título para "Decisão compartilhada, com alerta" e mantém os papéis',
+      c100.r.title.indexOf('Decisão compartilhada, com alerta') === 0 && c100.e.marcas.includes('alerta') && pap(c100.e) === pap(c.e), c100.r.title + ' | ' + pap(c100.e));
+  }
+
+  // 20. estudo: o que fica gravado e a planilha
+  {
+    const x = roda({ nsa: 100, translPct: 30, pfAng: 15, dti: 1.3 }, {}, { idade: 74 }), comp = C.estratoCompacto(x.e, '2026-12-24T12:00:00.000Z');
+    chk('0.27 estrato (20): o resumo gravado leva a versão E1, o estrato, as marcações e os papéis como foram mostrados',
+      C.ESTRATO_VERSAO === 'E1' && comp.versao === 'E1' && comp.id === 'complexa' && comp.marcas.join() === 'alerta' && comp.opcoes === 'naoop:A;reversa:A;placa:E;hemi:E' && comp.riscoCompleto === true && comp.hora === '2026-12-24T12:00:00.000Z', JSON.stringify(comp));
+    const vazio = C.estratoCompacto(null, null);
+    chk('0.27 estrato (20): sem estrato, grava "sem_estrato"', vazio.id === 'sem_estrato' && vazio.opcoes === '' && vazio.versao === 'E1', JSON.stringify(vazio));
+    chk('0.27 estrato (20): papel da conduta marcada: pelo estrato vivo e pelo texto gravado',
+      C.papelDe('reversa', x.e) === 'A' && C.papelDe('placa', x.e) === 'E' && C.papelDe('hemiartroplastia', x.e) === 'E' && C.papelDe('nao_operatorio', x.e) === 'A' && C.papelDe('nao_sei', x.e) === null && C.papelDe('outra', x.e) === null
+      && C.papelDe('reversa', { opcoes: comp.opcoes }) === 'A' && C.papelDe('fixacao', { opcoes: comp.opcoes }) === 'E' && C.papelDe('reversa', { opcoes: 'naoop:P;fix:E' }) === 'nao_listada' && C.papelDe('reversa', { opcoes: '' }) === null && C.papelDe('reversa', null) === null,
+      [C.papelDe('reversa', x.e), C.papelDe('placa', x.e), C.papelDe('reversa', { opcoes: comp.opcoes }), C.papelDe('reversa', { opcoes: 'naoop:P;fix:E' })].join());
+    const lim = C.estratoLimpo({ versao: 'E1', id: 'complexa', marcas: ['alerta', 'inventada', 7], opcoes: 'naoop:A;reversa:A', riscoCompleto: true, hora: 'xx', discordo: { motivo: 'idade', hora: '2026-12-24T12:05:00.000Z', extra: 'x' }, nome: 'fora' });
+    const lim2 = C.estratoLimpo({ versao: 'E1', id: 'x'.repeat(200), marcas: 'alerta', opcoes: 'y'.repeat(999), discordo: { motivo: 'inventado' } });
+    chk('0.27 estrato (20): o resumo é limpo antes de guardar (marcações e motivos só da lista, textos curtos, hora válida)',
+      JSON.stringify(lim) === JSON.stringify({ versao: 'E1', id: 'complexa', marcas: ['alerta'], opcoes: 'naoop:A;reversa:A', riscoCompleto: true, hora: null, discordo: { motivo: 'idade', hora: '2026-12-24T12:05:00.000Z' } })
+      && lim2.id.length === 40 && lim2.opcoes.length === 120 && lim2.marcas.length === 0 && lim2.discordo.motivo === null && lim2.riscoCompleto === null && C.estratoLimpo(null) === null && C.estratoLimpo('x') === null && C.estratoLimpo([1]) === null, JSON.stringify(lim) + ' | ' + JSON.stringify(lim2));
+    const ec = C.estudoCompacto({ estudo: { leituraAntes: { conduta: 'reversa', hora: '2026-12-24T12:00:00.000Z', versao: '0.27' }, estrato: Object.assign({}, comp, { discordo: { motivo: 'reserva', hora: '2026-12-24T12:06:00.000Z' } }) },
+      achados: { tc: 'sem_headsplit', reduzidaPS: 'sim' } });
+    chk('0.27 estrato (20): o resumo do estudo leva o estrato e a discordância', ec.estrato && ec.estrato.id === 'complexa' && ec.estrato.opcoes === comp.opcoes && ec.estrato.discordo.motivo === 'reserva', JSON.stringify(ec.estrato));
+    const dl = C.desfechoLimpo({ partes: '4', luxacao: 'nao', conduta: 'reversa', fonte: 'cirurgia', headSplit: 'sim' }), dl2 = C.desfechoLimpo({ partes: '4', headSplit: 'talvez' });
+    chk('0.27 estrato (20): o resultado confirmado aceita "head-split confirmado" (sim, não, não avaliado) e recusa outro valor', dl.headSplit === 'sim' && dl2.headSplit === null && C.HS_RES.join() === 'sim,nao,nao_avaliado', JSON.stringify([dl, dl2]));
+    const NOVAS = ['estrato', 'estrato_versao', 'estrato_risco_completo', 'marcas_estrato', 'opcoes_estrato', 'papel_conduta_antes', 'papel_conduta_servico', 'discordo_estrato', 'discordo_motivo', 'tc_status', 'resultado_headsplit', 'reduzida_ps'];
+    const caso = { id: 'k1', residente_id: 3, criado: '2026-12-24T10:00:00Z',
+      estudo: { antes: { partes: '4', luxacao: 'nao', conduta: 'placa' }, condutaServico: 'reversa', estrato: Object.assign({}, comp, { discordo: { motivo: 'reserva', hora: '2026-12-24T12:06:00.000Z' } }), tc: 'sem_headsplit', reduzidaPS: null },
+      desfecho: { partes: '4', luxacao: 'nao', conduta: 'reversa', fonte: 'cirurgia', headSplit: 'nao' } };
+    const pl = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], [caso, { id: 'k2', residente_id: 3, criado: '2026-12-24T10:00:00Z', estudo: { antes: { partes: '2', luxacao: 'nao', conduta: 'nao_operatorio' } } }]).split('\r\n');
+    const cab = pl[0].replace(/^\uFEFF/, '').split(';'), l1 = pl[1].split(';'), l2 = pl[2].split(';'), col = (l, k) => l[cab.indexOf(k)];
+    chk('0.27 estrato (20): a planilha ganha as 12 colunas novas, no fim', cab.slice(-12).join() === NOVAS.join() && C.PLANILHA_COLUNAS.slice(-12).join() === NOVAS.join() && l1.length === cab.length && l2.length === cab.length, cab.slice(-12).join());
+    chk('0.27 estrato (20): a linha do caso leva o estrato, a versão, os papéis mostrados, o papel da conduta de antes e da feita, a discordância, a TC e o head-split do resultado',
+      col(l1, 'estrato') === 'complexa' && col(l1, 'estrato_versao') === 'E1' && col(l1, 'estrato_risco_completo') === 'sim' && col(l1, 'marcas_estrato') === 'alerta' && col(l1, 'opcoes_estrato') === comp.opcoes.replace(/;/g, ' ')
+      && col(l1, 'papel_conduta_antes') === 'evitar' && col(l1, 'papel_conduta_servico') === 'alternativa' && col(l1, 'discordo_estrato') === 'sim' && col(l1, 'discordo_motivo') === 'reserva' && col(l1, 'tc_status') === 'sem_headsplit' && col(l1, 'resultado_headsplit') === 'nao',
+      NOVAS.map(k => k + '=' + col(l1, k)).join(' '));
+    chk('0.27 estrato (20): caso de antes da 0.27 (sem estrato gravado) fica com as colunas novas em branco', NOVAS.every(k => col(l2, k) === ''), NOVAS.map(k => k + '=' + col(l2, k)).join(' '));
+  }
+
+  // tela: o bloco do estrato existe nas duas telas de resultado e a lista antiga some quando ele tem opções
+  chk('0.27 estrato (tela): o bloco do estrato está nas duas telas de resultado, com TC e "reduzida no PS" no formulário e no passo a passo',
+    html.includes('id="gEstrato"') && html.includes('id="fEstrato"') && html.includes('id="tcBox"') && html.includes('id="gTcBox"') && html.includes('id="redBox"') && html.includes('id="gRedBox"')
+    && html.includes("espelhoRadio('gTc', 'tc'); espelhoRadio('gRed', 'redps');") && html.includes("f.tc = tcVisivel(f) ? radio('tc') : null; f.reduzidaPS = redVisivel(f) ? radio('redps') : null;")
+    && html.includes('var ops = temEst ? [] : C.opcoesConduta(res)') && html.includes("else { estudoTick(); if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); renderEstudo(); scheduleSave(); }") && html.includes('    congelaEstrato(est);') && html.includes("frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?'"), '');
+}
+
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.26', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.27', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

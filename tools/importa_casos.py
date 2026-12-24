@@ -216,10 +216,13 @@ def preenche_linha(linha, cod, caso, vistas, res=None, do_staff=False):
     poe('impaccao', f.get('impac') if f.get('impac') in ('valgo', 'varo', 'nao') else None)
     poe('luxacao', f.get('lux') if f.get('lux') in ('nao', 'anterior', 'posterior', 'nao_avaliavel') else None)
     poe('head_split', f.get('headsplit') if f.get('headsplit') in ('nao', 'suspeita') else None)
-    if c.get('comorb') is True and not linha.get('comorbidades'):
+    # 0.27: o app passou a gravar 'sim' ou 'nao' (em branco = não informado); arquivo antigo traz True ou False
+    if c.get('comorb') in (True, 'sim') and not linha.get('comorbidades'):
         linha['comorbidades'] = 'grave (ASA 4 ou Charlson acima de 5)'
-    if c.get('tabaco') is True:
+    if c.get('tabaco') in (True, 'sim'):
         linha['tabagismo'] = 'sim'
+    elif c.get('tabaco') == 'nao' and not linha.get('tabagismo'):
+        linha['tabagismo'] = 'nao'
     elif conferido and c.get('tabaco') is False and not linha.get('tabagismo'):
         linha['tabagismo'] = 'nao'
     poe('demanda', c.get('demanda') if c.get('demanda') in ('baixa', 'moderada', 'alta') else None)
