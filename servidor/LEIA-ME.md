@@ -52,7 +52,8 @@ A tela Treino não precisa da chave da IA: dá para publicar só com os códigos
 - Cada pessoa tem o seu código. Tirar o acesso de alguém é apagar o código dela da lista.
 - Os códigos vão sempre no corpo do pedido, nunca no endereço.
 - O banco recusa caso de outro médico: ninguém lê, altera ou apaga caso que não salvou, a não ser o administrador.
-- Use códigos longos e sorteados (16 caracteres ou mais). O servidor não limita tentativas.
+- Use códigos longos e sorteados (16 caracteres ou mais; o de administrador, 20 ou mais).
+- Código errado: o servidor conta os códigos errados de cada rede em janelas de 10 minutos; com 10 erros na janela, os pedidos com código dessa rede (também os de código certo) esperam a janela acabar, nunca mais que 10 minutos, e a espera não dobra. Para destravar à mão: `npx.cmd wrangler d1 execute umero-proximal-rx-casos --remote --command "DELETE FROM tentativas"` (isso também zera a espera de senha errada dos residentes).
 
 ## Testar neste computador, sem conta e sem custo
 
@@ -93,6 +94,18 @@ Se o `deploy` não criar o banco sozinho, crie com `npx wrangler d1 create umero
 - **Levar os casos para o banco do HD:** entrar no site com o código de administrador, aba Casos, "Exportar os novos". O arquivo vai para `D:\UmeroProximalRX\casos\_entrada` e o importador faz o resto: `python tools/importa_casos.py D:/UmeroProximalRX/casos`.
 - **Custo da IA:** duas chamadas por incidência. O Console da Anthropic mostra o gasto, e o limite mensal impede surpresa.
 - **Esforço da IA:** `ESFORCO` no `wrangler.toml` (low, medium ou high). Mais esforço custa mais e demora mais.
+- **Residentes (0.26):** cada residente se cadastra no próprio app, no alto da tela ("Residente? Entrar com nome e senha"), com o nome, uma senha de 8 caracteres ou mais e o ano. Não precisa de código nem de `secret put`. Os casos dele vão para o banco com o nome e o ano do dia; a IA e o Treino ficam de fora. A senha fica guardada só como resumo (PBKDF2) e a sessão vale 180 dias. Tetos do dia: 30 cadastros por rede, 60 no total; 40 casos novos por residente e 200 de todos os residentes juntos; 160 imagens por residente e 600 de todos (o KV grátis aceita 1.000 gravações por dia); em tamanho, cerca de 60 MB de imagens por residente e 200 MB de todos. Os dados de um caso de residente, sem as imagens, cabem em 200 KB. Passou do teto, o app avisa e tenta de novo depois; os tetos zeram às 21h de Brasília.
+- **Painel dos residentes:** entrar com o código de administrador, aba Casos. Só você vê a conta; o residente não vê os próprios acertos. Cada item (partes de Neer, luxação e conduta) tem a sua conta e o seu denominador, sem somar; em branco, "não avaliável" e "não sei" ficam à parte, nem certo nem errado. "Baixar a planilha (CSV)" dá uma linha por caso.
+- **Resultado confirmado:** pode ser marcado pelo residente, no caso dele, ou por você, no painel, e só depois que a leitura de antes travou (quando o resultado abre). O que você marca vale: o residente não troca nem apaga.
+- **Caso apagado pelo residente:** antes da trava, sai de vez. Depois da trava, sai da lista dele e as imagens saem do banco, mas a leitura e o resultado continuam no painel e na planilha, marcados como retirados.
+- **Caso travado que ainda não chegou ao banco:** o app não deixa o residente apagar (a leitura se perderia). Ao sair da conta com caso assim, o app oferece exportar antes; exportado, o arquivo vai para você.
+- **Sessão do residente que caiu (senha zerada, conta apagada ou 180 dias):** o app fecha o caso aberto e pede para entrar de novo; o que estava no aparelho continua no aparelho, com o dono, e sobe quando ele voltar a entrar.
+- **Residente esqueceu a senha:** no painel, "Zerar a senha". Aparece um código de troca (vale 72 horas, uma vez só) para passar só ao próprio residente, que entra com o nome e a senha nova; o app pede o código.
+- **Residente passou de ano:** no painel, "Trocar o ano". Os casos novos entram com o ano novo; os antigos ficam com o ano do dia do caso.
+- **Residente pediu para apagar a conta (LGPD):** no painel, "Apagar o residente". Saem o cadastro, as sessões, os casos (também os retirados) e as imagens; no registro, o nome vira só o número. Não dá para desfazer. As imagens saem primeiro e o banco só muda no fim: se o painel disser que não conseguiu apagar, nada do cadastro saiu ainda, e é só tocar de novo.
+- **Casos de residente no banco do HD:** o importador os traz como "a conferir", com leitor "residente <ano>, no app" e as colunas de leitura em branco, para a leitura do staff. A leitura travada e o resultado ficam em `anotacao.json`; o nome do residente não é gravado.
+- **Código de administrador:** use 20 caracteres ou mais (o painel avisa se for curto). Para trocar: `npx.cmd wrangler secret put CODIGO_ADMIN`. Código errado conta por rede, em janelas de 10 minutos, como os outros códigos (ver Segurança): com 10 erros na janela, a rede espera a janela acabar, sem dobrar. Código curto continua aceito, para você não ficar fora do painel; troque quando o aviso aparecer.
+- **Quem fez o quê:** abrir o painel, zerar senha, trocar o ano, trocar ou confirmar um resultado, tentar trocar a leitura travada, retirar ou apagar caso e apagar residente ficam na tabela `registro`: `npx.cmd wrangler d1 execute umero-proximal-rx-casos --remote --command "SELECT * FROM registro ORDER BY id DESC LIMIT 50"`.
 - **Site do GitHub:** continua no ar, sem IA. Para ele também usar este servidor, ponha o endereço da Cloudflare em `site.config.json` (`"iaUrl"`) e rode `node tools/build.js`.
 
 ## Antes de entregar a colegas

@@ -4,6 +4,9 @@ Serve para o médico conferir no app uma marcação feita antes, por exemplo os 
 pré-marcou: ele abre o arquivo, ajusta o que estiver errado, marca "Conferi" e exporta de volta.
 O caso leva um identificador (idApp) gravado na anotação, para o importador reconhecer a volta
 e atualizar a mesma pasta em vez de criar outra.
+Caso de residente (leitorResidente na anotação) leva também, no nível de cima, o dono "r:<número>" e o resultado
+confirmado, como o app exporta. É só reforço: o app não devolve esses campos, e o importador os mantém pelo que
+já está no banco. O nome do residente não está no banco e não vai no arquivo.
 
 Uso:
   python tools/caso_para_app.py D:/UmeroProximalRX/casos FUP-0001 FUP-0002
@@ -81,10 +84,18 @@ def main():
         dados['caso'] = cod
         dados['semIdentificacao'] = True   # o banco do HD só guarda imagens sem identificação (ver casos/LEIA-ME.md)
         quando = anot.get('alteradoNoApp') or agora
-        casos.append({'id': anot['idApp'], 'codigo': cod, 'criado': quando, 'alterado': quando, 'conferido': anot.get('conferido') is True,
-                      'dados': dados, 'imagens': {n: imagens.get(n) for n, _ in VISTAS}})
-        print('%s: %s | %d ponto(s) | %d caixa(s) | %s' % (cod, ' + '.join(imagens), len(dados.get('pontos') or {}), len(dados.get('regioes') or []),
-                                                    'conferido' if anot.get('conferido') is True else 'a conferir'))
+        caso = {'id': anot['idApp'], 'codigo': cod, 'criado': quando, 'alterado': quando, 'conferido': anot.get('conferido') is True,
+                'dados': dados, 'imagens': {n: imagens.get(n) for n, _ in VISTAS}}
+        # caso de residente: de quem é a leitura e o resultado confirmado, nos mesmos campos em que o app os exporta
+        lr = anot.get('leitorResidente') if isinstance(anot.get('leitorResidente'), dict) else None
+        des = anot.get('desfecho') if isinstance(anot.get('desfecho'), dict) else {}
+        if lr and isinstance(lr.get('id'), int):
+            caso['dono'] = 'r:%d' % lr['id']
+        if isinstance(des.get('resultado'), dict):
+            caso.update({'desfecho': des['resultado'], 'desfechoQuem': des.get('quem'), 'desfechoEm': des.get('em'), 'desfechoTrocas': des.get('trocas') or 0})
+        casos.append(caso)
+        print('%s: %s | %d ponto(s) | %d caixa(s) | %s%s' % (cod, ' + '.join(imagens), len(dados.get('pontos') or {}), len(dados.get('regioes') or []),
+                                                      'conferido' if anot.get('conferido') is True else 'a conferir', ' | leitura de residente' if lr else ''))
     if not casos:
         sys.exit('Nenhum caso preparado.')
     saida = a.saida or os.path.join(a.banco, '_conferencia', 'para_o_app')

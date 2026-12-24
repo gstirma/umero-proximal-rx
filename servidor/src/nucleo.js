@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.25';
+  var VERSAO = '0.26';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -93,8 +93,8 @@ var Core = (function () {
   var ROT = { min: 13, max: 19 };
   /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
      ângulo cervicodiafisário: limites de concordância de ±12°. Fonte (0.25): base BLAB de Genebra (Zenodo 25039697, 33 fraturas de 3 ou 4 partes,
-     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026: ICC 0,96; entre pares de observadores, diferença de até 17°;
-     o mesmo observador, remarcando, de −6,2° a +4,8°. Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026 (conta refeita no mesmo dia, com os 12 casos em que a base troca o filme de antes pelo de depois da cirurgia já corrigidos): ICC 0,97; no par de observadores que mais divergiu, limites de concordância de −12,3° a +4,2°;
+     o mesmo observador, remarcando, de −5,6° a +5,2° (32 casos). Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
      no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
      Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
   var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
@@ -111,6 +111,152 @@ var Core = (function () {
   function segundosEntre(a, b) { var x = Date.parse(a), y = Date.parse(b); return (isNaN(x) || isNaN(y) || y < x) ? null : Math.round((y - x) / 1000); }
   var NIVEIS = ['R1', 'R2', 'R3', 'R4', 'ombro', 'ortopedista', 'outro'];
   var CONDUTA_ANTES = ['nao_operatorio', 'fixacao', 'hemiartroplastia', 'reversa', 'nao_sei'];
+  /* 0.26: residente com cadastro (nome, senha e ano), resultado confirmado de cada caso e o painel do responsável.
+     Acerto = a leitura do residente ANTES da caixa (travada quando o resultado abre) bate com o resultado confirmado (TC, cirurgia ou staff).
+     Cada item tem a sua conta e o seu denominador; nada é somado entre itens (0.26b).
+     Partes: as quatro de Neer, iguais; em branco conta à parte. Luxação: não, anterior ou posterior, iguais; "não avaliável" e em branco contam à parte,
+     e as luxações confirmadas têm conta própria (reconhecidas antes em X de Y). Conduta: três grupos, não operatório, fixação (placa, haste, percutânea e
+     fixação da tuberosidade) e artroplastia (hemiartroplastia e reversa); acerta quem marcou o grupo da conduta feita. "Não sei" e em branco contam à parte;
+     conduta feita "outra" fica fora da comparação. A planilha guarda a conduta marcada e a feita por extenso. */
+  var ANOS_RES = ['R1', 'R2', 'R3', 'R4', 'outro'];
+  var PARTES_NEER = ['1', '2', '3', '4'];
+  var LUX_ANTES = ['nao', 'anterior', 'posterior', 'nao_avaliavel'];
+  var LUX_CONF = ['nao', 'anterior', 'posterior'];
+  var CONDUTAS_FEITAS = ['nao_operatorio', 'placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'hemiartroplastia', 'reversa', 'outra'];
+  var FONTES_RES = ['tc', 'cirurgia', 'staff', 'dois_staff', 'outro'];
+  var VIU_APP = ['nao', 'sim', 'nao_sei'];
+  function umDe(v, lista) { v = (typeof v === 'number' && isFinite(v)) ? String(v) : v; return lista.indexOf(v) >= 0 ? v : null; }
+  function intEntre(v, a, b) { return (typeof v === 'number' && isFinite(v) && v >= a && v <= b) ? Math.round(v) : null; }
+  function isoOuNada(v) { return (typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v))) ? v : null; }
+  function grupoConduta(v) {
+    if (v === 'placa' || v === 'haste' || v === 'percutanea' || v === 'fixacao_tuberosidade' || v === 'fixacao') return 'fixacao';
+    if (v === 'hemiartroplastia' || v === 'reversa' || v === 'artroplastia') return 'artroplastia';
+    return v === 'nao_operatorio' ? v : null;
+  }
+  /* o resultado confirmado, limpo; null quando não há partes, luxação nem conduta. "fonte" (como foi confirmado) é obrigatória para guardar. */
+  function desfechoLimpo(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP) };
+    return (o.partes || o.luxacao || o.conduta) ? o : null;
+  }
+  /* o que o servidor guarda à parte de cada caso (coluna estudo), para a lista e o painel sem abrir o caso inteiro. Nada identifica o paciente. */
+  function estudoCompacto(d) {
+    var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
+    d = ob(d) || {};
+    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla);
+    return { v: 1,
+      antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
+        headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true,
+        hora: isoOuNada(a.hora), versao: typeof a.versao === 'string' ? a.versao.slice(0, 12) : null, partesSugeridas: umDe(a.partesSugeridas, PARTES_NEER) } : null,
+      certezaDepois: intEntre(e.certezaDepois, 1, 5), nivel: umDe(e.nivelLeitor, NIVEIS), segundos: intEntre(e.segundosAteResultado, 0, 2592000), legado: e.legado === true,
+      partes: umDe(f.partes, PARTES_NEER), luxacao: umDe(f.lux, LUX_ANTES), condutaServico: umDe(b.conduta, CONDUTAS_FEITAS), idade: intEntre(p.idade, 16, 110),
+      sugestao: typeof d.sugestao === 'string' ? d.sugestao.slice(0, 160) : null, estadoCaixa: typeof d.estadoCaixa === 'string' ? d.estadoCaixa.slice(0, 40) : null,
+      dupla: (md && typeof md.diferenca === 'number' && isFinite(md.diferenca)) ? Math.round(md.diferenca * 10) / 10 : null,
+      fotoTrocada: isoOuNada(e.fotoTrocada) };
+  }
+  /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
+     'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
+  function acertoCaso(est, des) {
+    var a = est && est.antes, r = { partes: null, luxacao: null, conduta: null };
+    des = desfechoLimpo(des);
+    if (!a || !des) return r;
+    if (des.partes) r.partes = a.partes ? a.partes === des.partes : 'em_branco';
+    if (des.luxacao) r.luxacao = LUX_CONF.indexOf(a.luxacao) >= 0 ? a.luxacao === des.luxacao : (a.luxacao === 'nao_avaliavel' ? 'nao_avaliavel' : 'em_branco');
+    if (des.conduta) {
+      var g = grupoConduta(des.conduta);
+      if (a.conduta === 'nao_sei') r.conduta = 'nao_sabia';
+      else if (g) r.conduta = a.conduta ? grupoConduta(a.conduta) === g : 'em_branco';
+    }
+    return r;
+  }
+  /* conta de um residente (ou de todos), item por item: só os casos com resultado confirmado e com a leitura de antes entram.
+     acertos e erros (a soma dos itens) ficam só para compatibilidade: o app não os mostra (0.26b). */
+  function resumoAcertos(casos) {
+    var r = { casos: 0, retirados: 0, comResultado: 0, semLeitura: 0, comIA: 0, acertos: 0, erros: 0,
+      partes: { certo: 0, errado: 0, emBranco: 0 },
+      luxacao: { certo: 0, errado: 0, naoAvaliavel: 0, emBranco: 0, luxadas: 0, luxadasVistas: 0, luxadasNaoAvaliavel: 0, aMais: 0 },
+      conduta: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, outra: 0 } };
+    (casos || []).forEach(function (c) {
+      r.casos++;
+      if (c && c.retirado_em) r.retirados++;
+      var des = desfechoLimpo(c && c.desfecho), est = c && c.estudo;
+      if (!des) return;
+      r.comResultado++;
+      if (!est || !est.antes) { r.semLeitura++; return; }
+      var a = est.antes;
+      if (a.iaUsada) r.comIA++;
+      var k = acertoCaso(est, des);
+      ['partes', 'luxacao', 'conduta'].forEach(function (q) {
+        var v = k[q];
+        if (v === true) { r[q].certo++; r.acertos++; }
+        else if (v === false) { r[q].errado++; r.erros++; }
+        else if (v === 'nao_sabia') r.conduta.naoSabia++;
+        else if (v === 'nao_avaliavel') r.luxacao.naoAvaliavel++;
+        else if (v === 'em_branco') r[q].emBranco++;
+      });
+      var luxAntes = a.luxacao === 'anterior' || a.luxacao === 'posterior';
+      if (des.luxacao === 'anterior' || des.luxacao === 'posterior') {
+        r.luxacao.luxadas++;
+        if (luxAntes) r.luxacao.luxadasVistas++;
+        if (a.luxacao === 'nao_avaliavel') r.luxacao.luxadasNaoAvaliavel++;
+      } else if (des.luxacao === 'nao' && luxAntes) r.luxacao.aMais++;
+      if (des.conduta === 'outra' && k.conduta === null) r.conduta.outra++;
+    });
+    return r;
+  }
+  function textoAcertos(r) {
+    var cs = function (n) { return n + (n === 1 ? ' caso' : ' casos'); }, de = function (q) { return q.certo + ' de ' + (q.certo + q.errado); };
+    if (!r || !r.casos) return ['Nenhum caso guardado ainda.'];
+    var out = [cs(r.casos) + (r.retirados ? ' (' + r.retirados + (r.retirados === 1 ? ' retirado da lista do residente, que continua na conta)' : ' retirados da lista do residente, que continuam na conta)') : '') + ', ' + r.comResultado + ' com resultado confirmado.'];
+    if (!r.comResultado) { out.push('Os acertos aparecem quando o resultado (TC, cirurgia ou staff) for marcado nos casos.'); return out; }
+    var P = r.partes, L = r.luxacao, K = r.conduta;
+    out.push('Partes de Neer: certas em ' + de(P) + (P.emBranco ? '; em branco: ' + P.emBranco : '') + '.');
+    out.push('Luxação: certa em ' + de(L) + (L.naoAvaliavel ? '; "não avaliável": ' + L.naoAvaliavel : '') + (L.emBranco ? '; em branco: ' + L.emBranco : '') + '.');
+    if (L.luxadas) out.push('Luxações confirmadas: reconhecidas antes em ' + L.luxadasVistas + ' de ' + L.luxadas + (L.luxadasNaoAvaliavel ? ' (' + L.luxadasNaoAvaliavel + ' marcadas como "não avaliável")' : '') + '.');
+    if (L.aMais) out.push('Luxação marcada antes, sem luxação no resultado: ' + cs(L.aMais) + '.');
+    out.push('Conduta igual à feita: ' + de(K) + (K.naoSabia ? '; "não sei": ' + K.naoSabia : '') + (K.emBranco ? '; não respondida: ' + K.emBranco : '') + (K.outra ? '; conduta feita "outra", fora da comparação: ' + K.outra : '') + '.');
+    if (r.comIA) out.push(cs(r.comIA) + ' com a sugestão da IA usada antes da leitura.');
+    if (r.semLeitura) out.push(cs(r.semLeitura) + ' com resultado, mas sem a leitura de antes da caixa: fora da conta.');
+    return out;
+  }
+  /* data e hora locais do aparelho ("2026-12-23 22:08"), para a planilha bater com o que o Painel mostra */
+  function horaLocal(iso) {
+    var t = Date.parse(iso); if (typeof iso !== 'string' || isNaN(t)) return null;
+    var d = new Date(t), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  /* a planilha do responsável: uma linha por caso, separada por ponto e vírgula e com vírgula decimal (abre direto no Excel em português).
+     criado: hora local do aparelho que baixou; as outras horas ficam em UTC (ISO). residente_id serve para a análise sem o nome. */
+  var PLANILHA_COLUNAS = ['caso_id', 'residente_id', 'residente', 'ano_cadastro', 'residente_criado', 'ano_no_caso', 'nivel', 'codigo', 'criado', 'criado_utc', 'antes_hora', 'antes_em', 'versao',
+    'segundos_ate_resultado', 'ia_usada', 'vistas', 'antes_partes', 'antes_luxacao', 'antes_headsplit', 'antes_conduta', 'antes_certeza', 'partes_sugeridas', 'certeza_depois',
+    'partes_final', 'luxacao_final', 'conduta_servico', 'idade', 'sugestao_caixa', 'estado_caixa', 'dupla_diferenca_graus', 'foto_trocada',
+    'resultado_partes', 'resultado_luxacao', 'resultado_conduta', 'resultado_fonte', 'resultado_viu_app', 'resultado_quem', 'resultado_em', 'resultado_trocas',
+    'acerto_partes', 'acerto_luxacao', 'acerto_conduta', 'retirado_em', 'retirado_por'];
+  function celula(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'boolean') return v ? 'sim' : 'nao';
+    if (typeof v === 'number') return isFinite(v) ? String(v).replace('.', ',') : '';
+    var s = String(v).replace(/[\r\n]+/g, ' ');
+    if (/^[=+\-@\t]/.test(s)) s = "'" + s;   /* nada vira fórmula no Excel */
+    return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function planilhaResidentes(residentes, casos) {
+    var porId = {};
+    (residentes || []).forEach(function (r) { if (r && r.id !== undefined) porId[r.id] = r; });
+    var ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (typeof v === 'string' ? v : '')); };   /* nao_sabia, nao_avaliavel ou em_branco */
+    var linhas = [PLANILHA_COLUNAS.join(';')];
+    (casos || []).forEach(function (c) {
+      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
+      var temRes = !!(d.partes || d.luxacao || d.conduta);
+      linhas.push([c.id, c.residente_id, r.nome || '', r.ano || '', r.criado || null, c.ano_no_caso || '', e.nivel, c.codigo || '', horaLocal(c.criado), c.criado, a.hora, c.antes_em, a.versao,
+        e.segundos, e.antes ? a.iaUsada === true : null, Array.isArray(c.vistas) ? c.vistas.filter(function (v) { return typeof v === 'string'; }).join('+') : '',
+        a.partes, a.luxacao, a.headSplit, a.conduta, a.certeza, a.partesSugeridas, e.certezaDepois,
+        e.partes, e.luxacao, e.condutaServico, e.idade, e.sugestao, e.estadoCaixa, e.dupla, e.fotoTrocada,
+        d.partes, d.luxacao, d.conduta, d.fonte, d.viuApp, temRes ? c.desfecho_quem : null, temRes ? c.desfecho_em : null, c.desfecho_trocas || 0,
+        ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null].map(celula).join(';'));
+    });
+    return linhas.join('\r\n') + '\r\n';
+  }
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -930,7 +1076,7 @@ var Core = (function () {
   }
 
   var EVID = [
-    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana. Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,96 entre observadores, mas a diferença entre dois deles chegou a 17°; o mesmo observador, remarcando, variou de −6,2° a +4,8°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
+    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana (32 casos na remarcação). Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,97 entre observadores. No par que mais divergiu, os limites de concordância foram de −12,3° a +4,2°, e num caso a diferença chegou a 18,5°. O mesmo observador, remarcando, variou de −5,6° a +5,2°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
     { n: 'PROFHER 2015, com 5 anos', u: SRC.profher.u, quem: '250 pacientes de 32 hospitais britânicos, fratura desviada com colo cirúrgico. Cirurgia contra não operatório.', achado: 'Oxford Shoulder Score em 2 anos: 39,07 contra 38,32. Sem diferença em complicações, reoperações ou mortalidade, e nada mudou em 5 anos.' },
     { n: 'Cochrane 2022', u: SRC.cochrane.u, quem: '10 ensaios, 717 participantes, 66% com 3 ou 4 partes. Cirurgia contra não operatório.', achado: 'Certeza alta ou moderada de que a cirurgia não é melhor em 1 e 2 anos e pode aumentar reoperações. Evidência insuficiente abaixo de 60 anos, em trauma de alta energia, tuberosidade isolada e fratura-luxação.' },
     { n: 'NITEP 2023', u: SRC.nitep.u, quem: '160 pacientes a partir de 60 anos, 3 ou 4 partes. Não operatório, placa ou hemiartroplastia.', achado: 'DASH em 2 anos sem diferença. Complicações de 5,8%, 45% e 10%; 22% de revisão na placa.' },
@@ -1335,7 +1481,7 @@ var Core = (function () {
   /* Fila de envio. O rascunho fica sempre no aparelho; a marca "fila" no registro diz que ele ainda tem de ir para o banco
      (destino 'central' = banco do projeto; 'nuvem' = banco da página) e de quem é. Registro sem a marca nunca é enviado:
      é o caso guardado no aparelho pela 0.20 ou no modo local. */
-  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao'] };
+  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao', 'retirado'] };
   function filaVistas(l) { return VISTA_ORDEM.filter(function (v) { return Array.isArray(l) && l.indexOf(v) >= 0; }); }
   function filaDoCtx(rec, ctx) {
     var f = rec && rec.fila;
@@ -1369,11 +1515,13 @@ var Core = (function () {
   }
   function filaEspera(tentativas) { return Math.min(FILA.esperaMax, FILA.esperaMin * Math.pow(2, Math.max(0, (+tentativas || 1) - 1))); }
   function filaErro(c) {
-    var t = { rede: 'sem conexão com o servidor.', indisponivel: 'o servidor está fora do ar.', codigo_invalido: 'o código de acesso não foi aceito.',
+    var t = { rede: 'sem conexão com o servidor.', indisponivel: 'o servidor está fora do ar.', codigo_invalido: 'o código de acesso não foi aceito.', sessao: 'a sua sessão de residente terminou. Saia e entre de novo com o seu nome e senha.', limite_casos: 'o limite de casos novos do dia foi atingido. O app tenta de novo depois.',
+      limite_fotos: 'o limite de imagens do dia foi atingido. O app tenta de novo depois.', aguarde: 'muitos códigos errados vindos desta rede; o app tenta de novo em até 10 minutos.',
+      retirado: 'este caso foi retirado da sua lista no banco do projeto e não sobe mais. Exporte-o se quiser guardar a cópia deste aparelho.',
       proibido: 'o banco diz que este caso é de outra pessoa. Exporte o caso e avise o responsável pelo projeto.',
       pedido_invalido: 'o servidor não aceitou este caso. Exporte o caso e avise o responsável pelo projeto.',
       sem_imagem: 'o servidor não recebeu a imagem. Exporte o caso e avise o responsável pelo projeto.',
-      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
+      grande_demais: 'o caso ou a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
       sem_declaracao: 'o servidor só aceita o caso com a declaração de que as imagens não identificam o paciente. Marque a declaração junto da foto.' };
     return { texto: t[c] || 'o envio falhou (' + String(c || 'erro').slice(0, 30) + ').', definitivo: FILA.definitivos.indexOf(c) >= 0 };
   }
@@ -1394,14 +1542,27 @@ var Core = (function () {
     return out.sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; });
   }
   /* quantos casos existem só neste aparelho. Modo local: os que ainda não foram exportados (ou mudaram depois). Com banco: os rascunhos na fila;
-     "outros" são casos guardados no aparelho fora desse banco, que o app não envia. */
-  function soAqui(recs, modo, ctx) {
-    var s = { n: 0, semDeclaracao: 0, recusados: 0, outros: 0 };
+     "outros" são casos guardados no aparelho fora desse banco, que o app não envia. O rascunho de outro residente neste aparelho não entra na conta
+     de ninguém (só ele o vê e o envia, quando entrar de novo). agora (ms, opcional): o rascunho na espera normal do envio só conta depois de 30 s ou se o envio falhou,
+     para a faixa não aparecer e sumir a cada toque. */
+  function rascunhoDeOutroResidente(r, ctx) {
+    var f = r && r.fila;
+    return !!(f && typeof f === 'object' && typeof f.dono === 'string' && f.dono.indexOf('r:') === 0 && !(ctx && f.dono === ctx.dono));
+  }
+  /* rascunho de residente com a leitura de antes já travada: não se apaga do aparelho antes de chegar ao banco (lá ele vira "retirado" e continua na conta do responsável) */
+  function travadoDeResidente(r) {
+    var f = r && r.fila, d = r && r.dados, e = (d && typeof d === 'object') ? d.estudo : null;
+    return !!(f && typeof f === 'object' && typeof f.dono === 'string' && f.dono.indexOf('r:') === 0 && e && typeof e === 'object' && e.leituraAntes && typeof e.leituraAntes === 'object');
+  }
+  function soAqui(recs, modo, ctx, agora) {
+    var s = { n: 0, semDeclaracao: 0, recusados: 0, outros: 0, esperando: 0 };
     (Array.isArray(recs) ? recs : []).forEach(function (r) {
-      if (!r || typeof r !== 'object') return;
+      if (!r || typeof r !== 'object' || rascunhoDeOutroResidente(r, ctx)) return;
       if (modo === 'local') { if (!r.exportado || r.exportado < r.alterado) s.n++; return; }
       if (filaDoCtx(r, ctx)) {
         if (r.fila.pendente !== true) return;
+        var semDecl = !(r.dados && r.dados.semIdentificacao === true), desde = Date.parse(r.fila.desde);
+        if (typeof agora === 'number' && !semDecl && !r.fila.erro && !isNaN(desde) && agora - desde < 30000) { s.esperando++; return; }
         s.n++;
         if (!(r.dados && r.dados.semIdentificacao === true)) s.semDeclaracao++;
         else if (!filaPodeEnviar(r, ctx)) s.recusados++;
@@ -1409,8 +1570,8 @@ var Core = (function () {
     });
     return s;
   }
-  /* persistido: true, false ou null (o navegador não informou), de navigator.storage.persisted() */
-  function soAquiTexto(s, modo, persistido) {
+  /* persistido: true, false ou null (o navegador não informou), de navigator.storage.persisted(); residente: o acesso é de residente (sem código) */
+  function soAquiTexto(s, modo, persistido, residente) {
     if (!s || (!s.n && !(modo === 'central' && s.outros))) return '';
     var banco = modo === 'nuvem' ? 'banco de casos desta página' : 'banco de casos do projeto', um = s.n === 1, t = '';
     if (s.n) {
@@ -1418,7 +1579,7 @@ var Core = (function () {
       if (modo !== 'local' && s.semDeclaracao) t += ' Em ' + s.semDeclaracao + (um ? '' : ' deles') + ' falta marcar que as imagens não identificam o paciente; sem isso nada é enviado.';
       if (modo !== 'local' && s.recusados) t += ' O servidor recusou ' + s.recusados + ': abra o caso e veja o aviso.';
     }
-    if (modo === 'central' && s.outros) t += (t ? ' ' : '') + (s.outros === 1 ? 'Há 1 caso guardado' : 'Há ' + s.outros + ' casos guardados') + ' neste aparelho fora do ' + banco + ': o app não envia; saia do código de acesso para ver e exportar.';
+    if (modo === 'central' && s.outros) t += (t ? ' ' : '') + (s.outros === 1 ? 'Há 1 caso guardado' : 'Há ' + s.outros + ' casos guardados') + ' neste aparelho fora do ' + banco + ': o app não envia; ' + (residente ? 'são casos feitos sem o seu cadastro. Para vê-los e exportá-los, toque em Sair.' : 'saia do código de acesso para ver e exportar.');
     var saida = modo === 'local' ? 'exporte os casos.' : (modo === 'nuvem' ? 'mantenha a página aberta com internet até o envio.' : 'mantenha o app aberto com internet até o envio, ou exporte os casos.');
     if (!s.n) saida = 'exporte esses casos.';   /* só há casos fora do banco: o app não vai enviar */
     if (persistido === true) t += ' O navegador informou que não apaga estes dados sozinho.';
@@ -1437,7 +1598,7 @@ var Core = (function () {
   }
 
   return { fotoDestino: fotoDestino, fotoProxima: fotoProxima, vistasDoCaso: vistasDoCaso, FILA: FILA, filaDoCtx: filaDoCtx, filaMarca: filaMarca, filaPodeEnviar: filaPodeEnviar, filaDepois: filaDepois, filaEspera: filaEspera, filaErro: filaErro,
-    filaDescartavel: filaDescartavel, filaJunta: filaJunta, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
+    filaDescartavel: filaDescartavel, filaJunta: filaJunta, rascunhoDeOutroResidente: rascunhoDeOutroResidente, travadoDeResidente: travadoDeResidente, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
     iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
@@ -1445,7 +1606,10 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES,
+    ANOS_RES: ANOS_RES, PARTES_NEER: PARTES_NEER, LUX_CONF: LUX_CONF, CONDUTAS_FEITAS: CONDUTAS_FEITAS, FONTES_RES: FONTES_RES, VIU_APP: VIU_APP, grupoConduta: grupoConduta,
+    desfechoLimpo: desfechoLimpo, estudoCompacto: estudoCompacto, acertoCaso: acertoCaso, resumoAcertos: resumoAcertos, textoAcertos: textoAcertos,
+    PLANILHA_COLUNAS: PLANILHA_COLUNAS, planilhaResidentes: planilhaResidentes, horaLocal: horaLocal };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 
@@ -1456,3 +1620,6 @@ export const VERSAO = m.exports.VERSAO;
 export const treinoLeitura = m.exports.treinoLeitura;
 export const treinoFalta = m.exports.treinoFalta;
 export const treinoOrdem = m.exports.treinoOrdem;
+export const ANOS_RES = m.exports.ANOS_RES;
+export const desfechoLimpo = m.exports.desfechoLimpo;
+export const estudoCompacto = m.exports.estudoCompacto;

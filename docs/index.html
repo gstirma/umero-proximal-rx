@@ -194,7 +194,32 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 .caso .inf{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .caso .inf b{font-weight:600;overflow-wrap:anywhere}
 .caso .inf small{color:var(--muted);font-size:12px}
-.caso .acts{display:flex;flex-wrap:wrap;gap:6px}
+.caso .acts{display:flex;flex-wrap:wrap;gap:8px}
+/* 0.26: residente (nome e senha), resultado confirmado e painel do responsável */
+.res-bar[hidden],.res-bar [hidden],#painel [hidden],.res-des[hidden]{display:none!important}
+.res-bar{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:2px 12px}
+.res-bar .row{gap:4px 8px}
+#resFora,#resDentro{flex-wrap:nowrap}
+.res-bar .quem{font-weight:600;font-size:14px;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-bar .quem[data-longo="1"]{white-space:normal;font-weight:400;font-size:13px}
+#resDentro .btn{flex:none}
+.pn-aviso{color:var(--warn);font-weight:600}
+.res-form{display:flex;flex-direction:column;gap:6px;max-width:420px;padding-bottom:8px}
+.res-grupo{display:flex;flex-direction:column;gap:6px}
+.res-form input[type="text"],.res-form input[type="password"],.res-form select{width:100%;max-width:340px;font-family:var(--font-ui)}
+input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.res-msg{color:var(--fg);font-weight:600}
+.caso .res-linha{font-size:12px;color:var(--fg)}
+.caso .res-linha[data-falta="1"]{color:var(--warn);font-weight:600}
+.res-des{flex-basis:100%;display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:8px}
+.res-des .lbl{font-size:13px;font-weight:600;margin:4px 0 0}
+.res-des select{width:100%;max-width:340px}
+.pn-res{border-top:1px solid var(--line);padding:10px 0}
+.pn-res>summary{font-size:15px;line-height:1.35;min-height:44px;display:list-item}
+.pn-res>summary small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.pn-res .hint{margin:2px 0}
+.pn-codigo{font-family:var(--font-num);font-size:20px;letter-spacing:.08em;font-weight:700}
+.ac-c{color:var(--ok);font-weight:600}.ac-e{color:var(--crit);font-weight:600}
 @media (max-width:520px){.tabs{gap:0}.tabs button{flex:1 1 auto;padding:10px 4px;font-size:13px}}
 @media (prefers-reduced-motion:no-preference){.btn,.lm,.seg label{transition:background-color .12s,border-color .12s}}
 /* 0.22: passo a passo (padrão). Modo completo = as abas de antes. */
@@ -276,6 +301,51 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
     </div>
     <span class="pill pill-warn">Protótipo de pesquisa · não validado</span>
   </header>
+
+  <section class="res-bar" id="resBar" aria-label="Acesso do residente" hidden>
+    <div class="row" id="resFora">
+      <span class="hint">Residente?</span>
+      <button type="button" class="g-link" id="resAbrir" aria-expanded="false" aria-controls="resForm">Entrar com nome e senha</button>
+    </div>
+    <form class="res-form" id="resForm" hidden novalidate>
+      <label class="lbl" for="resNome">Nome completo</label>
+      <input type="text" id="resNome" class="toque" autocomplete="username" maxlength="60" spellcheck="false" autocapitalize="words">
+      <label class="lbl" for="resSenha">Senha</label>
+      <input type="password" id="resSenha" class="toque" autocomplete="current-password" maxlength="64">
+      <div class="res-grupo" id="resSenha2Box" hidden>
+        <label class="lbl" for="resSenha2">Repita a senha</label>
+        <input type="password" id="resSenha2" class="toque" autocomplete="new-password" maxlength="64">
+      </div>
+      <div class="res-grupo" id="resAnoBox" hidden>
+        <label class="lbl" for="resAno">Seu ano</label>
+        <select id="resAno" class="toque">
+          <option value="">Escolha</option>
+          <option value="R1">R1</option>
+          <option value="R2">R2</option>
+          <option value="R3">R3</option>
+          <option value="R4">R4 ou fellow</option>
+          <option value="outro">Outro</option>
+        </select>
+      </div>
+      <div class="res-grupo" id="resTrocaBox" hidden>
+        <label class="lbl" for="resTroca">Código de troca (o responsável passa a você)</label>
+        <input type="text" id="resTroca" class="toque" autocomplete="one-time-code" maxlength="12" spellcheck="false" autocapitalize="characters">
+      </div>
+      <p class="hint res-msg" id="resMsg" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button type="submit" class="btn primary toque" id="resEntrar">Entrar</button>
+        <button type="button" class="g-link" id="resPrimeiro">Primeiro acesso</button>
+        <button type="button" class="g-link" id="resFechar">Cancelar</button>
+      </div>
+      <p class="hint">Vão ao banco do projeto o seu nome, o seu ano e os casos que você salvar (radiografias sem identificação do paciente, idade, sexo e os achados), para o responsável comparar a sua leitura com o resultado. Para apagar a sua conta, fale com o responsável. Use uma senha só para este app, com 8 caracteres ou mais.</p>
+    </form>
+    <div class="row" id="resDentro" hidden>
+      <span class="quem" id="resQuem" aria-live="polite"></span>
+      <button type="button" class="btn small toque primary" id="resVolta" hidden>Enviar</button>
+      <button type="button" class="btn small toque" id="resMeus">Meus casos</button>
+      <button type="button" class="btn small toque" id="resSair">Sair</button>
+    </div>
+  </section>
 
   <div class="modo" role="group" aria-label="O que você quer fazer">
     <button type="button" id="mdUmero" aria-pressed="true">Úmero proximal</button>
@@ -665,7 +735,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
             <p class="lbl" id="antesCondL">Que conduta você indicaria?</p>
             <div class="seg toque" role="radiogroup" aria-labelledby="antesCondL">
               <input type="radio" name="antesCond" id="antesCond_no" value="nao_operatorio"><label for="antesCond_no">Não operatório</label>
-              <input type="radio" name="antesCond" id="antesCond_fx" value="fixacao"><label for="antesCond_fx">Placa ou haste</label>
+              <input type="radio" name="antesCond" id="antesCond_fx" value="fixacao"><label for="antesCond_fx">Fixação (placa, haste, parafusos ou âncoras)</label>
               <input type="radio" name="antesCond" id="antesCond_hemi" value="hemiartroplastia"><label for="antesCond_hemi">Hemiartroplastia</label>
               <input type="radio" name="antesCond" id="antesCond_rev" value="reversa"><label for="antesCond_rev">Reversa</label>
               <input type="radio" name="antesCond" id="antesCond_ns" value="nao_sei"><label for="antesCond_ns">Não sei</label>
@@ -742,12 +812,13 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
               <small>Um código seu, que não identifique o paciente. Sem código, o banco de casos dá o próximo número.</small>
             </div>
             <div class="field">
-              <label class="lbl" for="conduta">Conduta escolhida</label>
+              <label class="lbl" for="conduta">Conduta decidida no primeiro atendimento</label>
               <select id="conduta">
                 <option value="">Ainda não definida</option>
                 <option value="nao_operatorio">Não operatório</option>
                 <option value="placa">Placa</option>
                 <option value="haste">Haste</option>
+                <option value="percutanea">Osteossíntese percutânea (fios ou parafusos)</option>
                 <option value="fixacao_tuberosidade">Fixação da tuberosidade</option>
                 <option value="hemiartroplastia">Hemiartroplastia</option>
                 <option value="reversa">Artroplastia reversa</option>
@@ -825,8 +896,20 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
       </nav>
 
       <div id="p-casos" role="tabpanel" aria-labelledby="t-casos" hidden>
+        <div class="card" id="painel" hidden>
+          <h2>Painel dos residentes</h2>
+          <p class="hint" id="pnResumo">Abrindo o painel…</p>
+          <p class="hint pn-aviso" id="pnAviso" role="status" hidden></p>
+          <div id="pnGeral"></div>
+          <div class="row">
+            <button class="btn toque" type="button" id="pnAtualiza">Atualizar</button>
+            <button class="btn toque" type="button" id="pnCsv" disabled>Baixar a planilha (CSV)</button>
+          </div>
+          <p class="hint" id="pnMsg" role="status" aria-live="polite"></p>
+          <div id="pnLista"></div>
+        </div>
         <div class="card">
-          <h2>Casos salvos neste aparelho</h2>
+          <h2 id="casosTitulo">Casos salvos neste aparelho</h2>
           <p class="hint" id="dbNote">Cada caso fica guardado só neste aparelho, com as imagens e a marcação. Nada é enviado sozinho. Exporte de tempos em tempos e mande o arquivo para o banco de casos do serviço.</p>
           <div class="row">
             <button class="btn primary" type="button" id="btnNew">Novo caso</button>
@@ -927,7 +1010,7 @@ input[type="text"].wide{width:100%;font-family:var(--font-ui)}
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.25';
+  var VERSAO = '0.26';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1016,8 +1099,8 @@ var Core = (function () {
   var ROT = { min: 13, max: 19 };
   /* Erro de medida entre especialistas, para o estado 'limítrofe' da caixa (0.22). Distâncias: erro entre especialistas de 1,3 a 2,5 mm;
      ângulo cervicodiafisário: limites de concordância de ±12°. Fonte (0.25): base BLAB de Genebra (Zenodo 25039697, 33 fraturas de 3 ou 4 partes,
-     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026: ICC 0,96; entre pares de observadores, diferença de até 17°;
-     o mesmo observador, remarcando, de −6,2° a +4,8°. Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
+     3 observadores e remarcação), medida pelo núcleo do app em 23/12/2026 (conta refeita no mesmo dia, com os 12 casos em que a base troca o filme de antes pelo de depois da cirurgia já corrigidos): ICC 0,97; no par de observadores que mais divergiu, limites de concordância de −12,3° a +4,2°;
+     o mesmo observador, remarcando, de −5,6° a +5,2° (32 casos). Está na lista de evidências. Uso a banda conservadora: o valor de cima das distâncias (2,5 mm) e os ±12° inteiros. Sem dado próprio, a angulação
      no perfil usa a mesma banda do ângulo no AP, e a translação usa 10 pontos percentuais (2,5 mm sobre uma diáfise de cerca de 25 mm).
      Limiar de trabalho: quando uma medida que muda a caixa fica dentro dessa banda de um corte, a caixa não sai verde. */
   var ERRO_MED = { anguloGraus: 12, perfilGraus: 12, distanciaMm: 2.5, translacaoPct: 10 };
@@ -1034,6 +1117,152 @@ var Core = (function () {
   function segundosEntre(a, b) { var x = Date.parse(a), y = Date.parse(b); return (isNaN(x) || isNaN(y) || y < x) ? null : Math.round((y - x) / 1000); }
   var NIVEIS = ['R1', 'R2', 'R3', 'R4', 'ombro', 'ortopedista', 'outro'];
   var CONDUTA_ANTES = ['nao_operatorio', 'fixacao', 'hemiartroplastia', 'reversa', 'nao_sei'];
+  /* 0.26: residente com cadastro (nome, senha e ano), resultado confirmado de cada caso e o painel do responsável.
+     Acerto = a leitura do residente ANTES da caixa (travada quando o resultado abre) bate com o resultado confirmado (TC, cirurgia ou staff).
+     Cada item tem a sua conta e o seu denominador; nada é somado entre itens (0.26b).
+     Partes: as quatro de Neer, iguais; em branco conta à parte. Luxação: não, anterior ou posterior, iguais; "não avaliável" e em branco contam à parte,
+     e as luxações confirmadas têm conta própria (reconhecidas antes em X de Y). Conduta: três grupos, não operatório, fixação (placa, haste, percutânea e
+     fixação da tuberosidade) e artroplastia (hemiartroplastia e reversa); acerta quem marcou o grupo da conduta feita. "Não sei" e em branco contam à parte;
+     conduta feita "outra" fica fora da comparação. A planilha guarda a conduta marcada e a feita por extenso. */
+  var ANOS_RES = ['R1', 'R2', 'R3', 'R4', 'outro'];
+  var PARTES_NEER = ['1', '2', '3', '4'];
+  var LUX_ANTES = ['nao', 'anterior', 'posterior', 'nao_avaliavel'];
+  var LUX_CONF = ['nao', 'anterior', 'posterior'];
+  var CONDUTAS_FEITAS = ['nao_operatorio', 'placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'hemiartroplastia', 'reversa', 'outra'];
+  var FONTES_RES = ['tc', 'cirurgia', 'staff', 'dois_staff', 'outro'];
+  var VIU_APP = ['nao', 'sim', 'nao_sei'];
+  function umDe(v, lista) { v = (typeof v === 'number' && isFinite(v)) ? String(v) : v; return lista.indexOf(v) >= 0 ? v : null; }
+  function intEntre(v, a, b) { return (typeof v === 'number' && isFinite(v) && v >= a && v <= b) ? Math.round(v) : null; }
+  function isoOuNada(v) { return (typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v))) ? v : null; }
+  function grupoConduta(v) {
+    if (v === 'placa' || v === 'haste' || v === 'percutanea' || v === 'fixacao_tuberosidade' || v === 'fixacao') return 'fixacao';
+    if (v === 'hemiartroplastia' || v === 'reversa' || v === 'artroplastia') return 'artroplastia';
+    return v === 'nao_operatorio' ? v : null;
+  }
+  /* o resultado confirmado, limpo; null quando não há partes, luxação nem conduta. "fonte" (como foi confirmado) é obrigatória para guardar. */
+  function desfechoLimpo(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP) };
+    return (o.partes || o.luxacao || o.conduta) ? o : null;
+  }
+  /* o que o servidor guarda à parte de cada caso (coluna estudo), para a lista e o painel sem abrir o caso inteiro. Nada identifica o paciente. */
+  function estudoCompacto(d) {
+    var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
+    d = ob(d) || {};
+    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla);
+    return { v: 1,
+      antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
+        headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true,
+        hora: isoOuNada(a.hora), versao: typeof a.versao === 'string' ? a.versao.slice(0, 12) : null, partesSugeridas: umDe(a.partesSugeridas, PARTES_NEER) } : null,
+      certezaDepois: intEntre(e.certezaDepois, 1, 5), nivel: umDe(e.nivelLeitor, NIVEIS), segundos: intEntre(e.segundosAteResultado, 0, 2592000), legado: e.legado === true,
+      partes: umDe(f.partes, PARTES_NEER), luxacao: umDe(f.lux, LUX_ANTES), condutaServico: umDe(b.conduta, CONDUTAS_FEITAS), idade: intEntre(p.idade, 16, 110),
+      sugestao: typeof d.sugestao === 'string' ? d.sugestao.slice(0, 160) : null, estadoCaixa: typeof d.estadoCaixa === 'string' ? d.estadoCaixa.slice(0, 40) : null,
+      dupla: (md && typeof md.diferenca === 'number' && isFinite(md.diferenca)) ? Math.round(md.diferenca * 10) / 10 : null,
+      fotoTrocada: isoOuNada(e.fotoTrocada) };
+  }
+  /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
+     'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
+  function acertoCaso(est, des) {
+    var a = est && est.antes, r = { partes: null, luxacao: null, conduta: null };
+    des = desfechoLimpo(des);
+    if (!a || !des) return r;
+    if (des.partes) r.partes = a.partes ? a.partes === des.partes : 'em_branco';
+    if (des.luxacao) r.luxacao = LUX_CONF.indexOf(a.luxacao) >= 0 ? a.luxacao === des.luxacao : (a.luxacao === 'nao_avaliavel' ? 'nao_avaliavel' : 'em_branco');
+    if (des.conduta) {
+      var g = grupoConduta(des.conduta);
+      if (a.conduta === 'nao_sei') r.conduta = 'nao_sabia';
+      else if (g) r.conduta = a.conduta ? grupoConduta(a.conduta) === g : 'em_branco';
+    }
+    return r;
+  }
+  /* conta de um residente (ou de todos), item por item: só os casos com resultado confirmado e com a leitura de antes entram.
+     acertos e erros (a soma dos itens) ficam só para compatibilidade: o app não os mostra (0.26b). */
+  function resumoAcertos(casos) {
+    var r = { casos: 0, retirados: 0, comResultado: 0, semLeitura: 0, comIA: 0, acertos: 0, erros: 0,
+      partes: { certo: 0, errado: 0, emBranco: 0 },
+      luxacao: { certo: 0, errado: 0, naoAvaliavel: 0, emBranco: 0, luxadas: 0, luxadasVistas: 0, luxadasNaoAvaliavel: 0, aMais: 0 },
+      conduta: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, outra: 0 } };
+    (casos || []).forEach(function (c) {
+      r.casos++;
+      if (c && c.retirado_em) r.retirados++;
+      var des = desfechoLimpo(c && c.desfecho), est = c && c.estudo;
+      if (!des) return;
+      r.comResultado++;
+      if (!est || !est.antes) { r.semLeitura++; return; }
+      var a = est.antes;
+      if (a.iaUsada) r.comIA++;
+      var k = acertoCaso(est, des);
+      ['partes', 'luxacao', 'conduta'].forEach(function (q) {
+        var v = k[q];
+        if (v === true) { r[q].certo++; r.acertos++; }
+        else if (v === false) { r[q].errado++; r.erros++; }
+        else if (v === 'nao_sabia') r.conduta.naoSabia++;
+        else if (v === 'nao_avaliavel') r.luxacao.naoAvaliavel++;
+        else if (v === 'em_branco') r[q].emBranco++;
+      });
+      var luxAntes = a.luxacao === 'anterior' || a.luxacao === 'posterior';
+      if (des.luxacao === 'anterior' || des.luxacao === 'posterior') {
+        r.luxacao.luxadas++;
+        if (luxAntes) r.luxacao.luxadasVistas++;
+        if (a.luxacao === 'nao_avaliavel') r.luxacao.luxadasNaoAvaliavel++;
+      } else if (des.luxacao === 'nao' && luxAntes) r.luxacao.aMais++;
+      if (des.conduta === 'outra' && k.conduta === null) r.conduta.outra++;
+    });
+    return r;
+  }
+  function textoAcertos(r) {
+    var cs = function (n) { return n + (n === 1 ? ' caso' : ' casos'); }, de = function (q) { return q.certo + ' de ' + (q.certo + q.errado); };
+    if (!r || !r.casos) return ['Nenhum caso guardado ainda.'];
+    var out = [cs(r.casos) + (r.retirados ? ' (' + r.retirados + (r.retirados === 1 ? ' retirado da lista do residente, que continua na conta)' : ' retirados da lista do residente, que continuam na conta)') : '') + ', ' + r.comResultado + ' com resultado confirmado.'];
+    if (!r.comResultado) { out.push('Os acertos aparecem quando o resultado (TC, cirurgia ou staff) for marcado nos casos.'); return out; }
+    var P = r.partes, L = r.luxacao, K = r.conduta;
+    out.push('Partes de Neer: certas em ' + de(P) + (P.emBranco ? '; em branco: ' + P.emBranco : '') + '.');
+    out.push('Luxação: certa em ' + de(L) + (L.naoAvaliavel ? '; "não avaliável": ' + L.naoAvaliavel : '') + (L.emBranco ? '; em branco: ' + L.emBranco : '') + '.');
+    if (L.luxadas) out.push('Luxações confirmadas: reconhecidas antes em ' + L.luxadasVistas + ' de ' + L.luxadas + (L.luxadasNaoAvaliavel ? ' (' + L.luxadasNaoAvaliavel + ' marcadas como "não avaliável")' : '') + '.');
+    if (L.aMais) out.push('Luxação marcada antes, sem luxação no resultado: ' + cs(L.aMais) + '.');
+    out.push('Conduta igual à feita: ' + de(K) + (K.naoSabia ? '; "não sei": ' + K.naoSabia : '') + (K.emBranco ? '; não respondida: ' + K.emBranco : '') + (K.outra ? '; conduta feita "outra", fora da comparação: ' + K.outra : '') + '.');
+    if (r.comIA) out.push(cs(r.comIA) + ' com a sugestão da IA usada antes da leitura.');
+    if (r.semLeitura) out.push(cs(r.semLeitura) + ' com resultado, mas sem a leitura de antes da caixa: fora da conta.');
+    return out;
+  }
+  /* data e hora locais do aparelho ("2026-12-23 22:08"), para a planilha bater com o que o Painel mostra */
+  function horaLocal(iso) {
+    var t = Date.parse(iso); if (typeof iso !== 'string' || isNaN(t)) return null;
+    var d = new Date(t), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  /* a planilha do responsável: uma linha por caso, separada por ponto e vírgula e com vírgula decimal (abre direto no Excel em português).
+     criado: hora local do aparelho que baixou; as outras horas ficam em UTC (ISO). residente_id serve para a análise sem o nome. */
+  var PLANILHA_COLUNAS = ['caso_id', 'residente_id', 'residente', 'ano_cadastro', 'residente_criado', 'ano_no_caso', 'nivel', 'codigo', 'criado', 'criado_utc', 'antes_hora', 'antes_em', 'versao',
+    'segundos_ate_resultado', 'ia_usada', 'vistas', 'antes_partes', 'antes_luxacao', 'antes_headsplit', 'antes_conduta', 'antes_certeza', 'partes_sugeridas', 'certeza_depois',
+    'partes_final', 'luxacao_final', 'conduta_servico', 'idade', 'sugestao_caixa', 'estado_caixa', 'dupla_diferenca_graus', 'foto_trocada',
+    'resultado_partes', 'resultado_luxacao', 'resultado_conduta', 'resultado_fonte', 'resultado_viu_app', 'resultado_quem', 'resultado_em', 'resultado_trocas',
+    'acerto_partes', 'acerto_luxacao', 'acerto_conduta', 'retirado_em', 'retirado_por'];
+  function celula(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'boolean') return v ? 'sim' : 'nao';
+    if (typeof v === 'number') return isFinite(v) ? String(v).replace('.', ',') : '';
+    var s = String(v).replace(/[\r\n]+/g, ' ');
+    if (/^[=+\-@\t]/.test(s)) s = "'" + s;   /* nada vira fórmula no Excel */
+    return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function planilhaResidentes(residentes, casos) {
+    var porId = {};
+    (residentes || []).forEach(function (r) { if (r && r.id !== undefined) porId[r.id] = r; });
+    var ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (typeof v === 'string' ? v : '')); };   /* nao_sabia, nao_avaliavel ou em_branco */
+    var linhas = [PLANILHA_COLUNAS.join(';')];
+    (casos || []).forEach(function (c) {
+      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
+      var temRes = !!(d.partes || d.luxacao || d.conduta);
+      linhas.push([c.id, c.residente_id, r.nome || '', r.ano || '', r.criado || null, c.ano_no_caso || '', e.nivel, c.codigo || '', horaLocal(c.criado), c.criado, a.hora, c.antes_em, a.versao,
+        e.segundos, e.antes ? a.iaUsada === true : null, Array.isArray(c.vistas) ? c.vistas.filter(function (v) { return typeof v === 'string'; }).join('+') : '',
+        a.partes, a.luxacao, a.headSplit, a.conduta, a.certeza, a.partesSugeridas, e.certezaDepois,
+        e.partes, e.luxacao, e.condutaServico, e.idade, e.sugestao, e.estadoCaixa, e.dupla, e.fotoTrocada,
+        d.partes, d.luxacao, d.conduta, d.fonte, d.viuApp, temRes ? c.desfecho_quem : null, temRes ? c.desfecho_em : null, c.desfecho_trocas || 0,
+        ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null].map(celula).join(';'));
+    });
+    return linhas.join('\r\n') + '\r\n';
+  }
   function anguloNeutro(nsa, rot) {
     if (!has(nsa) || rot === 'neutra' || rot === 'externa') return null;
     var tip = rot === 'interna';
@@ -1853,7 +2082,7 @@ var Core = (function () {
   }
 
   var EVID = [
-    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana. Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,96 entre observadores, mas a diferença entre dois deles chegou a 17°; o mesmo observador, remarcando, variou de −6,2° a +4,8°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
+    { n: 'BLAB, Genebra 2026 (medido pelo app)', u: 'https://zenodo.org/records/25039697', quem: '33 fraturas de 3 ou 4 partes, AP marcado por 3 observadores, um deles de novo depois de uma semana (32 casos na remarcação). Medida feita pelo núcleo do app.', achado: 'Ângulo cervicodiafisário: ICC 0,97 entre observadores. No par que mais divergiu, os limites de concordância foram de −12,3° a +4,2°, e num caso a diferença chegou a 18,5°. O mesmo observador, remarcando, variou de −5,6° a +5,2°. É a fonte da faixa limítrofe de ±12°. Marcar duas vezes e usar a média reduz o erro de marcação em cerca de 30%.' },
     { n: 'PROFHER 2015, com 5 anos', u: SRC.profher.u, quem: '250 pacientes de 32 hospitais britânicos, fratura desviada com colo cirúrgico. Cirurgia contra não operatório.', achado: 'Oxford Shoulder Score em 2 anos: 39,07 contra 38,32. Sem diferença em complicações, reoperações ou mortalidade, e nada mudou em 5 anos.' },
     { n: 'Cochrane 2022', u: SRC.cochrane.u, quem: '10 ensaios, 717 participantes, 66% com 3 ou 4 partes. Cirurgia contra não operatório.', achado: 'Certeza alta ou moderada de que a cirurgia não é melhor em 1 e 2 anos e pode aumentar reoperações. Evidência insuficiente abaixo de 60 anos, em trauma de alta energia, tuberosidade isolada e fratura-luxação.' },
     { n: 'NITEP 2023', u: SRC.nitep.u, quem: '160 pacientes a partir de 60 anos, 3 ou 4 partes. Não operatório, placa ou hemiartroplastia.', achado: 'DASH em 2 anos sem diferença. Complicações de 5,8%, 45% e 10%; 22% de revisão na placa.' },
@@ -2258,7 +2487,7 @@ var Core = (function () {
   /* Fila de envio. O rascunho fica sempre no aparelho; a marca "fila" no registro diz que ele ainda tem de ir para o banco
      (destino 'central' = banco do projeto; 'nuvem' = banco da página) e de quem é. Registro sem a marca nunca é enviado:
      é o caso guardado no aparelho pela 0.20 ou no modo local. */
-  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao'] };
+  var FILA = { esperaMin: 15000, esperaMax: 300000, definitivos: ['proibido', 'pedido_invalido', 'grande_demais', 'sem_imagem', 'sem_declaracao', 'retirado'] };
   function filaVistas(l) { return VISTA_ORDEM.filter(function (v) { return Array.isArray(l) && l.indexOf(v) >= 0; }); }
   function filaDoCtx(rec, ctx) {
     var f = rec && rec.fila;
@@ -2292,11 +2521,13 @@ var Core = (function () {
   }
   function filaEspera(tentativas) { return Math.min(FILA.esperaMax, FILA.esperaMin * Math.pow(2, Math.max(0, (+tentativas || 1) - 1))); }
   function filaErro(c) {
-    var t = { rede: 'sem conexão com o servidor.', indisponivel: 'o servidor está fora do ar.', codigo_invalido: 'o código de acesso não foi aceito.',
+    var t = { rede: 'sem conexão com o servidor.', indisponivel: 'o servidor está fora do ar.', codigo_invalido: 'o código de acesso não foi aceito.', sessao: 'a sua sessão de residente terminou. Saia e entre de novo com o seu nome e senha.', limite_casos: 'o limite de casos novos do dia foi atingido. O app tenta de novo depois.',
+      limite_fotos: 'o limite de imagens do dia foi atingido. O app tenta de novo depois.', aguarde: 'muitos códigos errados vindos desta rede; o app tenta de novo em até 10 minutos.',
+      retirado: 'este caso foi retirado da sua lista no banco do projeto e não sobe mais. Exporte-o se quiser guardar a cópia deste aparelho.',
       proibido: 'o banco diz que este caso é de outra pessoa. Exporte o caso e avise o responsável pelo projeto.',
       pedido_invalido: 'o servidor não aceitou este caso. Exporte o caso e avise o responsável pelo projeto.',
       sem_imagem: 'o servidor não recebeu a imagem. Exporte o caso e avise o responsável pelo projeto.',
-      grande_demais: 'a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
+      grande_demais: 'o caso ou a imagem é grande demais para o servidor. Exporte o caso e avise o responsável pelo projeto.',
       sem_declaracao: 'o servidor só aceita o caso com a declaração de que as imagens não identificam o paciente. Marque a declaração junto da foto.' };
     return { texto: t[c] || 'o envio falhou (' + String(c || 'erro').slice(0, 30) + ').', definitivo: FILA.definitivos.indexOf(c) >= 0 };
   }
@@ -2317,14 +2548,27 @@ var Core = (function () {
     return out.sort(function (a, b) { return a.alterado < b.alterado ? 1 : -1; });
   }
   /* quantos casos existem só neste aparelho. Modo local: os que ainda não foram exportados (ou mudaram depois). Com banco: os rascunhos na fila;
-     "outros" são casos guardados no aparelho fora desse banco, que o app não envia. */
-  function soAqui(recs, modo, ctx) {
-    var s = { n: 0, semDeclaracao: 0, recusados: 0, outros: 0 };
+     "outros" são casos guardados no aparelho fora desse banco, que o app não envia. O rascunho de outro residente neste aparelho não entra na conta
+     de ninguém (só ele o vê e o envia, quando entrar de novo). agora (ms, opcional): o rascunho na espera normal do envio só conta depois de 30 s ou se o envio falhou,
+     para a faixa não aparecer e sumir a cada toque. */
+  function rascunhoDeOutroResidente(r, ctx) {
+    var f = r && r.fila;
+    return !!(f && typeof f === 'object' && typeof f.dono === 'string' && f.dono.indexOf('r:') === 0 && !(ctx && f.dono === ctx.dono));
+  }
+  /* rascunho de residente com a leitura de antes já travada: não se apaga do aparelho antes de chegar ao banco (lá ele vira "retirado" e continua na conta do responsável) */
+  function travadoDeResidente(r) {
+    var f = r && r.fila, d = r && r.dados, e = (d && typeof d === 'object') ? d.estudo : null;
+    return !!(f && typeof f === 'object' && typeof f.dono === 'string' && f.dono.indexOf('r:') === 0 && e && typeof e === 'object' && e.leituraAntes && typeof e.leituraAntes === 'object');
+  }
+  function soAqui(recs, modo, ctx, agora) {
+    var s = { n: 0, semDeclaracao: 0, recusados: 0, outros: 0, esperando: 0 };
     (Array.isArray(recs) ? recs : []).forEach(function (r) {
-      if (!r || typeof r !== 'object') return;
+      if (!r || typeof r !== 'object' || rascunhoDeOutroResidente(r, ctx)) return;
       if (modo === 'local') { if (!r.exportado || r.exportado < r.alterado) s.n++; return; }
       if (filaDoCtx(r, ctx)) {
         if (r.fila.pendente !== true) return;
+        var semDecl = !(r.dados && r.dados.semIdentificacao === true), desde = Date.parse(r.fila.desde);
+        if (typeof agora === 'number' && !semDecl && !r.fila.erro && !isNaN(desde) && agora - desde < 30000) { s.esperando++; return; }
         s.n++;
         if (!(r.dados && r.dados.semIdentificacao === true)) s.semDeclaracao++;
         else if (!filaPodeEnviar(r, ctx)) s.recusados++;
@@ -2332,8 +2576,8 @@ var Core = (function () {
     });
     return s;
   }
-  /* persistido: true, false ou null (o navegador não informou), de navigator.storage.persisted() */
-  function soAquiTexto(s, modo, persistido) {
+  /* persistido: true, false ou null (o navegador não informou), de navigator.storage.persisted(); residente: o acesso é de residente (sem código) */
+  function soAquiTexto(s, modo, persistido, residente) {
     if (!s || (!s.n && !(modo === 'central' && s.outros))) return '';
     var banco = modo === 'nuvem' ? 'banco de casos desta página' : 'banco de casos do projeto', um = s.n === 1, t = '';
     if (s.n) {
@@ -2341,7 +2585,7 @@ var Core = (function () {
       if (modo !== 'local' && s.semDeclaracao) t += ' Em ' + s.semDeclaracao + (um ? '' : ' deles') + ' falta marcar que as imagens não identificam o paciente; sem isso nada é enviado.';
       if (modo !== 'local' && s.recusados) t += ' O servidor recusou ' + s.recusados + ': abra o caso e veja o aviso.';
     }
-    if (modo === 'central' && s.outros) t += (t ? ' ' : '') + (s.outros === 1 ? 'Há 1 caso guardado' : 'Há ' + s.outros + ' casos guardados') + ' neste aparelho fora do ' + banco + ': o app não envia; saia do código de acesso para ver e exportar.';
+    if (modo === 'central' && s.outros) t += (t ? ' ' : '') + (s.outros === 1 ? 'Há 1 caso guardado' : 'Há ' + s.outros + ' casos guardados') + ' neste aparelho fora do ' + banco + ': o app não envia; ' + (residente ? 'são casos feitos sem o seu cadastro. Para vê-los e exportá-los, toque em Sair.' : 'saia do código de acesso para ver e exportar.');
     var saida = modo === 'local' ? 'exporte os casos.' : (modo === 'nuvem' ? 'mantenha a página aberta com internet até o envio.' : 'mantenha o app aberto com internet até o envio, ou exporte os casos.');
     if (!s.n) saida = 'exporte esses casos.';   /* só há casos fora do banco: o app não vai enviar */
     if (persistido === true) t += ' O navegador informou que não apaga estes dados sozinho.';
@@ -2360,7 +2604,7 @@ var Core = (function () {
   }
 
   return { fotoDestino: fotoDestino, fotoProxima: fotoProxima, vistasDoCaso: vistasDoCaso, FILA: FILA, filaDoCtx: filaDoCtx, filaMarca: filaMarca, filaPodeEnviar: filaPodeEnviar, filaDepois: filaDepois, filaEspera: filaEspera, filaErro: filaErro,
-    filaDescartavel: filaDescartavel, filaJunta: filaJunta, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
+    filaDescartavel: filaDescartavel, filaJunta: filaJunta, rascunhoDeOutroResidente: rascunhoDeOutroResidente, travadoDeResidente: travadoDeResidente, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
     iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
@@ -2368,7 +2612,10 @@ var Core = (function () {
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
-    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES };
+    ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES,
+    ANOS_RES: ANOS_RES, PARTES_NEER: PARTES_NEER, LUX_CONF: LUX_CONF, CONDUTAS_FEITAS: CONDUTAS_FEITAS, FONTES_RES: FONTES_RES, VIU_APP: VIU_APP, grupoConduta: grupoConduta,
+    desfechoLimpo: desfechoLimpo, estudoCompacto: estudoCompacto, acertoCaso: acertoCaso, resumoAcertos: resumoAcertos, textoAcertos: textoAcertos,
+    PLANILHA_COLUNAS: PLANILHA_COLUNAS, planilhaResidentes: planilhaResidentes, horaLocal: horaLocal };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -2505,6 +2752,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var im = ft.im || null;
     if (im) { im.salva = false; im.local = false; }
     S.im[ft.v] = im; if (ft.ia) S.ia[ft.v] = ft.ia; else delete S.ia[ft.v];
+    if (ft.v === 'ap' && 'trocada' in ft && S.estudo) S.estudo.fotoTrocada = ft.trocada;   /* a foto que volta é a da leitura travada: a marca de foto trocada volta ao que era */
     $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[ft.v]).checked = ft.marcada === true; $('semId').checked = false; S.mini = null;   /* a imagem que volta nunca foi declarada nesta forma: o médico confirma de novo */ S.loupe = null; S.ghost = null;
   }
   function nextPending(after, v) {
@@ -2543,8 +2791,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (!temImagem()) S.hist = [];
     else { pushHist(); ft = S.hist[S.hist.length - 1]; }
     if (v && C.VIEWS[v]) S.cur = v;
+    var trocadaAntes = (S.estudo && S.estudo.fotoTrocada) || null;
+    if (ft && S.cur === 'ap' && S.estudo && S.estudo.antes && !S.estudoAlheio) S.estudo.fotoTrocada = new Date().toISOString();   /* 0.26b: a leitura travada é do AP anterior; a troca fica marcada (não bloqueia: refotografar o mesmo filme é o uso comum) */
     if (ft) {
-      ft.foto = { v: S.cur, im: S.im[S.cur] || null, ia: S.ia[S.cur] || null, marcada: $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[S.cur]).checked };
+      ft.foto = { v: S.cur, im: S.im[S.cur] || null, ia: S.ia[S.cur] || null, marcada: $({ ap: 'v_ap', pf: 'v_y', ax: 'v_ax' }[S.cur]).checked, trocada: trocadaAntes };
       for (i = S.hist.length - 1; i >= 0; i--) if (S.hist[i].foto && ++n > 2) { S.hist = S.hist.slice(i + 1); break; }   /* no máximo duas imagens antigas na memória */
     }
     idsOf(S.cur).forEach(function (id) { delete S.pts[id]; delete S.skipped[id]; });
@@ -2989,22 +3239,25 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* 0.25: o que o estudo com residentes precisa por caso: nível do leitor, hora de cada passo, leitura e certeza antes da caixa (travadas ao abrir o resultado),
      certeza depois e a marcação dupla. Nada identifica o paciente. */
   function estudoSaida() {
-    var E = S.estudo || {}, t = E.tempos || {}, dc = radio('depCert');
+    if (S.estudoAlheio) return S.estudoBruto || null;   /* caso de outra pessoa aberto pelo responsável: o estudo dela volta como veio (nem o nível do leitor muda) */
+    var E = S.estudo || {}, t = E.tempos || {}, dc = radio('depCert'), rc = radio('antesCond'), rt = radio('antesCert');
     return { nivelLeitor: E.nivel || $('nivel').value || null, tempos: Object.keys(t).length ? t : null,
       segundosAteResultado: C.segundosEntre(t.foto, t.resultado), leituraAntes: E.antes || null,
-      certezaDepois: dc ? parseInt(dc, 10) : null, marcacaoDupla: E.dupla || null, legado: E.legado === true || undefined };
+      antesRascunho: (!E.antes && (rc || rt)) ? { conduta: rc, certeza: rt ? parseInt(rt, 10) : null } : undefined,   /* 0.26: o que já foi marcado antes da trava, para voltar se o app fechar */
+      certezaDepois: dc ? parseInt(dc, 10) : null, marcacaoDupla: E.dupla || null, legado: E.legado === true || undefined, fotoTrocada: E.fotoTrocada || undefined };
   }
   function marcaTempo(k) { var t = S.estudo.tempos; if (!t[k]) t[k] = new Date().toISOString(); }
   function travaAntes() {
     if (S.estudo.antes) return;
     var c = radio('antesCert');
-    S.estudo.nivel = $('nivel').value || null;
+    S.estudo.nivel = (RES.on && RES.ano) ? RES.ano : ($('nivel').value || null);
     S.estudo.antes = { conduta: radio('antesCond'), certeza: c ? parseInt(c, 10) : null, partes: radio('partes'), luxacao: $('lux').value || null, headSplit: radio('hs'),
-      iaUsada: Object.keys(S.ia).length > 0, hora: new Date().toISOString() };
+      iaUsada: Object.keys(S.ia).length > 0, hora: new Date().toISOString(), versao: C.VERSAO,
+      partesSugeridas: (typeof GUIA !== 'undefined' && neerSugerido()) ? String(neerSugerido()) : null };   /* 0.26b: a sugestão de partes que o app mostrava, para separar a concordância com ela */
   }
   /* carimbos de hora: foto do AP, entrada em cada passo e primeira vez que o resultado aparece (aí a leitura de antes trava) */
   function estudoTick() {
-    if (!S.estudo || S.estudoPausa || S.estudo.legado || S.sample || !S.im.ap) return;
+    if (!S.estudo || S.estudoPausa || S.estudoAlheio || S.estudo.legado || S.sample || !S.im.ap) return;
     marcaTempo('foto');
     var noRes;
     if (typeof GUIA !== 'undefined' && guiaAtivo()) { if (GUIA.passo > 1 && GUIA.passo < 5) marcaTempo('passo' + GUIA.passo); noRes = GUIA.passo === 5; }
@@ -3012,13 +3265,21 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (noRes) { marcaTempo('resultado'); travaAntes(); }
   }
   function renderEstudo() {
-    var A = S.estudo && S.estudo.antes, trava = !!A;
-    if (trava) { setRadio('antesCond', A.conduta); setRadio('antesCert', A.certeza ? String(A.certeza) : null); if (S.estudo.nivel) $('nivel').value = S.estudo.nivel; }
+    var A = S.estudo && S.estudo.antes, alheio = !!S.estudoAlheio, trava = !!A || alheio, res = RES.on || !!RES.token;
+    /* caso de outra pessoa sem leitura travada (parou no passo 4, ou é de antes da 0.25): os campos ficam só para leitura, com o que ela já tinha marcado */
+    if (A) { setRadio('antesCond', A.conduta); setRadio('antesCert', A.certeza ? String(A.certeza) : null); }
+    if (trava && S.estudo && S.estudo.nivel) $('nivel').value = S.estudo.nivel;
     Array.prototype.forEach.call(document.querySelectorAll('#estudoAntes input, #estudoAntes select'), function (n) { n.disabled = trava; });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="depCert"]'), function (n) { n.disabled = alheio; });
+    if (RES.on && RES.ano) { if (!trava) $('nivel').value = RES.ano; $('nivel').disabled = true; }   /* 0.26: o residente tem o ano do cadastro */
+    $('estudoAntes').querySelector('legend').textContent = S.estudoAlheio ? 'Leitura de quem fez o caso, antes de ver a caixa (só leitura)' : (res ? 'Sua leitura antes de ver a caixa: é com ela que o responsável confere os acertos' : 'Para o estudo: a sua leitura antes de ver a caixa (opcional)');
     var hm = function (iso) { var d = new Date(iso); return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
-    $('antesNota').textContent = trava ? 'Travada às ' + hm(A.hora) + ', quando o resultado abriu. Para refazer, comece um caso novo.' : 'Fica travada quando o resultado abre, para comparar a sua leitura antes e depois da sugestão.';
-    var NC = { nao_operatorio: 'não operatório', fixacao: 'placa ou haste', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', nao_sei: 'não sabia' };
-    $('antesResumo').textContent = trava ? ('Sua leitura antes da caixa: ' + (A.conduta ? NC[A.conduta] : 'conduta não respondida') + (A.certeza ? ', certeza ' + A.certeza : '') + '.') : 'A leitura de antes fica no passo do paciente, antes de abrir o resultado.';
+    $('antesNota').textContent = A ? (alheio ? 'Travada às ' + hm(A.hora) + ', quando quem fez o caso abriu o resultado. Não muda.'
+        : 'Travada às ' + hm(A.hora) + ', quando o resultado abriu. ' + (res ? 'Ela não muda mais, e o caso continua na conta do responsável mesmo se for apagado da sua lista.' : 'Para refazer, comece um caso novo.'))
+      : (alheio ? 'Ainda não travada por quem fez o caso.' : 'Fica travada quando o resultado abre, para comparar a sua leitura antes e depois da sugestão.');
+    var NC = { nao_operatorio: 'não operatório', fixacao: 'fixação', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', nao_sei: 'não sabia' };
+    $('antesResumo').textContent = A ? ((alheio ? 'Leitura de quem fez o caso, antes da caixa: ' : 'Sua leitura antes da caixa: ') + (A.conduta ? NC[A.conduta] : 'conduta não respondida') + (A.certeza ? ', certeza ' + A.certeza : '') + '.')
+      : (alheio ? 'Quem fez o caso ainda não abriu o resultado: a leitura de antes não está travada.' : 'A leitura de antes fica no passo do paciente, antes de abrir o resultado.');
   }
   /* 0.25: marcação dupla da cabeça e da diáfise. Fecha quando nenhum dos 7 pontos está pendente, ou quando o médico sai do passo 2. */
   function duplaFecha() {
@@ -3173,6 +3434,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   var abaPronta = false;   /* depois do arranque, cada troca de aba entra no histórico e o botão voltar retorna à aba anterior */
   function go(tab, daHistoria) {
+    if (tab === 'treino' && resAcesso()) tab = 'pontos';   /* o residente não usa o Treino, nem pelo botão nem pelo endereço */
     var antes = $('work').getAttribute('data-tab');
     $('work').setAttribute('data-tab', tab);
     ['pontos', 'achados', 'paciente', 'resultado', 'casos'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
@@ -3187,7 +3449,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     } catch (e) {}
     if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
-    if (duplaFecha()) { refresh(); } else { estudoTick(); renderEstudo(); }
+    /* 0.26: a trava da leitura (e a hora de cada passo) é gravada na hora; antes só ia junto da mudança seguinte, e se perdia se o app fechasse logo depois */
+    if (duplaFecha()) { refresh(); } else { estudoTick(); renderEstudo(); scheduleSave(); }
     renderGuia();
     if (tab === 'pontos' || guiaAtivo()) requestAnimationFrame(resize);
   }
@@ -3221,8 +3484,19 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- sugestão da IA: a página pergunta ao Claude, com a foto, e o médico corrige ---------- */
   var IA = { fn: null, lim: null, rodando: null, modo: null, url: '', codigo: '', iaOk: false, banco: false, entrou: false, nome: '', admin: false };   /* modo: 'pagina' (página do Claude) ou 'servidor' (site) */
+  /* 0.26: residente com nome e senha (sem código). on: a sessão foi conferida no servidor; token sem on: a sessão está guardada, mas o servidor não respondeu agora */
+  var RES = { on: false, id: null, nome: '', ano: '', token: '', criar: false, troca: false, volta: false };
+  /* a sessão do residente guardada neste aparelho: {token, id}. O id deixa o caso feito sem rede levar a marca da fila (0.26b). */
+  function resGuardadoObj() {
+    try {
+      var j = JSON.parse(localStorage.getItem('uprx-res') || 'null');
+      return (j && typeof j.token === 'string' && /^[0-9a-f]{64}$/.test(j.token)) ? { token: j.token, id: (Number.isInteger(j.id) && j.id > 0) ? j.id : null } : null;
+    } catch (e) { return null; }
+  }
+  function resGuardado() { var g = resGuardadoObj(); return g ? g.token : ''; }
+  function resAcesso() { return RES.on || !!RES.token || !!resGuardado(); }
   function iaBotoes() {
-    var im = I(), serv = IA.modo === 'servidor', semCodigo = serv && !IA.codigo, msg = $('iaMsg');
+    var im = I(), serv = IA.modo === 'servidor', semCodigo = serv && !IA.codigo && !RES.on && !RES.token, msg = $('iaMsg');
     $('iaRow').hidden = !IA.modo; msg.hidden = !IA.modo;
     $('iaCodBox').hidden = !semCodigo; $('btnIA').hidden = semCodigo || (serv && !IA.iaOk);
     $('btnIaTroca').hidden = !(serv && IA.codigo) || !!IA.rodando;
@@ -3231,7 +3505,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('iaTrava').hidden = !IA.modo || $('btnIA').hidden || !im || S.sample || $('semId').checked;
     $('btnIA').textContent = IA.rodando ? 'A IA está olhando\u2026' : 'Sugestão da IA para o ' + { ap: 'AP', pf: 'perfil', ax: 'axilar' }[S.cur];
     $('btnIAStop').hidden = !IA.rodando;
-    if (serv && !msg.textContent) msg.textContent = semCodigo ? 'Digite o código de acesso que você recebeu do responsável pelo projeto. Com ele, a IA sugere a marcação e os casos vão para o banco do projeto.' : (!IA.iaOk ? 'A sugestão da IA está desligada neste servidor.' : 'A foto é enviada ao servidor do projeto e à IA para gerar a sugestão.');
+    if (serv && !msg.textContent) msg.textContent = (RES.on || RES.token) ? 'No acesso de residente, a IA não marca os pontos: marque você, um ponto por vez, com o desenho-guia.' : semCodigo ? 'Digite o código de acesso que você recebeu do responsável pelo projeto. Com ele, a IA sugere a marcação e os casos vão para o banco do projeto.' : (!IA.iaOk ? 'A sugestão da IA está desligada neste servidor.' : 'A foto é enviada ao servidor do projeto e à IA para gerar a sugestão.');
   }
   /* um pedido à IA: pela página do Claude, ou pelo servidor do site, que monta a pergunta e guarda a chave */
   function iaPede(v, etapa, blob, opt) {
@@ -3251,24 +3525,47 @@ if (typeof module !== 'undefined') module.exports = Core;
       .then(function (j) { clearTimeout(t); if (j && j.erro === 'cancelled') throw { code: 'cancelled' }; return j; });
   }
   /* No site: acha o servidor do projeto (no mesmo endereço, na Cloudflare, ou em UPRX_IA_URL) e entra com o código guardado. */
+  /* endereço do servidor do projeto: o mesmo do site, ou UPRX_IA_URL; '' se o endereço configurado não for aceito */
+  function baseServidor() {
+    var u = window.UPRX_IA_URL;
+    if (typeof u === 'string' && u) return /^(https:\/\/[A-Za-z0-9.-]+|http:\/\/localhost)(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u) ? u.replace(/\/+$/, '') : '';
+    return new URL('.', location.href).href.replace(/\/+$/, '');
+  }
   function ligaServidorIA() {
     if (IA.modo || !window.UPRX_SITE) return Promise.resolve();
-    var u = window.UPRX_IA_URL, base;
-    if (typeof u === 'string' && u) {
-      if (!/^(https:\/\/[A-Za-z0-9.-]+|http:\/\/localhost)(:\d+)?(\/[A-Za-z0-9._~\/-]*)?$/.test(u)) return Promise.resolve();
-      base = u.replace(/\/+$/, '');
-    } else base = new URL('.', location.href).href.replace(/\/+$/, '');
+    var base = baseServidor(); if (!base) return Promise.resolve();
+    var c0 = ''; try { c0 = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
+    /* 0.26b: a sessão do residente guardada vale já, antes de o servidor responder: sem rede, o caso dele leva a marca da fila e sobe depois */
+    var g0 = c0 ? null : resGuardadoObj(); if (g0) { RES.token = g0.token; RES.id = g0.id; }
     return pedeJson(base + '/api/estado', null, 6000).then(function (j) {
       if (!j || j.servico !== 'umero-proximal-rx') return;
       IA.modo = 'servidor'; IA.url = base; IA.iaOk = j.ia === true; IA.banco = j.banco === true;
-      var c = ''; try { c = (localStorage.getItem('uprx-ia-codigo') || '').slice(0, 64); } catch (e) {}
-      if (!c) return;
+      var c = c0;
+      if (!c) {
+        /* 0.26: sem código, a sessão do residente guardada neste aparelho (nome e senha, conferidos uma vez) */
+        var tk = IA.banco ? RES.token : '';
+        if (!tk) return;
+        return pedeJson(base + '/api/residente/eu', { token: tk }, 10000).then(function (r) {
+          if (r && r.ok === true && Number.isInteger(r.id)) {
+            RES.on = true; RES.token = tk; RES.id = r.id; RES.nome = String(r.nome || '').slice(0, 60); RES.ano = C.ANOS_RES.indexOf(r.ano) >= 0 ? r.ano : '';
+            IA.entrou = true; IA.nome = 'r:' + r.id; IA.iaOk = false; IA.admin = false;   /* o residente não usa a IA nem o Treino */
+            if (!g0 || g0.id !== r.id) { try { localStorage.setItem('uprx-res', JSON.stringify({ token: tk, id: r.id })); } catch (e) {} }
+          } else if (r && r.erro === 'sessao') return resSessaoCaiu();
+          /* servidor fora do ar agora: ficam RES.token e RES.id, e os casos ficam no aparelho com a marca da fila */
+        });
+      }
       return pedeJson(base + '/api/entrar', { codigo: c }, 10000).then(function (r) {
         if (r && r.ok === true) { IA.codigo = c; IA.entrou = true; IA.nome = typeof r.nome === 'string' ? r.nome.slice(0, 32) : ''; IA.admin = r.admin === true; }
         else if (r && r.erro === 'codigo_invalido') { try { localStorage.removeItem('uprx-ia-codigo'); } catch (e) {} }
         else IA.codigo = c;   /* servidor fora do ar agora: fica o código, e os casos ficam no aparelho */
       });
     }).then(null, function () {});
+  }
+  /* código recusado: errado, muitos errados vindos da mesma rede (o servidor segura por alguns minutos) ou sem conexão */
+  function textoCodigoRecusado(r) {
+    if (r && r.erro === 'codigo_invalido') return 'O código de acesso não foi aceito. Confira e digite de novo.';
+    if (r && r.erro === 'aguarde') return 'Muitos códigos errados vindos desta rede. Tente de novo em ' + qt(Math.max(1, +r.minutos || 10), 'minuto', 'minutos') + '.';
+    return 'Sem conexão com o servidor do projeto. Tente de novo.';
   }
   /* entrada com o código de acesso (telas Úmero proximal e Treino): confere no servidor, guarda e reabre o app */
   function entraComCodigo(campo, aviso, botao, aceito, antesDeReabrir) {
@@ -3277,8 +3574,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     b.disabled = true; msg.textContent = 'Conferindo o código…';
     pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
       b.disabled = false;
-      if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
-      try { localStorage.setItem('uprx-ia-codigo', c); } catch (e) {}
+      if (!r || r.ok !== true) { msg.textContent = textoCodigoRecusado(r); return; }
+      try { localStorage.setItem('uprx-ia-codigo', c); localStorage.removeItem('uprx-res'); } catch (e) {}   /* código e sessão de residente não convivem */
       $(campo).value = ''; msg.textContent = aceito;
       saveNow().then(null, function () {}).then(function () { if (antesDeReabrir) try { antesDeReabrir(); } catch (e) {} location.reload(); });
     }, function () { b.disabled = false; });
@@ -3289,6 +3586,156 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('btnIaTroca').addEventListener('click', function () {
     saveNow().then(null, function () {}).then(function () { try { localStorage.removeItem('uprx-ia-codigo'); localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
   });
+
+  /* ---------- 0.26: o residente entra com nome e senha; os casos dele vão ao banco do projeto com o nome e o ano ---------- */
+  function resRender() {
+    var pode = IA.modo === 'servidor' && IA.banco && !IA.codigo, dentro = RES.on || !!RES.token;
+    $('resBar').hidden = !(pode || dentro);
+    $('resFora').hidden = dentro || !$('resForm').hidden;
+    $('resDentro').hidden = !dentro;
+    $('resMeus').hidden = !RES.on; $('resVolta').hidden = !RES.volta;
+    var q = $('resQuem');
+    q.textContent = RES.on ? RES.nome + (RES.ano && RES.ano !== 'outro' ? ' \u00b7 ' + RES.ano : '')
+      : (RES.volta ? 'A internet voltou: toque em Enviar para mandar os casos deste aparelho ao banco.' : (RES.token ? 'Residente sem conexão agora: os casos ficam neste aparelho e sobem quando a internet voltar.' : ''));
+    q.setAttribute('data-longo', RES.on ? '0' : '1'); q.title = RES.on ? q.textContent : '';
+    $('gCompleto').hidden = dentro;
+    if (resAcesso()) $('mdTreino').hidden = true;   /* 0.26b: o residente fica no passo a passo (no modo completo, a aba Resultado travava a leitura em branco) */
+  }
+  /* criar: primeiro acesso (repete a senha e escolhe o ano); troca: a senha foi zerada (repete a senha e digita o código de troca) */
+  function resModo(criar, troca) {
+    RES.criar = !!criar; RES.troca = !!troca;
+    $('resSenha2Box').hidden = !(criar || troca); $('resAnoBox').hidden = !criar || !!troca; $('resTrocaBox').hidden = !troca;
+    $('resSenha').setAttribute('autocomplete', (criar || troca) ? 'new-password' : 'current-password');
+    $('resEntrar').textContent = troca ? 'Criar a senha nova' : (criar ? 'Criar meu cadastro' : 'Entrar');
+    $('resPrimeiro').textContent = criar ? 'Já tenho cadastro' : 'Primeiro acesso'; $('resPrimeiro').hidden = !!troca;
+  }
+  function resAbre(abrir) {
+    $('resForm').hidden = !abrir; $('resAbrir').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (!abrir) { $('resMsg').textContent = ''; $('resSenha').value = ''; $('resSenha2').value = ''; $('resTroca').value = ''; resModo(false, false); }
+    resRender();
+    if (abrir) $('resNome').focus();
+  }
+  function resErro(r) {
+    var e = r && r.erro;
+    if (e === 'senha_errada') return 'Senha errada. Se esqueceu, peça ao responsável pelo projeto para zerar a sua senha. Depois de 5 erros seguidos, o app espera 10 minutos ou mais para deixar tentar de novo.';
+    if (e === 'aguarde') return 'Muitas tentativas erradas em seguida. Tente de novo em ' + qt(Math.max(1, +r.minutos || 10), 'minuto', 'minutos') + ', ou peça ao responsável para zerar a sua senha.';
+    if (e === 'codigo_troca') return 'O código de troca não confere ou venceu (vale 72 horas e uma vez só). Confira ou peça outro ao responsável.';
+    if (e === 'senha_fraca') return 'Senha fraca: use 8 caracteres ou mais, que não sejam uma sequência comum (12345678) nem o seu nome.';
+    if (e === 'dados_invalidos') return 'Confira: nome completo só com letras, senha de ' + ((RES.criar || RES.troca) ? '8' : '6') + ' a 64 caracteres' + (RES.criar && !RES.troca ? ' e o seu ano.' : '.');
+    if (e === 'limite_contas') return 'Muitos cadastros novos hoje. Tente amanhã ou fale com o responsável pelo projeto.';
+    if (e === 'nome_em_uso') return 'Já existe cadastro com este nome. Se é você, toque em "Já tenho cadastro" e entre com a sua senha; se é outra pessoa, acrescente um sobrenome.';
+    if (e === 'indisponivel') return 'O servidor do projeto está fora do ar. Tente mais tarde.';
+    return 'Sem conexão com o servidor do projeto. Confira a internet e tente de novo.';
+  }
+  var RES_CAMPO = { senha_errada: 'resSenha', senha_fraca: 'resSenha', codigo_troca: 'resTroca', nome_em_uso: 'resNome', dados_invalidos: 'resNome' };   /* o campo que volta a ter o foco depois do erro */
+  $('resAbrir').addEventListener('click', function () { resAbre(true); });
+  $('resFechar').addEventListener('click', function () { resAbre(false); $('resAbrir').focus(); });
+  $('resPrimeiro').addEventListener('click', function () { resModo(!RES.criar, false); $('resMsg').textContent = ''; });
+  $('resMeus').addEventListener('click', function () { go('casos'); window.scrollTo({ top: 0 }); });
+  $('resForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var nome = ($('resNome').value || '').replace(/\s+/g, ' ').trim(), s = $('resSenha').value || '', msg = $('resMsg'), b = $('resEntrar'), nova = RES.criar || RES.troca;
+    if (nome.length < 3 || /[0-9@_]/.test(nome)) { msg.textContent = 'Digite o seu nome completo, só com letras.'; $('resNome').focus(); return; }
+    if (s.length < (nova ? 8 : 6) || s.length > 64) { msg.textContent = nova ? 'A senha nova tem de 8 a 64 caracteres.' : 'A senha tem de 6 a 64 caracteres.'; $('resSenha').focus(); return; }
+    if ((RES.criar || RES.troca) && s !== $('resSenha2').value) { msg.textContent = 'As duas senhas não conferem. Digite de novo.'; $('resSenha2').focus(); return; }
+    if (RES.criar && !RES.troca && C.ANOS_RES.indexOf($('resAno').value) < 0) { msg.textContent = 'Escolha o seu ano.'; $('resAno').focus(); return; }
+    if (RES.troca && ($('resTroca').value || '').replace(/[^A-Za-z0-9]/g, '').length !== 8) { msg.textContent = 'O código de troca tem 8 letras e números, como ABCD-2345.'; $('resTroca').focus(); return; }
+    var corpo = { nome: nome, senha: s };
+    if (RES.criar || RES.troca) corpo.criar = true;
+    if (RES.criar && !RES.troca) corpo.ano = $('resAno').value;
+    if (RES.troca) corpo.codigo_troca = $('resTroca').value;
+    b.disabled = true; msg.textContent = 'Conferindo\u2026';
+    pedeJson(IA.url + '/api/residente/entrar', corpo, 20000).then(function (r) {
+      b.disabled = false;
+      if (!(r && r.ok === true && typeof r.token === 'string' && /^[0-9a-f]{64}$/.test(r.token) && Number.isInteger(r.id))) {
+        if (r && r.erro === 'nao_cadastrado') { resModo(true, false); msg.textContent = 'Este nome ainda não tem cadastro. Se é o seu primeiro acesso, repita a senha, escolha o seu ano e toque em "Criar meu cadastro".'; $('resSenha2').focus(); return; }
+        if (r && (r.erro === 'senha_zerada' || (r.erro === 'codigo_troca' && !RES.troca))) { resModo(false, true); msg.textContent = 'A sua senha foi zerada pelo responsável. Digite o código de troca que recebeu e crie a senha nova.'; $('resTroca').focus(); return; }
+        msg.textContent = resErro(r);
+        var cp = r && RES_CAMPO[r.erro]; if (cp && !$(cp).closest('[hidden]')) try { $(cp).focus(); } catch (e) {}
+        return;
+      }
+      try { localStorage.setItem('uprx-res', JSON.stringify({ token: r.token, id: r.id })); localStorage.removeItem('uprx-ia-codigo'); } catch (e) {}
+      $('resSenha').value = ''; $('resSenha2').value = ''; $('resTroca').value = '';
+      msg.textContent = r.novo ? 'Cadastro feito. Pode começar um caso.' : (RES.troca ? 'Senha nova criada. Recarregando o app\u2026' : 'Pronto. Recarregando o app\u2026');
+      /* o rascunho de outro residente não muda de dono: sai da tela e continua guardado para ele */
+      if (!S.sample && C.rascunhoDeOutroResidente({ fila: S.fila }, { dono: 'r:' + r.id })) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); return; }
+      /* o caso em andamento passa a ser do residente (como na entrada com código), para reabrir depois do recarregamento */
+      if (IA.banco && DB && !S.sample) { IA.nome = 'r:' + r.id; MODO = 'central'; S.salvoJson = null; try { if (typeof GUIA !== 'undefined' && guiaAtivo()) sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {} }
+      saveNow().then(null, function () {}).then(function () { location.reload(); });
+    }, function () { b.disabled = false; msg.textContent = resErro(null); });
+  });
+  /* sair (0.26b): o app tenta enviar os rascunhos deste residente e tira do aparelho as cópias que já estão no banco. Se sobrar rascunho que não subiu,
+     pergunta antes: exportar, apagar deste aparelho ou sair assim mesmo (ele fica neste aparelho, escondido de quem abrir o app, e sobe quando o residente entrar de novo aqui). */
+  function resSaiDeVez(tk) {
+    return (tk && IA.url ? pedeJson(IA.url + '/api/residente/sair', { token: tk }, 8000).then(null, function () {}) : Promise.resolve())
+      .then(function () { try { localStorage.removeItem('uprx-res'); localStorage.removeItem('uprx-aberto'); } catch (e) {} location.reload(); });
+  }
+  $('resSair').addEventListener('click', function () {
+    var tk = RES.token, b = $('resSair'), dono = RES.id ? 'r:' + RES.id : '', nada = function () {};
+    var volta = function () { b.disabled = false; resRender(); };
+    /* o Sair não fica mudo esperando um envio lento: avisa na barra e, depois de 20 s, pergunta o que fazer com o que falta */
+    var limite = function (pr, ms) { return Promise.race([pr, new Promise(function (ok) { setTimeout(ok, ms); })]); };
+    b.disabled = true; $('resQuem').textContent = 'Enviando os seus casos antes de sair\u2026';
+    saveNow().then(null, nada).then(function () { return (remoto() && !direto()) ? limite(filaRoda().then(null, nada), 20000) : null; })
+      .then(function () { return (DB && dono) ? idbList().then(null, function () { return []; }) : []; })
+      .then(function (l) {
+        var meus = l.filter(function (r) { return r && r.fila && r.fila.dono === dono; }), pend = meus.filter(function (r) { return r.fila.pendente === true; }), seq = Promise.resolve();
+        meus.forEach(function (r) { if (r.fila.pendente !== true) seq = seq.then(function () { return idbDel(r.id); }).then(null, nada); });   /* estes já estão no banco */
+        return seq.then(function () {
+          if (!pend.length) return resSaiDeVez(tk);
+          var n = pend.length, sd = pend.filter(function (r) { return !(r.dados && r.dados.semIdentificacao === true); }).length;
+          var motivo = sd === n ? ': falta marcar que as imagens não identificam o paciente' : (sd ? ' (em ' + sd + ' falta marcar que as imagens não identificam o paciente)' : ': o envio ainda não terminou');
+          /* com a leitura de antes já travada, o caso não é apagado do aparelho: ele ainda tem de chegar ao banco */
+          var trv = pend.filter(function (r) { return C.travadoDeResidente(r); }).length;
+          var ops = [{ acao: 'exportar', rotulo: 'Exportar e sair', principal: true }];
+          if (!trv) ops.push({ acao: 'apagar', rotulo: 'Apagar deste aparelho e sair' });
+          ops.push({ acao: 'sair', rotulo: 'Sair assim mesmo' }, { acao: 'voltar', rotulo: 'Voltar' });
+          $('resQuem').textContent = '';
+          return pergunta(n === 1 ? '1 caso ainda não chegou ao banco' : n + ' casos ainda não chegaram ao banco',
+            (n === 1 ? 'Este caso está só neste aparelho' + motivo + '. Se sair assim, ele fica guardado aqui, escondido de quem abrir o app, e só sobe quando você entrar de novo neste aparelho.'
+              : 'Estes ' + n + ' casos estão só neste aparelho' + motivo + '. Se sair assim, eles ficam guardados aqui, escondidos de quem abrir o app, e só sobem quando você entrar de novo neste aparelho.')
+              + (trv ? ' Com a leitura de antes já travada, o caso não pode ser apagado daqui: ele ainda tem de chegar ao banco do projeto.' : ''),
+            ops)
+            .then(function (o) {
+              var acao = o && o.acao;
+              if (acao === 'exportar') return exportCases(pend.map(function (r) { return r.id; }), 'meus-casos').then(function (x) { if (x && x.cancelado) { volta(); return; } return resSaiDeVez(tk); }, volta);
+              if (acao === 'apagar' && !trv) { var s2 = Promise.resolve(); pend.forEach(function (r) { s2 = s2.then(function () { return idbDel(r.id); }).then(null, nada); }); return s2.then(function () { return resSaiDeVez(tk); }); }
+              if (acao === 'sair') return resSaiDeVez(tk);
+              volta();
+            });
+        });
+      }).then(null, volta);
+  });
+  /* a sessão caiu sem "Sair" (senha zerada pelo responsável, conta apagada ou 180 dias): o rascunho do residente continua guardado e escondido neste aparelho,
+     mas sai da tela e não reabre sozinho para quem pegar o aparelho depois */
+  function resSessaoCaiu() {
+    return ((S.sample || !RES.token) ? Promise.resolve() : saveNow().then(null, function () {})).then(function () {
+      var meu = !S.sample && C.rascunhoDeOutroResidente({ fila: S.fila }, null);
+      RES.token = ''; RES.id = null;
+      try { localStorage.removeItem('uprx-res'); if (meu) localStorage.removeItem('uprx-aberto'); } catch (e) {}
+      if (meu) { clearTimeout(saveTimer); loadSample(); }
+    });
+  }
+  /* residente com a sessão guardada que abriu o app sem rede: quando a internet volta, confere a sessão e oferece enviar (recarrega no modo do banco) */
+  var RES_CONFERE = false;
+  function resReconfere() {
+    if (MODO !== 'local' || RES.on || RES.volta || !RES.token || RES_CONFERE || !window.UPRX_SITE || IA.modo === 'pagina') return;
+    var base = baseServidor(); if (!base) return;
+    RES_CONFERE = true;
+    pedeJson(base + '/api/estado', null, 6000).then(function (j) {
+      if (!j || j.servico !== 'umero-proximal-rx' || j.banco !== true) return;
+      return pedeJson(base + '/api/residente/eu', { token: RES.token }, 10000).then(function (r) {
+        if (r && r.ok === true) RES.volta = true;
+        else if (r && r.erro === 'sessao') return resSessaoCaiu().then(function () { resRender(); soAquiAtualiza(); });
+        resRender(); soAquiAtualiza();
+      });
+    }).then(function () { RES_CONFERE = false; }, function () { RES_CONFERE = false; });
+  }
+  $('resVolta').addEventListener('click', function () {
+    $('resVolta').disabled = true;
+    saveNow().then(null, function () {}).then(function () { try { if (typeof GUIA !== 'undefined' && guiaAtivo()) sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {} location.reload(); });
+  });
+
   function iaBlob(c, x, y, w, h, lado) {
     var k = lado / Math.max(w, h); if (k > 2) k = 2;
     var t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * k)); t.height = Math.max(1, Math.round(h * k));
@@ -3401,7 +3848,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function ajustaModo() {
     if (MODO === 'central') {
-      $('dbNote').textContent = 'Os casos ficam no banco de casos do projeto, no servidor, com as imagens. ' + (IA.admin ? 'Com o código de administrador, você vê os casos de todos e exporta para o banco do HD.' : 'Você vê só os casos que salvou com o seu código.') + ' Enquanto um caso não chega lá, o rascunho fica guardado neste aparelho. Nunca salve imagem que identifique o paciente.';
+      $('casosTitulo').textContent = RES.on ? 'Seus casos no banco do projeto' : 'Casos no banco do projeto';
+      $('dbNote').textContent = 'Os casos ficam no banco de casos do projeto, no servidor, com as imagens. ' + (IA.admin ? 'Com o código de administrador, você vê os casos de todos e exporta para o banco do HD.' : (RES.on ? 'Você vê só os seus casos. Quando sair o resultado (TC, cirurgia ou staff), toque em "Resultado" no caso: é com ele que o responsável confere a sua leitura.' : 'Você vê só os casos que salvou com o seu código.')) + ' Enquanto um caso não chega lá, o rascunho fica guardado neste aparelho. Nunca salve imagem que identifique o paciente.';
       $('avisoCentral').hidden = false;
       return;
     }
@@ -3469,7 +3917,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- casos guardados neste aparelho (IndexedDB) ---------- */
   var DB = null, dbErr = null, VS = ['ap', 'pf', 'ax'], VN = { ap: 'ap', pf: 'perfil', ax: 'axilar' };
-  function zeraCaso() { S.estudo = { tempos: {}, antes: null, dupla: null, nivel: null }; S.duplaPend = null; S.estudoPausa = false; S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; S.sug = {}; S.ia = {}; S.nuvemIds = {}; S.iaCampos = {}; S.confirmar = []; S.fila = null; }
+  function zeraCaso() { S.estudo = { tempos: {}, antes: null, dupla: null, nivel: null }; S.duplaPend = null; S.estudoPausa = false; S.estudoAlheio = false; S.estudoBruto = null; S.donoBanco = null; S.doBanco = null; S.caseId = null; S.criado = null; S.exportado = null; S.salvoJson = null; S.salvoEm = null; S.mini = null; S.sug = {}; S.ia = {}; S.nuvemIds = {}; S.iaCampos = {}; S.confirmar = []; S.fila = null; }
   function readB() { return { sexo: radio('sexo'), conduta: $('conduta').value || null, obs: ($('obs').value || '').trim().slice(0, 200) || null }; }
   function dbOpen() {
     if (DB) return Promise.resolve(DB);
@@ -3518,7 +3966,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function remoto() { return MODO === 'nuvem' || MODO === 'central'; }
   /* nos modos com banco, sem IndexedDB neste endereço, o caso vai direto para o banco, como até a 0.20 */
   function direto() { return remoto() && (!DB || semLocal); }
-  function filaCtx() { return MODO === 'central' ? { destino: 'central', dono: IA.nome } : (MODO === 'nuvem' ? { destino: 'nuvem', dono: 'pagina' } : null); }
+  /* 0.26b: residente com a sessão guardada e sem rede (modo local): o caso leva a marca do banco do projeto e sobe na próxima abertura com a sessão conferida */
+  function filaCtx() { return MODO === 'central' ? { destino: 'central', dono: IA.nome } : (MODO === 'nuvem' ? { destino: 'nuvem', dono: 'pagina' } : ((MODO === 'local' && RES.token && RES.id) ? { destino: 'central', dono: 'r:' + RES.id } : null)); }
   function bancoNome() { return MODO === 'nuvem' ? 'banco de casos' : 'banco de casos do projeto'; }
   function saveState(fase, erro) {
     var onde = MODO === 'nuvem' ? 'no banco de casos' : (MODO === 'central' ? 'no banco de casos do projeto' : 'neste aparelho'), rem = remoto(), dir = direto(), f = S.fila, pend = !!(f && f.pendente), fe;
@@ -3530,7 +3979,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (fase === 'erro') saveText(dir ? 'Não consegui salvar este caso ' + onde + ': ' + C.filaErro(erro).texto + (C.filaErro(erro).definitivo ? '' : ' O app tenta de novo sozinho.') : 'Não consegui salvar este caso neste aparelho (' + erro + '). Exporte o caso para não perder a marcação.');
     else if (fase === 'pendente') saveText('Salvando\u2026');
     else if (!S.salvoEm) saveText('');
-    else if (!rem) saveText('Caso salvo neste aparelho às ' + hora(S.salvoEm) + '. As imagens ficam só aqui até você exportar.' + (pend ? ' Este caso está na fila do banco de casos: ele sobe quando o app abrir com o código de acesso e com internet.' : ''));
+    else if (!rem) saveText((pend && RES.token) ? 'Caso salvo neste aparelho às ' + hora(S.salvoEm) + '. Sem conexão com o servidor agora: ele sobe ao banco do projeto quando a internet voltar.'
+      : 'Caso salvo neste aparelho às ' + hora(S.salvoEm) + '. As imagens ficam só aqui até você exportar.' + (pend ? ' Este caso está na fila do banco de casos: ele sobe quando o app abrir com o código de acesso e com internet.' : ''));
     else if (dir || !pend) saveText('Caso salvo ' + onde + ' às ' + hora((!dir && f && f.enviado) || S.salvoEm) + '.');
     else if (!$('semId').checked) saveText('Rascunho guardado neste aparelho às ' + hora(S.salvoEm) + '. Ele ainda não foi para o ' + bancoNome() + ': cubra o nome, se ele aparecer, e marque, na aba Imagem, que a imagem não identifica o paciente.');
     else if (f.erro) { fe = C.filaErro(f.erro); saveText('Rascunho guardado neste aparelho às ' + hora(S.salvoEm) + '. Ele ainda não foi para o ' + bancoNome() + ': ' + fe.texto + (fe.definitivo ? '' : ' O app tenta de novo sozinho.')); }
@@ -3578,19 +4028,19 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   /* banco de casos do projeto, no servidor do site */
   function ceReq(rota, corpo, ms) {
-    return pedeJson(IA.url + '/api/casos/' + rota, Object.assign({ codigo: IA.codigo }, corpo), ms || 120000).then(function (j) {
+    return pedeJson(IA.url + '/api/casos/' + rota, Object.assign(RES.on ? { token: RES.token } : { codigo: IA.codigo }, corpo), ms || 120000).then(function (j) {
       if (!j || j.ok !== true) throw { name: (j && typeof j.erro === 'string') ? j.erro.slice(0, 30) : 'indisponivel' };
       return j;
     });
   }
   /* uma imagem por pedido: o servidor mantém as incidências que já recebeu, e cada pedido fica pequeno. O que vai é o mesmo de antes; a marca da fila fica no aparelho. */
   function cePut(rec, imgs) {
-    var caso = Object.assign({}, rec), vs = VS.filter(function (v) { return !!(imgs && imgs[v]); }), seq = Promise.resolve(); delete caso.imagensNuvem; delete caso.fila;
+    var caso = Object.assign({}, rec), vs = VS.filter(function (v) { return !!(imgs && imgs[v]); }), seq = Promise.resolve(); delete caso.imagensNuvem; delete caso.fila; delete caso.doBanco;
     if (!vs.length) return ceReq('salvar', { caso: caso, imagens: {} }, 300000).then(function () { return null; });
     vs.forEach(function (v) { seq = seq.then(function () { var envia = {}; envia[v] = imgs[v].slice(imgs[v].indexOf(',') + 1); return ceReq('salvar', { caso: caso, imagens: envia }, 300000); }); });
     return seq.then(function () { return null; });
   }
-  function ceList() { return ceReq('listar', {}).then(function (j) { return (Array.isArray(j.casos) ? j.casos : []).filter(function (r) { return r && typeof r.id === 'string'; }); }); }
+  function ceList() { return ceReq('listar', {}).then(function (j) { var l = (Array.isArray(j.casos) ? j.casos : []).filter(function (r) { return r && typeof r.id === 'string'; }); l.retirados = +j.retirados || 0; return l; }); }
   function ceGet(id) {
     return ceReq('abrir', { id: id }, 300000).then(function (j) {
       var imgs = {}, src = (j.imagens && typeof j.imagens === 'object') ? j.imagens : {};
@@ -3602,16 +4052,18 @@ if (typeof module !== 'undefined') module.exports = Core;
   function dbPut(rec, imgs) { return remoto() ? remotoPut(rec, imgs) : idbPut(rec, imgs); }
   /* lista: nos modos com banco, os casos do banco mais os rascunhos deste aparelho que ainda não chegaram lá; sem rede, só os rascunhos */
   function dbList() {
-    if (!remoto()) return idbList();
+    /* 0.26b: no modo local, o rascunho de um residente (que não subiu) fica escondido de quem abrir o app; só ele o vê, quando entrar de novo */
+    if (!remoto()) return idbList().then(function (l) { var ctx = filaCtx(); return l.filter(function (r) { return !C.rascunhoDeOutroResidente(r, ctx); }); });
     var rem = MODO === 'nuvem' ? nvList() : ceList(), ctx = filaCtx();
     if (!DB) return rem;
     return idbList().then(null, function () { return []; }).then(function (loc) {
-      return rem.then(function (l) { return C.filaJunta(l, loc, ctx); }, function (e) { var j = C.filaJunta(null, loc, ctx); if (!j.length) throw e; j.semRede = true; return j; });
+      return rem.then(function (l) { var j = C.filaJunta(l, loc, ctx); j.retirados = l.retirados || 0; return j; }, function (e) { var j = C.filaJunta(null, loc, ctx); if (!j.length) throw e; j.semRede = true; return j; });
     });
   }
   /* abrir: o rascunho deste aparelho vale quando ainda não chegou ao banco, ou quando o banco não responde. Caso guardado no aparelho fora da fila deste banco não entra aqui. */
   function dbGet(id) {
-    if (!remoto()) return idbGet(id);
+    /* no modo local, o rascunho de outro residente não abre para quem pegar o aparelho (nem pela reabertura do último caso) */
+    if (!remoto()) return idbGet(id).then(function (r) { return (r && r.rec && C.rascunhoDeOutroResidente(r.rec, filaCtx())) ? { rec: null, imgs: {} } : r; });
     var ctx = filaCtx(), rem = function () { return MODO === 'nuvem' ? nvGet(id) : ceGet(id); };
     if (!DB) return rem();
     return idbGet(id).then(null, function () { return { rec: null, imgs: {} }; }).then(function (loc) {
@@ -3621,14 +4073,25 @@ if (typeof module !== 'undefined') module.exports = Core;
       return rem().then(function (r) { if (!r || !r.rec) return meu ? loc : r; if (meu) r.fila = loc.rec.fila; return r; }, function (e) { if (meu) return loc; throw e; });   /* r.fila: a marca da cópia já enviada, para saber que o caso está no banco */
     });
   }
+  /* Apagar. O rascunho de residente com a leitura de antes já travada não some do aparelho antes de chegar ao banco: lá ele vira "retirado" e continua
+     na conta do responsável. Sem rede, ou com o envio recusado, o app recusa com 'travado_sem_banco' e o caso fica onde está. */
   function dbDel(id) {
-    if (!remoto()) return idbDel(id);
+    var nada = function () {}, semRec = function () { return { rec: null }; };
+    var preso = function (loc) { return !!loc.rec && C.travadoDeResidente(loc.rec) && loc.rec.fila.pendente === true; };
+    var recusa = function () { throw { name: 'travado_sem_banco' }; };
+    if (!remoto()) return idbGet(id).then(null, semRec).then(function (loc) { if (preso(loc)) recusa(); return idbDel(id); });
     var rem = function () { return MODO === 'nuvem' ? nvDel(id) : ceReq('apagar', { id: id }); };
     if (!DB) return rem();
-    return Promise.resolve(filaRodando).then(null, function () {}).then(function () { return idbGet(id); }).then(null, function () { return { rec: null }; }).then(function (loc) {
+    var apaga = function (loc) {
       var soAqui = !!loc.rec && C.filaDoCtx(loc.rec, filaCtx()), nunca = soAqui && !loc.rec.fila.enviado;
-      return rem().then(null, function (e) { if (!nunca) throw e; }).then(function () { if (soAqui) return idbDel(id); });   /* rascunho que nunca subiu: basta apagar do aparelho */
-    });
+      /* rascunho que nunca subiu: basta apagar do aparelho ({soAparelho: true}). j: a resposta do banco ({retirado: true} no caso travado do residente) */
+      return rem().then(null, function (e) { if (!nunca) throw e; return { soAparelho: true }; }).then(function (j) { return soAqui ? Promise.resolve(idbDel(id)).then(function () { return j; }) : j; });
+    };
+    clearTimeout(filaTimer);   /* nenhum envio começa no meio do apagar */
+    return Promise.resolve(filaRodando).then(null, nada).then(function () { return idbGet(id); }).then(null, semRec).then(function (loc) {
+      if (!preso(loc) || !C.filaDoCtx(loc.rec, filaCtx())) return apaga(loc);
+      return filaRoda().then(null, nada).then(function () { return idbGet(id); }).then(null, semRec).then(function (l2) { if (preso(l2)) recusa(); return apaga(l2); });   /* primeiro sobe, depois sai da lista */
+    }).then(function (j) { filaAgenda(2500); return j; }, function (e) { filaAgenda(2500); throw e; });
   }
   function dbMark(ids, quando) {
     if (!remoto()) return idbMark(ids, quando);
@@ -3675,6 +4138,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     } catch (e) { saveState('erro', (e && e.name) || 'erro'); return Promise.resolve(false); }
     rec = { id: S.caseId, codigo: caseCode(), criado: S.criado || agora, alterado: agora, exportado: S.exportado || null, conferido: $('conferido').checked,
       vistas: VS.filter(function (v) { return !!S.im[v]; }), nPontos: Object.keys(S.pts).length, nCaixas: S.reg.length, mini: S.mini, dados: dados, imagensNuvem: S.nuvemIds };
+    if (S.doBanco) rec.doBanco = S.doBanco;   /* caso de outra pessoa aberto pelo responsável: de quem é, a leitura e o resultado continuam com a cópia deste aparelho */
     if (!dir) { fl = C.filaMarca(S.fila, ctx ? ctx.destino : null, ctx ? ctx.dono : null, VS.filter(function (v) { return S.im[v] && !S.im[v].salva; }), agora); if (fl) rec.fila = fl; }
     var id = S.caseId;
     saving = (dir ? remotoPut(rec, imgs) : idbPut(rec, imgs)).then(function (idsNuvem) {
@@ -3683,14 +4147,15 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (S.caseId === id) { S.salvoJson = j; S.salvoEm = agora; if (!dir) S.fila = rec.fila || null; }
       try { localStorage.setItem('uprx-aberto', id); } catch (e) {}
       if (!pediuPersist && navigator.storage && navigator.storage.persist) { pediuPersist = true; try { navigator.storage.persist().then(persistConfere, function () {}); } catch (e) {} }
-      if (saveAgain) { saveAgain = false; return saveNow(); }
+      if (saveAgain) { saveAgain = false; soAquiAtualiza(); return saveNow(); }   /* a gravação seguinte pode não achar mudança e terminar sem atualizar a faixa */
       saveState(); soAquiAtualiza(); if (rec.fila && remoto()) filaAgenda(2500);   /* o envio espera 2,5 s sem mudança, como antes */
       return true;
     }, function (e) {
       saving = null; saveAgain = false;
       if (!dir && remoto()) { semLocal = true; return saveNow(); }   /* o aparelho não gravou (por exemplo, sem espaço): o caso vai direto para o banco, como antes */
       saveState('erro', (e && e.name) || 'erro');
-      if (dir && !C.filaErro(e && e.name).definitivo) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, C.filaEspera(++dirFalhas)); }   /* nova tentativa sozinha */
+      filaRecusa(e);
+      if (dir && !FILA_RECUSADA && !C.filaErro(e && e.name).definitivo) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, C.filaEspera(++dirFalhas)); }   /* nova tentativa sozinha */
       return false;
     });
     return saving;
@@ -3715,27 +4180,31 @@ if (typeof module !== 'undefined') module.exports = Core;
       } else if (ok) S.fila.enviado = rec.fila.enviado;
     });
   }
+  /* o servidor recusou o código de acesso: o aparelho para de reenviar sozinho (cada tentativa contaria como código errado) e esquece o código guardado;
+     os casos ficam neste aparelho, com a marca da fila, e sobem quando o médico entrar de novo */
+  var FILA_RECUSADA = false;
+  function filaRecusa(e) { if (e && e.name === 'codigo_invalido' && !RES.on) { FILA_RECUSADA = true; try { localStorage.removeItem('uprx-ia-codigo'); } catch (x) {} } }
   function filaRoda() {
     clearTimeout(filaTimer);
     var ctx = filaCtx();
-    if (!ctx || !DB) return Promise.resolve(0);
+    if (!ctx || !DB || !remoto() || FILA_RECUSADA) return Promise.resolve(0);
     if (filaRodando) { filaDeNovo = true; return filaRodando; }
     filaRodando = idbList().then(function (l) {
       var seq = Promise.resolve(), res = { falhas: 0, tent: 0 };
       l.filter(function (r) { return C.filaPodeEnviar(r, ctx); }).forEach(function (r0) {
         seq = seq.then(function () { return idbGet(r0.id); }).then(function (g) {
-          if (!g.rec || !C.filaPodeEnviar(g.rec, ctx)) return;
+          if (FILA_RECUSADA || !g.rec || !C.filaPodeEnviar(g.rec, ctx)) return;
           var f = g.rec.fila, imgs = {}, limpo = Object.assign({}, g.rec); delete limpo.fila;   /* a marca da fila não sai do aparelho */
           (Array.isArray(f.imgs) ? f.imgs : []).forEach(function (v) { if (g.imgs[v]) imgs[v] = g.imgs[v]; });
           return remotoPut(limpo, imgs).then(function (ids) { return filaFecha(g.rec.id, f.seq, true, null, ids); },
-            function (e) { res.falhas++; res.tent = Math.max(res.tent, (+f.tentativas || 0) + 1); return filaFecha(g.rec.id, f.seq, false, (e && e.name) || 'rede'); });
+            function (e) { filaRecusa(e); res.falhas++; res.tent = Math.max(res.tent, (+f.tentativas || 0) + 1); return filaFecha(g.rec.id, f.seq, false, (e && e.name) || 'rede'); });
         }).then(null, function () { res.falhas++; res.tent = Math.max(res.tent, 1); });
       });
       return seq.then(function () { return res; });
     }).then(function (res) {
       filaRodando = null; saveState(); soAquiAtualiza();
       if (filaDeNovo) { filaDeNovo = false; return filaRoda(); }
-      if (res.falhas) filaAgenda(C.filaEspera(res.tent));   /* nova tentativa sozinha, com espera crescente; a volta da internet e a volta ao app também tentam */
+      if (res.falhas && !FILA_RECUSADA) filaAgenda(C.filaEspera(res.tent));   /* nova tentativa sozinha, com espera crescente; a volta da internet e a volta ao app também tentam */
       return res.falhas;
     }, function () { filaRodando = null; return 0; });
     return filaRodando;
@@ -3754,23 +4223,28 @@ if (typeof module !== 'undefined') module.exports = Core;
     try { if (navigator.storage && navigator.storage.persisted) return navigator.storage.persisted().then(function (v) { PERSIST = v === true; return soAquiAtualiza(); }, function () {}); } catch (e) {}
     return Promise.resolve();
   }
+  var SOAQUI_TIMER = 0;
   function soAquiAtualiza() {
     var p = $('soAqui'), tab = $('work').getAttribute('data-tab');
     if (!MODO || !DB) { p.textContent = ''; p.hidden = true; return Promise.resolve(); }
+    var ctx = filaCtx(), modo = (MODO === 'local' && ctx) ? 'central' : MODO;   /* residente sem rede: os rascunhos dele sobem depois, como no modo com banco */
     return idbList().then(function (l) {
-      p.textContent = C.soAquiTexto(C.soAqui(l, MODO, filaCtx()), MODO, PERSIST);
+      var s = C.soAqui(l, modo, ctx, Date.now());   /* 0.26b: o rascunho na espera normal do envio só entra depois de 30 s */
+      p.textContent = C.soAquiTexto(s, modo, PERSIST, RES.on || !!RES.token);
       p.hidden = !p.textContent || tab === 'treino';
+      clearTimeout(SOAQUI_TIMER); if (s.esperando) SOAQUI_TIMER = setTimeout(soAquiAtualiza, 31000);
     }, function () {});
   }
   /* sair da tela, trocar de aplicativo ou fechar: grava já o rascunho no aparelho, sem esperar o temporizador */
   function aoOcultar() { if (podeRascunho() && mudou()) saveNow().then(null, function () {}); }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') { aoOcultar(); return; }
+    resReconfere();
     if (remoto()) { if (direto()) scheduleSave(); else filaAgenda(0); }
     persistConfere();
   });
   window.addEventListener('pagehide', aoOcultar);
-  window.addEventListener('online', function () { if (!remoto()) return; if (direto()) { if (podeRascunho() && mudou()) saveNow(); } else filaAgenda(0); });
+  window.addEventListener('online', function () { resReconfere(); if (!remoto()) return; if (direto()) { if (podeRascunho() && mudou()) saveNow(); } else filaAgenda(0); });
   /* trocar de caso: o caso aberto é gravado antes; se não foi possível gravar, o app pergunta em vez de descartar calado. Devolve false se o médico voltou ao caso. */
   function guardaAntes() {
     return saveNow().then(function (ok) {
@@ -3816,20 +4290,23 @@ if (typeof module !== 'undefined') module.exports = Core;
   function limpaCod(v) { return typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) : ''; }
   function loadData(d, imgs, meta) {
     d = (d && typeof d === 'object') ? d : {};
-    S.estudoPausa = true; S.duplaPend = null; S.duplaAviso = '';
-    S.estudo = estudoEntrada(d.estudo);
-    var tem = {}, fl = (meta.fila && typeof meta.fila === 'object') ? meta.fila : null; VS.forEach(function (v) { tem[v] = typeof imgs[v] === 'string'; });
+    var tem = {}, fl = (meta.fila && typeof meta.fila === 'object') ? meta.fila : null, mexeu = false; VS.forEach(function (v) { tem[v] = typeof imgs[v] === 'string'; });
     var vs = C.vistasDoCaso(d, tem);   /* incidência cuja foto foi desfeita (0.21 em diante) não volta */
     if (!vs.length) return Promise.reject(new Error('caso sem imagem'));
     return Promise.all(vs.map(function (v) { return decode(imgs[v]); })).then(function (cs) {
       var info = (d.imagens && typeof d.imagens === 'object') ? d.imagens : {}, p = (d.pontos && typeof d.pontos === 'object') ? d.pontos : {};
+      mexeu = true;
+      S.estudoPausa = true; S.duplaPend = null; S.duplaAviso = '';
+      S.estudoAlheio = meta.alheio === true; S.estudoBruto = (d.estudo && typeof d.estudo === 'object') ? d.estudo : null; S.donoBanco = (typeof meta.dono === 'string' && meta.dono) ? meta.dono.slice(0, 40) : null; S.doBanco = (meta.doBanco && typeof meta.doBanco === 'object') ? meta.doBanco : null;
+      S.estudo = estudoEntrada(d.estudo);
       S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.hist = []; S.active = null; S.regMode = null; S.loupe = null; S.ghost = null;
       vs.forEach(function (v, k) {
         var c = cs[k], q = (info[VN[v]] && typeof info[VN[v]] === 'object') ? info[VN[v]] : {};
         var ow = num(q.larguraOriginal) ? q.larguraOriginal : c.width, oh = num(q.alturaOriginal) ? q.alturaOriginal : c.height;
         S.im[v] = mk(c, { factor: num(q.fatorReducao) ? q.fatorReducao : 1, ow: ow, oh: oh });
         S.im[v].q = quality(c, Math.min(ow, oh));
-        S.im[v].salva = !(fl && fl.pendente === true && Array.isArray(fl.imgs) && fl.imgs.indexOf(v) >= 0); S.im[v].local = meta.local === true;   /* salva: já está no banco de destino; local: está neste aparelho */
+        /* salva: já está no banco de destino; local: está neste aparelho. Caso do aparelho sem a marca da fila não está em banco nenhum: se alguém o assumir, as imagens sobem todas */
+        S.im[v].salva = fl ? !(fl.pendente === true && Array.isArray(fl.imgs) && fl.imgs.indexOf(v) >= 0) : meta.local !== true; S.im[v].local = meta.local === true;
       });
       C.LANDMARKS.forEach(function (l) {
         var q = p[l.id], im = S.im[l.v];
@@ -3848,6 +4325,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.confirmar = C.iaConfirmar(d);
       fillForms(false); writeF(d.achados); writeC(d.paciente); writeB(d.banco);
       if (d.estudo && typeof d.estudo === 'object' && [1, 2, 3, 4, 5].indexOf(d.estudo.certezaDepois) >= 0) setRadio('depCert', String(d.estudo.certezaDepois));
+      var ar = (!S.estudo.antes && d.estudo && typeof d.estudo === 'object' && d.estudo.antesRascunho && typeof d.estudo.antesRascunho === 'object') ? d.estudo.antesRascunho : null;
+      if (ar) { if (C.CONDUTA_ANTES.indexOf(ar.conduta) >= 0) setRadio('antesCond', ar.conduta); if ([1, 2, 3, 4, 5].indexOf(ar.certeza) >= 0) setRadio('antesCert', String(ar.certeza)); }   /* 0.26: a leitura de antes ainda não travada volta como estava */
       if (!radio('sexo') && d.paciente && typeof d.paciente === 'object' && (d.paciente.sexo === 'F' || d.paciente.sexo === 'M')) setRadio('sexo', d.paciente.sexo);   /* arquivos antigos traziam o sexo em paciente */
       $('semId').checked = d.semIdentificacao === true || meta.daNuvem === true;
       $('caso').value = limpaCod(meta.codigo || d.caso);
@@ -3862,6 +4341,10 @@ if (typeof module !== 'undefined') module.exports = Core;
       syncView(); refresh();
       clearTimeout(saveTimer); S.salvoJson = assinatura(exportData(S.res)); saveState();
       try { localStorage.setItem('uprx-aberto', meta.id); } catch (e) {}
+    }).then(null, function (e) {
+      /* falhou depois de começar a trocar o caso: nada fica pela metade na tela (um caso meio carregado seria regravado por cima do certo) */
+      if (mexeu) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (x) {} try { loadSample(); } catch (x) {} }
+      throw e;
     });
   }
   function openCase(id, semSalvar) {
@@ -3869,7 +4352,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (!r || !r.rec) throw new Error('caso não encontrado');
       /* rascunho deste aparelho: a declaração de não identificação é a que foi gravada com ele, nunca presumida */
       var doAparelho = !remoto() || r.local === true;
-      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem,
+      /* 0.26b: caso de outra pessoa aberto pelo responsável: a leitura de antes não trava nem ganha carimbo, e o estudo dela volta como veio */
+      var bk = (r.rec.doBanco && typeof r.rec.doBanco === 'object') ? r.rec.doBanco : null, dono = typeof r.rec.dono === 'string' ? r.rec.dono : ((bk && typeof bk.dono === 'string') ? bk.dono : null);
+      var alheio = MODO === 'central' && IA.admin === true && !!dono && dono !== IA.nome, doBanco = null;
+      if (alheio) { doBanco = bk || {}; if (typeof r.rec.dono === 'string') { doBanco = {}; CAMPOS_BANCO.forEach(function (k) { if (r.rec[k] !== undefined && r.rec[k] !== null) doBanco[k] = r.rec[k]; }); } }
+      return loadData(r.rec.dados, r.imgs, { id: r.rec.id, alheio: alheio, dono: dono, doBanco: doBanco, codigo: r.rec.codigo, criado: r.rec.criado, alterado: r.rec.alterado, exportado: r.rec.exportado, conferido: r.rec.conferido, mini: r.rec.mini, nuvemIds: r.rec.imagensNuvem,
         daNuvem: remoto() && !doAparelho, local: doAparelho, fila: doAparelho ? r.rec.fila : (r.fila || null) });
     }).then(function () { filaLimpa(); GUIA.loc = null; GUIA.detalhes = false; GUIA.passo = passoDoCaso(); S.estudoPausa = false; }, function (e) { S.estudoPausa = false; throw e; });
   }
@@ -3879,7 +4366,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var t = {}, tp = (e.tempos && typeof e.tempos === 'object') ? e.tempos : {};
     ['foto', 'passo2', 'passo3', 'passo4', 'resultado'].forEach(function (k) { if (typeof tp[k] === 'string' && !isNaN(Date.parse(tp[k]))) t[k] = tp[k]; });
     var a = (e.leituraAntes && typeof e.leituraAntes === 'object') ? e.leituraAntes : null;
-    return { tempos: t, antes: a, dupla: (e.marcacaoDupla && typeof e.marcacaoDupla === 'object') ? e.marcacaoDupla : null, nivel: C.NIVEIS.indexOf(e.nivelLeitor) >= 0 ? e.nivelLeitor : null, legado: e.legado === true };
+    return { tempos: t, antes: a, dupla: (e.marcacaoDupla && typeof e.marcacaoDupla === 'object') ? e.marcacaoDupla : null, nivel: C.NIVEIS.indexOf(e.nivelLeitor) >= 0 ? e.nivelLeitor : null, legado: e.legado === true,
+      fotoTrocada: (typeof e.fotoTrocada === 'string' && !isNaN(Date.parse(e.fotoTrocada))) ? e.fotoTrocada : null };
   }
   function newCase() {
     return guardaAntes().then(function (segue) {
@@ -3894,17 +4382,18 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- exportar e abrir arquivo de casos ---------- */
-  function baixa(blob, nome) {
+  function baixa(blob, nome, tipo) {
     function link() {
       var a = document.createElement('a'), url = URL.createObjectURL(blob);
       a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       return 'baixado';
     }
     var arq = null, pode = false;
-    try { arq = new File([blob], nome, { type: 'application/json' }); pode = !!(navigator.canShare && window.matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [arq] })); } catch (e) { pode = false; }
+    try { arq = new File([blob], nome, { type: tipo || 'application/json' }); pode = !!(navigator.canShare && window.matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [arq] })); } catch (e) { pode = false; }
     if (!pode) return Promise.resolve(link());
     return navigator.share({ files: [arq], title: nome }).then(function () { return 'compartilhado'; }, function (e) { return (e && e.name === 'AbortError') ? 'cancelado' : link(); });
   }
+  var CAMPOS_BANCO = ['dono', 'residente', 'anoNoCaso', 'estudo', 'desfecho', 'desfechoQuem', 'desfechoEm', 'desfechoTrocas'];
   function exportCases(ids, rotulo) {
     return saveNow().then(function () {
       var agora = new Date().toISOString(), k = 0, seq = Promise.resolve();
@@ -3914,6 +4403,11 @@ if (typeof module !== 'undefined') module.exports = Core;
           if (!r || !r.rec) return;
           var c = { id: r.rec.id, codigo: r.rec.codigo || null, criado: r.rec.criado, alterado: r.rec.alterado, conferido: r.rec.conferido === true, dados: r.rec.dados,
             imagens: { ap: r.imgs.ap || null, perfil: r.imgs.pf || null, axilar: r.imgs.ax || null } };
+          /* 0.26b: de quem é o caso, a leitura de antes e o resultado confirmado (o importador do HD separa o caso do residente do caso do serviço) */
+          /* doBanco: o que o banco dizia do caso de outra pessoa quando o responsável o abriu; vale enquanto a cópia deste aparelho não sobe */
+          var bk = (r.rec.doBanco && typeof r.rec.doBanco === 'object') ? r.rec.doBanco : {};
+          CAMPOS_BANCO.forEach(function (k) { var val = (r.rec[k] !== undefined && r.rec[k] !== null) ? r.rec[k] : bk[k]; if (val !== undefined && val !== null) c[k] = val; });
+          if (!c.dono && r.rec.fila && typeof r.rec.fila.dono === 'string') c.dono = r.rec.fila.dono.slice(0, 40);
           parts.push((k ? ',' : '') + JSON.stringify(c)); k++;
         });
       });
@@ -3956,9 +4450,279 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- lista de casos ---------- */
-  function precisaExportar(r) { return !r.exportado || r.exportado < r.alterado; }
+  /* falta levar ao banco do HD: nunca exportado, mudou depois, ou o resultado confirmado foi marcado depois da última exportação */
+  function precisaExportar(r) { return !r.exportado || r.exportado < r.alterado || (typeof r.desfechoEm === 'string' && r.exportado < r.desfechoEm); }
+  /* ---------- 0.26: resultado confirmado de cada caso e painel do responsável ---------- */
+  var TX_LUX = { nao: 'sem luxação', anterior: 'luxação anterior', posterior: 'luxação posterior', nao_avaliavel: 'luxação não avaliável' };
+  var TX_ANTES = { nao_operatorio: 'não operatório', fixacao: 'fixação', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', nao_sei: 'conduta: não sabia' };
+  var TX_FEITA = { nao_operatorio: 'não operatório', placa: 'placa', haste: 'haste', percutanea: 'osteossíntese percutânea', fixacao_tuberosidade: 'fixação da tuberosidade', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', outra: 'outra conduta' };
+  var TX_FONTE = { tc: 'TC', cirurgia: 'cirurgia', staff: 'staff', dois_staff: 'dois staffs', outro: 'outro' };
+  var OP_FEITA = [['nao_operatorio', 'Não operatório'], ['placa', 'Placa'], ['haste', 'Haste'], ['percutanea', 'Osteossíntese percutânea (fios ou parafusos)'], ['fixacao_tuberosidade', 'Fixação da tuberosidade'], ['hemiartroplastia', 'Hemiartroplastia'], ['reversa', 'Reversa'], ['outra', 'Outra']];
+  var OP_FONTE = [['tc', 'TC'], ['cirurgia', 'Cirurgia'], ['staff', 'Staff'], ['dois_staff', 'Dois staffs'], ['outro', 'Outro']];
+  function txPartes(p) { return p ? (p === '1' ? '1 parte' : p + ' partes') : ''; }
+  function txDesfecho(d) {
+    d = C.desfechoLimpo(d); if (!d) return '';
+    return [txPartes(d.partes), d.luxacao ? TX_LUX[d.luxacao] : '', d.conduta ? TX_FEITA[d.conduta] : ''].filter(Boolean).join(', ') + (d.fonte ? ' (' + TX_FONTE[d.fonte] + ')' : '');
+  }
+  function txAntes(a) {
+    if (!a) return 'não registrada';
+    var t = [txPartes(a.partes), a.luxacao ? TX_LUX[a.luxacao] : '', a.conduta ? TX_ANTES[a.conduta] : '', a.certeza ? 'certeza ' + a.certeza : ''].filter(Boolean).join(', ');
+    return (t || 'em branco') + (a.iaUsada ? ' (com a IA)' : '');
+  }
+  var FR_N = 0;
+  function frSeg(campo, rotulo, opcoes, atual) {
+    var id = 'fr' + (++FR_N), box = el('div', { 'class': 'seg toque', role: 'radiogroup', 'aria-labelledby': id + 'L' });
+    opcoes.forEach(function (o) {
+      var inp = el('input', { type: 'radio', name: id, id: id + '_' + o[0], value: o[0], 'data-campo': campo });
+      if (atual === o[0]) inp.checked = true;
+      box.appendChild(inp); box.appendChild(el('label', { 'for': id + '_' + o[0], text: o[1] }));
+    });
+    return [el('p', { 'class': 'lbl', id: id + 'L', text: rotulo }), box];
+  }
+  function frSel(campo, rotulo, opcoes, atual, vazio) {
+    var id = 'fr' + (++FR_N), s = el('select', { id: id, 'class': 'toque', 'data-campo': campo });
+    s.appendChild(el('option', { value: '', text: vazio }));
+    opcoes.forEach(function (o) { var op = el('option', { value: o[0], text: o[1] }); if (atual === o[0]) op.selected = true; s.appendChild(op); });
+    return [el('label', { 'class': 'lbl', 'for': id, text: rotulo }), s];
+  }
+  function frErro(r) {
+    var e = r && r.erro;
+    if (e === 'falta_fonte') return 'Diga como o resultado foi confirmado (TC, cirurgia ou staff).';
+    if (e === 'dados_invalidos') return 'Marque pelo menos as partes, a luxação ou a conduta feita.';
+    if (e === 'nao_encontrado') return 'Este caso não está no banco do projeto.';
+    if (e === 'sem_leitura') return 'Este caso ainda não tem a leitura de antes travada: termine o caso até o resultado e depois marque o resultado confirmado.';
+    if (e === 'corrigido_pelo_responsavel') return 'O responsável pelo projeto já marcou o resultado deste caso, e o dele vale. Se achar que está errado, fale com ele.';
+    if (e === 'sessao') return 'A sua sessão de residente terminou. Saia e entre de novo com o seu nome e senha.';
+    if (e === 'codigo_invalido') return 'O código de acesso não foi aceito.';
+    if (e === 'aguarde') return 'Muitos códigos errados vindos desta rede. Tente de novo mais tarde.';
+    return 'Sem conexão com o servidor do projeto. Tente de novo.';
+  }
+  /* o formulário do resultado: o mesmo para o residente (nos casos dele) e para o responsável (no painel). salvar(d) devolve a resposta do servidor.
+     est: o resumo do estudo do caso (a conduta escolhida no caso preenche a conduta, se ainda estiver em branco). */
+  function formResultado(atual, est, salvar, fechar) {
+    atual = C.desfechoLimpo(atual) || {};
+    var cs = (est && C.CONDUTAS_FEITAS.indexOf(est.condutaServico) >= 0) ? est.condutaServico : null, pre = !atual.conduta && !!cs;
+    var f = el('div', { 'class': 'res-des' }), add = function (l) { l.forEach(function (n) { f.appendChild(n); }); };
+    f.appendChild(el('p', { 'class': 'hint', text: 'Marque o que se confirmou depois: na TC, na cirurgia ou com o staff. O que ainda não sabe, deixe em "Ainda não sei".' }));
+    add(frSeg('partes', 'Partes de Neer confirmadas', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['', 'Ainda não sei']], atual.partes || ''));
+    f.appendChild(el('p', { 'class': 'hint', text: 'Parte = segmento desviado mais de 1 cm ou 45° (Neer), o mesmo critério da pergunta de Neer do app.' }));
+    add(frSeg('luxacao', 'Luxação', [['nao', 'Não'], ['anterior', 'Anterior'], ['posterior', 'Posterior'], ['', 'Ainda não sei']], atual.luxacao || ''));
+    add(frSel('conduta', 'Conduta decidida no primeiro atendimento', OP_FEITA, atual.conduta || cs, 'Ainda não definida'));
+    f.appendChild(el('p', { 'class': 'hint', text: (pre ? 'Preenchida com a conduta escolhida no caso: confira. ' : '') + 'Uma conversão depois (por exemplo, falha do tratamento não operatório) não muda esta resposta.' }));
+    add(frSel('fonte', 'Confirmado por', OP_FONTE, atual.fonte, 'Escolha'));
+    add(frSeg('viuApp', 'Quem confirmou viu a resposta do app?', [['nao', 'Não'], ['sim', 'Sim'], ['nao_sei', 'Não sei']], atual.viuApp));
+    var msg = el('p', { 'class': 'hint res-msg', role: 'status', 'aria-live': 'polite' });
+    var bG = el('button', { 'class': 'btn primary toque', type: 'button', text: 'Guardar o resultado' });
+    var bA = (atual.partes || atual.luxacao || atual.conduta) ? el('button', { 'class': 'btn toque', type: 'button', text: 'Apagar o resultado' }) : null;
+    var bF = el('button', { 'class': 'g-link', type: 'button', text: 'Fechar' });
+    f.appendChild(msg); f.appendChild(el('div', { 'class': 'row' }, bG, bA, bF));
+    f.addEventListener('change', function () { msg.textContent = ''; });   /* 0.26b: o aviso antigo sai quando o campo muda */
+    var foca = function (sel) { var n = f.querySelector(sel); if (n) try { n.focus(); } catch (e) {} };
+    var le = function () {
+      var d = {};
+      Array.prototype.forEach.call(f.querySelectorAll('[data-campo]'), function (n) { var k = n.getAttribute('data-campo'); if (n.tagName === 'SELECT' ? n.value : n.checked) d[k] = n.value; });
+      return d;
+    };
+    var envia = function (d) {
+      bG.disabled = true; if (bA) bA.disabled = true; msg.textContent = 'Guardando\u2026';
+      salvar(d).then(function (r) {
+        bG.disabled = false; if (bA) bA.disabled = false;
+        if (!r || r.ok !== true) { msg.textContent = frErro(r); return; }
+        fechar(true, r.desfecho || null, typeof r.desfechoQuem === 'string' ? r.desfechoQuem : null);
+      }, function () { bG.disabled = false; if (bA) bA.disabled = false; msg.textContent = frErro(null); });
+    };
+    bG.addEventListener('click', function () {
+      var d = le();
+      if (!d.partes && !d.luxacao && !d.conduta) { msg.textContent = 'Marque pelo menos as partes, a luxação ou a conduta feita.'; foca('[data-campo="partes"]'); return; }
+      if (!d.fonte) { msg.textContent = 'Diga como o resultado foi confirmado (TC, cirurgia ou staff).'; foca('[data-campo="fonte"]'); return; }
+      envia(d);
+    });
+    if (bA) bA.addEventListener('click', function () {
+      if (bA.getAttribute('data-armado') !== '1') { bA.setAttribute('data-armado', '1'); bA.textContent = 'Apagar mesmo?'; setTimeout(function () { bA.removeAttribute('data-armado'); bA.textContent = 'Apagar o resultado'; }, 4000); return; }
+      envia(null);
+    });
+    bF.addEventListener('click', function () { fechar(false); });
+    return f;
+  }
+  /* abre (ou fecha) o formulário na linha do caso; botao: o "Resultado" da linha, que recebe o foco de volta e diz se está aberto (aria-expanded) */
+  function abreResultado(row, botao, atual, est, salvar, depois) {
+    var aberto = row.querySelector('.res-des');
+    if (aberto) { aberto.remove(); if (botao) { botao.setAttribute('aria-expanded', 'false'); try { botao.focus(); } catch (e) {} } return; }
+    var f = formResultado(atual, est, salvar, function (salvou, des, quem) {
+      f.remove(); if (botao) botao.setAttribute('aria-expanded', 'false');
+      if (salvou) depois(des, quem); else if (botao) try { botao.focus(); } catch (e) {}
+    });
+    row.appendChild(f); if (botao) botao.setAttribute('aria-expanded', 'true');
+    var p = f.querySelector('input,select'); if (p) p.focus();
+  }
+  /* depois de redesenhar uma lista: rola até a linha, mostra a confirmação junto dela e devolve o foco ao botão da linha */
+  function focaLinha(box, attr, valor, botaoSel, texto) {
+    var row = Array.prototype.filter.call(box.querySelectorAll('[' + attr + ']'), function (n) { return n.getAttribute(attr) === valor; })[0];
+    if (!row) return;
+    var b = botaoSel ? row.querySelector(botaoSel) : null;
+    /* na ficha aberta de um residente (um <details> com a lista dos casos dele), a mensagem e a rolagem ficam junto do botão, não no fim da ficha */
+    var perto = (b && row.tagName === 'DETAILS' && b.parentNode && b.parentNode !== row) ? b.parentNode : row;
+    if (texto) perto.appendChild(el('p', { 'class': 'hint res-msg', role: 'status', text: texto }));
+    try { perto.scrollIntoView({ block: 'center' }); } catch (e) {}
+    if (b) try { if (b.tabIndex < 0) b.setAttribute('tabindex', '-1'); b.focus({ preventScroll: true }); } catch (e) {}   /* a caixa do código de troca não é botão: recebe o foco assim mesmo */
+  }
+
+  /* painel do responsável (código de administrador): residentes, a leitura de cada caso antes da caixa, o resultado e a conta de acertos e erros */
+  var PN = { pedido: null, dados: null, abertos: {}, codigos: {} };
+  function pnAbre(forca) {
+    var pode = MODO === 'central' && IA.admin;
+    $('painel').hidden = !pode;
+    if (!pode || (PN.pedido && !forca)) return;
+    $('pnMsg').textContent = forca ? 'Atualizando\u2026' : '';
+    PN.pedido = pedeJson(IA.url + '/api/painel/dados', { codigo: IA.codigo }, 30000).then(function (j) {
+      if (!j || j.ok !== true || !Array.isArray(j.residentes) || !Array.isArray(j.casos)) {
+        PN.pedido = null; $('pnMsg').textContent = (j && j.erro === 'codigo_invalido') ? 'O código de administrador não foi aceito.' : ((j && j.erro === 'aguarde') ? textoCodigoRecusado(j) : 'Não consegui abrir o painel agora. Toque em "Atualizar" para tentar de novo.'); return;
+      }
+      PN.dados = j; $('pnMsg').textContent = forca ? 'Atualizado às ' + hora(j.gerado) + '.' : ''; pnRender();
+    }, function () { PN.pedido = null; $('pnMsg').textContent = 'Sem conexão com o servidor do projeto.'; });
+  }
+  function pnCodigo(x) {
+    return el('div', { 'class': 'verdict', 'data-l': 'warn' },
+      el('p', { text: 'Código de troca (aparece só agora):' }), el('p', { 'class': 'pn-codigo', text: x.codigo }),
+      el('p', { 'class': 'hint', text: 'Vale ' + x.horas + ' horas e uma vez só. Passe só ao próprio residente, pessoalmente ou em mensagem direta. No app, o residente toca em "Entrar com nome e senha", digita o nome e a senha nova, e o app pede este código.' }));
+  }
+  var PN_MOTIVO = { nao_sabia: 'não sabia', nao_avaliavel: 'não avaliável', em_branco: 'em branco' };
+  function pnCaso(c) {
+    var e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, d = C.desfechoLimpo(c.desfecho), k = C.acertoCaso(e, c.desfecho), ret = !!c.retirado_em, trav = !!e.antes;
+    var inf = el('div', { 'class': 'inf' },
+      el('b', { text: (c.codigo || 'Caso sem código') + ' \u00b7 ' + diaHora(c.criado) + (c.ano_no_caso ? ' \u00b7 ' + c.ano_no_caso : '') }),
+      el('small', { text: 'Leitura antes da caixa: ' + txAntes(e.antes) }),
+      el('small', { 'class': 'res-linha', 'data-falta': (d || !trav) ? '0' : '1', text: 'Resultado: ' + (d ? txDesfecho(d) + (c.desfecho_quem === 'responsavel' ? ', marcado por você' : ', marcado pelo residente') + (c.desfecho_trocas ? ' \u00b7 trocado ' + qt(c.desfecho_trocas, 'vez', 'vezes') : '')
+        : (trav ? 'falta marcar' : 'só depois que a leitura de antes for travada (o residente ainda não abriu o resultado deste caso)')) }));
+    if (ret) inf.appendChild(el('small', { 'class': 'res-linha', 'data-falta': '1', text: 'Retirado da lista ' + (c.retirado_por === 'responsavel' ? 'por você' : 'pelo residente') + ' em ' + diaHora(c.retirado_em) + ': as imagens saíram; a leitura e o resultado continuam na conta.' }));
+    if (d) {
+      var ac = el('small', {});
+      [['partes', 'Partes'], ['luxacao', 'Luxação'], ['conduta', 'Conduta']].forEach(function (q, i) {
+        var v = k[q[0]], cond = q[0] === 'conduta';
+        if (i) ac.appendChild(document.createTextNode(' \u00b7 '));
+        ac.appendChild(document.createTextNode(q[1] + ': '));
+        ac.appendChild(el('span', { 'class': v === true ? 'ac-c' : (v === false ? 'ac-e' : ''), text: v === true ? (cond ? 'igual à feita' : 'certo') : (v === false ? (cond ? 'diferente da feita' : 'errado') : (PN_MOTIVO[v] || 'sem comparação')) }));
+      });
+      inf.appendChild(ac);
+    }
+    return el('div', { 'class': 'caso', 'data-id': c.id }, inf, el('div', { 'class': 'acts' },
+      ret ? null : el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'abrir', text: 'Abrir' }),
+      trav ? el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'resultado', 'aria-expanded': 'false', text: 'Resultado' }) : null));
+  }
+  /* o resumo fechado de cada residente: cada item com o seu denominador, sem somar (0.26b) */
+  function pnLinhaRes(s) {
+    if (!s.comResultado) return '';
+    var de = function (q) { return q.certo + ' de ' + (q.certo + q.errado); };
+    return ' \u00b7 partes ' + de(s.partes) + ', luxação ' + de(s.luxacao) + ', conduta igual ' + de(s.conduta);
+  }
+  function pnRender() {
+    var D = PN.dados, box = $('pnLista'), ger = $('pnGeral'); if (!D) return;
+    box.textContent = ''; ger.textContent = '';
+    var tot = C.textoAcertos(C.resumoAcertos(D.casos));
+    $('pnResumo').textContent = qt(D.residentes.length, 'residente cadastrado', 'residentes cadastrados') + '. ' + (D.casos.length ? tot[0] : 'Nenhum caso de residente ainda.');
+    if (D.casos.length) tot.slice(1).forEach(function (l) { ger.appendChild(el('p', { 'class': 'hint', text: l })); });
+    var curto = !!(D.avisos && D.avisos.codigoAdminCurto === true);
+    $('pnAviso').hidden = !curto;
+    $('pnAviso').textContent = curto ? 'O código de administrador é curto (menos de 20 caracteres) e fica mais fácil de adivinhar. Troque por um mais longo: no computador do projeto, na pasta servidor, rode "npx.cmd wrangler secret put CODIGO_ADMIN".' : '';
+    $('pnCsv').disabled = !D.casos.length;
+    if (!D.residentes.length) { box.appendChild(el('p', { 'class': 'hint', text: 'O residente se cadastra no próprio app: no alto da tela, em "Residente? Entrar com nome e senha", com o nome, uma senha e o ano.' })); return; }
+    D.residentes.forEach(function (r) {
+      var meus = D.casos.filter(function (c) { return c.residente_id === r.id; }), s = C.resumoAcertos(meus);
+      var det = el('details', { 'class': 'pn-res', 'data-res': String(r.id) });
+      if (PN.abertos[r.id]) det.open = true;
+      det.addEventListener('toggle', function () { PN.abertos[r.id] = det.open; });
+      det.appendChild(el('summary', {}, document.createTextNode(r.nome + (r.ano && r.ano !== 'outro' ? ' \u00b7 ' + r.ano : '')),
+        el('small', { text: qt(s.casos, 'caso', 'casos') + ', ' + s.comResultado + ' com resultado' + pnLinhaRes(s) + (s.retirados ? ' \u00b7 ' + qt(s.retirados, 'retirado', 'retirados') + ' da lista' : '') + (r.senhaZerada ? ' \u00b7 senha zerada' : '') })));
+      C.textoAcertos(s).slice(1).forEach(function (l) { det.appendChild(el('p', { 'class': 'hint', text: l })); });
+      if (PN.codigos[r.id]) det.appendChild(pnCodigo(PN.codigos[r.id]));
+      else if (r.senhaZerada) det.appendChild(el('p', { 'class': 'hint', text: 'Senha zerada: o residente cria a nova com o código de troca.' }));
+      /* 0.26b: o ano muda quando o residente passa de ano; os casos antigos ficam com o ano do dia do caso */
+      var idAno = 'pnAno' + r.id, sel = el('select', { id: idAno, 'class': 'toque' });
+      C.ANOS_RES.forEach(function (a) { var o = el('option', { value: a, text: a === 'R4' ? 'R4 ou fellow' : (a === 'outro' ? 'Outro' : a) }); if (a === r.ano) o.selected = true; sel.appendChild(o); });
+      det.appendChild(el('div', { 'class': 'row' }, el('label', { 'class': 'lbl', 'for': idAno, text: 'Ano' }), sel,
+        el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'ano', 'data-res': String(r.id), text: 'Trocar o ano' })));
+      det.appendChild(el('p', { 'class': 'hint', text: 'Troque quando o residente passar de ano: os casos novos entram com o ano novo, e os antigos ficam com o ano do dia do caso.' }));
+      det.appendChild(el('div', { 'class': 'row' },
+        el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'zerar', 'data-res': String(r.id), text: 'Zerar a senha' }),
+        el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'apagar_res', 'data-res': String(r.id), text: 'Apagar o residente' })));
+      meus.forEach(function (c) { det.appendChild(pnCaso(c)); });
+      box.appendChild(det);
+    });
+  }
+  $('pnAtualiza').addEventListener('click', function () { pnAbre(true); });
+  $('pnCsv').addEventListener('click', function () {
+    var D = PN.dados; if (!D) return;
+    var hoje = (C.horaLocal(new Date().toISOString()) || '').slice(0, 10);   /* 0.26b: a data do aparelho, não a de Greenwich */
+    baixa(new Blob(['\ufeff' + C.planilhaResidentes(D.residentes, D.casos)], { type: 'text/csv;charset=utf-8' }), 'residentes-umero-proximal-' + hoje + '.csv', 'text/csv')
+      .then(function (r) { $('pnMsg').textContent = r === 'cancelado' ? '' : 'Planilha pronta: uma linha por caso, separada por ponto e vírgula. Abre no Excel e no R. A coluna "criado" está na hora deste aparelho; as outras horas, em UTC.'; });
+  });
+  $('pnLista').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pn]'); if (!b) return;
+    var act = b.getAttribute('data-pn'), msg = $('pnMsg'), rid = parseInt(b.getAttribute('data-res'), 10);
+    if (act === 'zerar') {
+      if (b.getAttribute('data-armado') !== '1') { b.setAttribute('data-armado', '1'); b.textContent = 'Zerar mesmo? O acesso aberto cai'; setTimeout(function () { b.removeAttribute('data-armado'); b.textContent = 'Zerar a senha'; }, 5000); return; }
+      b.disabled = true;
+      pedeJson(IA.url + '/api/painel/zerar', { codigo: IA.codigo, residente: rid }, 20000).then(function (j) {
+        b.disabled = false;
+        if (!j || j.ok !== true || typeof j.codigo_troca !== 'string') { msg.textContent = 'Não consegui zerar a senha agora.'; return; }
+        PN.codigos[rid] = { codigo: j.codigo_troca, horas: +j.horas || 72 }; PN.abertos[rid] = true;
+        PN.dados.residentes.forEach(function (r) { if (r.id === rid) r.senhaZerada = true; });
+        msg.textContent = ''; pnRender(); focaLinha($('pnLista'), 'data-res', String(rid), '.pn-codigo', '');
+      }, function () { b.disabled = false; msg.textContent = 'Sem conexão com o servidor do projeto.'; });
+      return;
+    }
+    if (act === 'ano') {
+      var sel = $('pnAno' + rid), ano = sel ? sel.value : '';
+      b.disabled = true;
+      pedeJson(IA.url + '/api/painel/ano', { codigo: IA.codigo, residente: rid, ano: ano }, 20000).then(function (j) {
+        b.disabled = false;
+        if (!j || j.ok !== true) { PN.abertos[rid] = true; msg.textContent = ''; pnRender(); focaLinha($('pnLista'), 'data-res', String(rid), '[data-pn="ano"]', 'Não consegui trocar o ano agora: continua o ano de antes.'); return; }   /* a lista volta a mostrar o ano guardado */
+        PN.dados.residentes.forEach(function (r) { if (r.id === rid) r.ano = ano; }); PN.abertos[rid] = true;
+        pnRender(); focaLinha($('pnLista'), 'data-res', String(rid), '[data-pn="ano"]', 'Ano trocado para ' + (ano === 'outro' ? 'outro' : ano) + '. Vale para os casos novos.');
+      }, function () { b.disabled = false; msg.textContent = 'Sem conexão com o servidor do projeto.'; });
+      return;
+    }
+    if (act === 'apagar_res') {   /* pedido de exclusão da conta (LGPD): sai tudo do residente, com confirmação */
+      var rr = PN.dados.residentes.filter(function (r) { return r.id === rid; })[0] || {}, nC = PN.dados.casos.filter(function (c) { return c.residente_id === rid; }).length;
+      pergunta('Apagar o residente?', 'Saem do banco do projeto ' + (rr.nome || 'o residente') + ', a senha, as sessões e ' + qt(nC, 'caso', 'casos') + ', com as imagens, a leitura de antes e o resultado. No registro, o nome vira só o número. Não dá para desfazer. Use quando o residente pedir para apagar a conta.',
+        [{ acao: 'voltar', rotulo: 'Voltar', principal: true }, { acao: 'apagar', rotulo: 'Apagar tudo do residente' }]).then(function (o) {
+        if (!o || o.acao !== 'apagar') return;
+        b.disabled = true; msg.textContent = 'Apagando\u2026';
+        pedeJson(IA.url + '/api/painel/apagar_residente', { codigo: IA.codigo, residente: rid, confirmar: true }, 30000).then(function (j) {
+          b.disabled = false;
+          if (!j || j.ok !== true) { msg.textContent = 'Não consegui apagar o residente agora.'; return; }
+          PN.dados.residentes = PN.dados.residentes.filter(function (r) { return r.id !== rid; });
+          PN.dados.casos = PN.dados.casos.filter(function (c) { return c.residente_id !== rid; });
+          delete PN.abertos[rid]; delete PN.codigos[rid];
+          /* o caso aberto era dele: sai da tela; a lista de casos é desenhada de novo */
+          if (S.donoBanco === 'r:' + rid) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
+          renderCasos().then(null, function () {});
+          pnRender(); msg.textContent = 'Residente apagado, com ' + qt(+j.casos || 0, 'caso', 'casos') + '.';
+          try { msg.scrollIntoView({ block: 'center' }); } catch (x) {}
+        }, function () { b.disabled = false; msg.textContent = 'Sem conexão com o servidor do projeto.'; });
+      });
+      return;
+    }
+    var row = b.closest('[data-id]'), id = row && row.getAttribute('data-id'); if (!id) return;
+    if (act === 'abrir') openCase(id).then(function () { go('pontos'); window.scrollTo({ top: 0 }); }, function (er) { msg.textContent = (er && er.cancelado) ? '' : 'Não consegui abrir este caso.'; });
+    else if (act === 'resultado') {
+      var c = PN.dados.casos.filter(function (x) { return x.id === id; })[0] || {};
+      abreResultado(row, b, c.desfecho, c.estudo, function (d) { return pedeJson(IA.url + '/api/painel/desfecho', { codigo: IA.codigo, id: id, desfecho: d }, 20000); }, function (des, quem) {
+        if (JSON.stringify(c.desfecho || null) !== JSON.stringify(des || null)) {
+          if (c.desfecho) c.desfecho_trocas = (c.desfecho_trocas || 0) + 1;
+          c.desfecho = des; c.desfecho_em = des ? new Date().toISOString() : null;
+        }
+        c.desfecho_quem = des ? (quem || 'responsavel') : null;   /* o mesmo resultado do residente, guardado pelo responsável, passa a ser dele */
+        msg.textContent = ''; pnRender();
+        focaLinha($('pnLista'), 'data-id', id, '[data-pn="resultado"]', des ? 'Resultado guardado.' : 'Resultado apagado.');   /* 0.26b: a confirmação fica junto da linha */
+      });
+    }
+  });
+
+  var CASOS_VISTOS = {};   /* a última lista desenhada, para o formulário do resultado abrir com o que já está marcado */
   function renderCasos() {
     var box = $('casosList');
+    pnAbre(false);
     if (dbErr) {
       box.textContent = ''; $('dbNote').textContent = 'Este endereço não deixa o app guardar casos no aparelho. Abra o app pelo site para usar o banco de casos.';
       ['btnNew', 'btnExpNew', 'btnExpAll', 'btnImp'].forEach(function (id) { $(id).disabled = true; });
@@ -3971,17 +4735,30 @@ if (typeof module !== 'undefined') module.exports = Core;
       $('btnExpAll').disabled = !l.length; $('btnExpAll').textContent = 'Exportar todos (' + l.length + ')';
       $('btnExpNew').disabled = !novos; $('btnExpNew').textContent = 'Exportar os novos (' + novos + ')';
       if (!l.length) box.appendChild(el('p', { 'class': 'hint', text: 'Nenhum caso salvo ainda. Carregue uma radiografia na aba Imagem e o caso passa a ser guardado sozinho.' }));
+      var comRes = MODO === 'central' && RES.on; CASOS_VISTOS = {};
+      if (comRes && l.retirados) box.appendChild(el('p', { 'class': 'hint', text: qt(l.retirados, 'caso retirado', 'casos retirados') + ' da sua lista: ' + (l.retirados === 1 ? 'continua' : 'continuam') + ' no banco do projeto, na conta do responsável.' }));
       l.forEach(function (r) {
+        CASOS_VISTOS[r.id] = r;
         var vis = (Array.isArray(r.vistas) ? r.vistas : []).map(function (v) { return C.VIEWS[v] ? C.VIEWS[v].nome : ''; }).filter(Boolean).join(' + ');
         var inf = el('div', { 'class': 'inf' },
           el('b', { text: (r.codigo || 'Caso sem código') + (r.id === S.caseId ? ' (aberto)' : '') }),
           el('small', { text: vis + ' \u00b7 ' + qt(r.nPontos || 0, 'ponto', 'pontos') + ' \u00b7 ' + qt(r.nCaixas || 0, 'caixa', 'caixas') }),
-          el('small', { text: (MODO === 'central' && IA.admin && typeof r.dono === 'string' ? 'De ' + r.dono.slice(0, 32) + ' \u00b7 ' : '') + (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) +
+          el('small', { text: (MODO === 'central' && IA.admin && typeof r.dono === 'string' ? 'De ' + (typeof r.residente === 'string' && r.residente ? r.residente.slice(0, 60) + ' (residente)' : r.dono.slice(0, 32)) + ' \u00b7 ' : '') + (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) +
             (r.soAqui ? ' \u00b7 só neste aparelho: ' + (r.faltaDeclaracao ? 'falta marcar que as imagens não identificam o paciente' : 'aguardando envio') : ((MODO === 'local' && r.fila && r.fila.pendente === true) ? ' \u00b7 na fila do banco de casos' : '')) }));
+        var podeRes = false;
+        if (comRes) {   /* 0.26: o residente marca o resultado confirmado de cada caso que já está no banco, depois da leitura travada */
+          var des = C.desfechoLimpo(r.desfecho), est = (r.estudo && typeof r.estudo === 'object') ? r.estudo : (r.dados ? C.estudoCompacto(r.dados) : null), travado = !!(est && est.antes), doResp = r.desfechoQuem === 'responsavel';
+          podeRes = !r.soAqui && travado && !doResp;
+          inf.appendChild(el('small', { text: (est && est.idade ? est.idade + ' anos \u00b7 ' : '') + (travado ? 'Sua leitura: ' + txAntes(est.antes) : 'Leitura de antes ainda não travada') }));   /* 0.26b: para achar o caso certo dias depois */
+          inf.appendChild(el('small', { 'class': 'res-linha', 'data-falta': (!r.soAqui && travado && !des) ? '1' : '0',
+            text: r.soAqui ? 'Resultado: pode ser marcado quando o caso chegar ao banco do projeto.' : (!travado ? 'Resultado: termine o caso até o resultado antes de marcar o resultado confirmado.'
+              : (des ? 'Resultado: ' + txDesfecho(des) + (doResp ? ' (marcado pelo responsável, que vale)' : '') : 'Resultado: falta marcar (TC, cirurgia ou staff)')) }));
+        }
         var acts = el('div', { 'class': 'acts' },
-          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'abrir', text: 'Abrir' }),
-          MODO === 'nuvem' ? null : el('button', { 'class': 'btn small', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
-          el('button', { 'class': 'btn small', type: 'button', 'data-act': 'apagar', text: 'Apagar' }));
+          el('button', { 'class': 'btn small toque', type: 'button', 'data-act': 'abrir', text: 'Abrir' }),
+          podeRes ? el('button', { 'class': 'btn small toque', type: 'button', 'data-act': 'resultado', 'aria-expanded': 'false', text: 'Resultado' }) : null,
+          MODO === 'nuvem' ? null : el('button', { 'class': 'btn small toque', type: 'button', 'data-act': 'exportar', text: 'Exportar' }),
+          el('button', { 'class': 'btn small toque', type: 'button', 'data-act': 'apagar', text: 'Apagar' }));
         var mini = (typeof r.mini === 'string' && /^data:image\/jpeg;base64,/.test(r.mini)) ? el('img', { src: r.mini, alt: '' }) : null;
         box.appendChild(el('div', { 'class': 'caso', 'data-id': r.id, 'data-cod': r.codigo || '' }, mini, inf, acts));
       });
@@ -3991,16 +4768,30 @@ if (typeof module !== 'undefined') module.exports = Core;
     var b = e.target.closest('[data-act]'); if (!b) return;
     var row = b.closest('[data-id]'), id = row.getAttribute('data-id'), act = b.getAttribute('data-act'), msg = $('casosMsg');
     if (act === 'abrir') openCase(id).then(function () { go('pontos'); window.scrollTo({ top: 0 }); }, function (e) { msg.textContent = (e && e.cancelado) ? '' : 'Não consegui abrir este caso.'; });
+    else if (act === 'resultado') { var cv = CASOS_VISTOS[id] || {};
+      abreResultado(row, b, cv.desfecho, cv.estudo, function (d) { return pedeJson(IA.url + '/api/residente/desfecho', { token: RES.token, id: id, desfecho: d }, 20000); },
+        function (des) { msg.textContent = ''; renderCasos().then(function () { focaLinha($('casosList'), 'data-id', id, '[data-act="resultado"]', des ? 'Resultado guardado. Obrigado: é ele que fecha a conta do caso.' : 'Resultado apagado.'); }); }); }
     else if (act === 'exportar') exportCases([id], row.getAttribute('data-cod') || 'caso').then(function (r) { msg.textContent = textoExport(r); return renderCasos(); }, function () { msg.textContent = 'Não consegui exportar este caso.'; });
     else if (act === 'apagar') {
       if (b.getAttribute('data-armado') !== '1') {
         b.setAttribute('data-armado', '1'); b.textContent = 'Apagar mesmo?';
+        var cv2 = CASOS_VISTOS[id] || {}, ce = (cv2.estudo && typeof cv2.estudo === 'object') ? cv2.estudo : null;
+        if (MODO === 'central' && RES.on && !cv2.soAqui && ce && ce.antes) msg.textContent = 'Este caso já tem a sua leitura travada: ele sai da sua lista, mas a leitura e o resultado continuam no banco do projeto, na conta do responsável.';
+        else if (C.travadoDeResidente(cv2)) msg.textContent = 'Este caso já tem a sua leitura travada e ainda não chegou ao banco do projeto: o app envia o caso antes de tirá-lo da sua lista.';
         setTimeout(function () { b.removeAttribute('data-armado'); b.textContent = 'Apagar'; }, 4000); return;
       }
-      (id === S.caseId ? Promise.resolve(clearTimeout(saveTimer)) : Promise.resolve()).then(function () { return dbDel(id); }).then(function () {
+      (id === S.caseId ? Promise.resolve(clearTimeout(saveTimer)) : Promise.resolve()).then(function () { return dbDel(id); }).then(function (j) {
         if (id === S.caseId) { try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
-        msg.textContent = MODO === 'nuvem' ? 'Caso apagado do banco desta página.' : (MODO === 'central' ? 'Caso apagado do banco do projeto.' : 'Caso apagado deste aparelho.'); soAquiAtualiza(); return renderCasos();
-      }, function () { msg.textContent = 'Não consegui apagar este caso.'; });
+        msg.textContent = (j && j.retirado) ? (RES.on ? 'Caso retirado da sua lista. A leitura e o resultado continuam no banco do projeto, na conta do responsável.' : 'Caso retirado da lista do residente: a leitura e o resultado continuam no painel.')
+          : ((j && j.soAparelho) ? 'Caso apagado deste aparelho: ele ainda não tinha chegado ao banco.'
+            : (MODO === 'nuvem' ? 'Caso apagado do banco desta página.' : (MODO === 'central' ? 'Caso apagado do banco do projeto.' : 'Caso apagado deste aparelho.')));
+        if (MODO === 'central' && IA.admin) pnAbre(true);   /* o painel e a planilha do responsável acompanham a lista */
+        soAquiAtualiza(); return renderCasos();
+      }, function (e) {
+        msg.textContent = (e && e.name === 'travado_sem_banco') ? 'Este caso tem a leitura travada e ainda não chegou ao banco do projeto, por isso não pode ser apagado daqui. Com internet, e com a marca de que as imagens não identificam o paciente, ele sobe; depois pode ser retirado da sua lista.'
+          : 'Não consegui apagar este caso.';
+        soAquiAtualiza(); return renderCasos();
+      });
     }
   });
   $('btnNew').addEventListener('click', function () { newCase().then(function (ok) { if (ok === false) return; go('pontos'); window.scrollTo({ top: 0 }); }); });
@@ -4015,7 +4806,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var arq = e.target.files && e.target.files[0], msg = $('casosMsg'); e.target.value = ''; if (!arq) return;
     importFile(arq).then(function (feitos) {
       var fora = feitos.pulados ? ' ' + qt(feitos.pulados, 'caso ficou', 'casos ficaram') + ' de fora por não ter a confirmação de que as imagens não identificam o paciente.' : '';
-      if (feitos.treino) { fora += ' ' + qt(feitos.treino, 'caso de treino ficou', 'casos de treino ficaram') + ' de fora: eles não entram no banco do serviço. Abra este arquivo na tela Treino.'; $('mdTreino').hidden = false; }
+      if (feitos.treino) { fora += ' ' + qt(feitos.treino, 'caso de treino ficou', 'casos de treino ficaram') + ' de fora: eles não entram no banco do serviço.' + (resAcesso() ? '' : ' Abra este arquivo na tela Treino.'); if (!resAcesso()) $('mdTreino').hidden = false; }
       if (!feitos.length) { msg.textContent = (feitos.pulados || feitos.treino ? 'Nenhum caso trazido.' : 'O arquivo não tem caso com imagem que o app reconheça.') + fora; return renderCasos(); }
       msg.textContent = (feitos.length === 1 ? 'Caso aberto do arquivo.' : feitos.length + ' casos trazidos do arquivo.') + fora;
       var alvo = feitos.length === 1 ? feitos[0] : (feitos.indexOf(S.caseId) >= 0 ? S.caseId : null);
@@ -4054,7 +4845,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     it.historico = C.treinoHistorico((it.historico || []).concat([{ leitura: it.leitura, alterado: it.alterado }])); TN.guardou = true;
   }
   /* no servidor do projeto (Cloudflare), com código: os casos vêm de lá e cada resposta vai para lá */
-  function tnProjeto() { return IA.modo === 'servidor' && IA.entrou && IA.banco; }
+  function tnProjeto() { return IA.modo === 'servidor' && IA.entrou && IA.banco && !RES.on; }
   function tnPendentes() { try { var o = JSON.parse(localStorage.getItem('uprx-treino-pendentes') || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
   function tnGuardaPendentes(p) { try { localStorage.setItem('uprx-treino-pendentes', JSON.stringify(p)); } catch (e) {} }
   function tnEnvia(cod, leitura, conferido) {
@@ -4220,7 +5011,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function tnMostraLista(l, abre) {
     var quem = tnLeitor(), rel;
-    if (l.length) $('mdTreino').hidden = false;
+    if (l.length && !resAcesso()) $('mdTreino').hidden = false;
     if (l.length && !quem) {   // a ordem depende de quem lê: sem leitor escolhido, nenhum caso abre
       TN.itens = []; TN.i = -1; $('tnCaso').hidden = true; $('tnListaBox').hidden = true; tnConta();
       $('tnMsg').textContent = 'Escolha quem está lendo para abrir os casos: a ordem é sorteada para cada leitor.';
@@ -4322,7 +5113,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       $('tnMsg').textContent = como === 'cancelado' ? 'Exportação cancelada.' : 'Arquivo ' + nome + ' gerado com ' + qt(n, 'caso classificado', 'casos classificados') + '. Mande esse arquivo para o banco de treino no HD.';
     });
   });
-  tnLista().then(function (l) { if (l.length) $('mdTreino').hidden = false; }, function () {});
+  tnLista().then(function (l) { if (l.length && !resAcesso()) $('mdTreino').hidden = false; }, function () {});
 
   $('mdUmero').addEventListener('click', function () { go('pontos'); });
   $('mdTreino').addEventListener('click', function () { go('treino'); });
@@ -4392,7 +5183,12 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (!radio('hs')) return 'Responda se há head-split ou traço articular.';
       return '';
     }
-    if (p === 4) return readC().idade === null ? 'Digite a idade (16 a 110 anos).' : '';
+    if (p === 4) {
+      if (readC().idade === null) return 'Digite a idade (16 a 110 anos).';
+      /* 0.26b: para o residente, a conduta e a certeza de antes são o dado do estudo: sem elas o resultado não abre (antes travava em branco) */
+      if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) return 'Marque a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';
+      return '';
+    }
     return '';
   }
   function guiaVai(p, sub) {
@@ -4430,7 +5226,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var r = GUIA.retoma; GUIA.retoma = 0;
     if (!fotoReal('ap') || !radio('rot')) return 1;
     if (r) return r;
-    return readC().idade === null ? 2 : 5;
+    /* 0.26b: caso reaberto sem a leitura de antes travada volta ao passo 4 (onde ela é marcada), e não ao 5, que a travaria em branco */
+    return readC().idade === null ? 2 : ((S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio) ? 4 : 5);
   }
   $('gCompleto').addEventListener('click', function () { guiaModo(false); });
   $('gVoltaGuia').addEventListener('click', function () { guiaModo(true); });
@@ -4455,8 +5252,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     b.disabled = true; msg.textContent = 'Conferindo o código…';
     pedeJson(IA.url + '/api/entrar', { codigo: c }, 15000).then(function (r) {
       b.disabled = false;
-      if (!r || r.ok !== true) { msg.textContent = (r && r.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito. Confira e digite de novo.' : 'Sem conexão com o servidor do projeto. Tente de novo.'; return; }
-      try { localStorage.setItem('uprx-ia-codigo', c); sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {}
+      if (!r || r.ok !== true) { msg.textContent = textoCodigoRecusado(r); return; }
+      try { localStorage.setItem('uprx-ia-codigo', c); localStorage.removeItem('uprx-res'); sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo)); } catch (e) {}
       $('gCod').value = ''; msg.textContent = 'Código aceito. Reabrindo o caso com a IA…';
       /* com o banco do projeto ligado, o rascunho passa a ser do banco (como os casos feitos já com o código), para reabrir depois do recarregamento.
          Ele só sobe com a declaração de não identificação, como todo caso. */
@@ -4554,7 +5351,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('gVoltar').disabled = p === 1 || !!IA.rodando; $('gContinuar').hidden = p === 5; $('gContinuar').disabled = !!falta;
     var marcarPrim = p === 2 && fz === 'inicio' && !GUIA.irNeer && !IA.rodando;
     if (marcarPrim) $('gContinuar').disabled = false;
-    $('gContinuar').textContent = p === 4 ? 'Ver resultado e conduta' : (marcarPrim ? 'Marcar os pontos' : (p === 2 && GUIA.voltaRes ? 'Voltar ao resultado' : 'Continuar'));
+    $('gContinuar').textContent = p === 4 ? 'Ver resultado' : (marcarPrim ? 'Marcar os pontos' : (p === 2 && GUIA.voltaRes ? 'Voltar ao resultado' : 'Continuar'));
     $('gFalta').textContent = p === 5 ? '' : falta;
     if (p === 1) renderG1(temAP);
     if (p === 2) renderGLoc();
@@ -4603,8 +5400,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('gNeerSug').textContent = ns ? (ns === 1 && !bx.length ? 'Sem traço visível, o sugerido é uma parte. Confira e toque na resposta.' : 'Pelas caixas marcadas, o sugerido é ' + G_PARTES[ns].toLowerCase() + ', se todos os segmentos estiverem desviados. Confira e toque na resposta.') : '';
     $('gNeerSug').hidden = !ns;
     Array.prototype.forEach.call(document.querySelectorAll('#gNeerBox label'), function (l) { l.classList.toggle('g-sug-l', !!ns && !radio('partes') && l.getAttribute('for') === 'gpt_' + ns); });
-    $('gCodBox').hidden = !(IA.modo === 'servidor' && !IA.codigo);
-    $('gSemIATexto').textContent = IA.modo === 'servidor' && !IA.codigo ? 'Com o código de acesso que o responsável pelo projeto lhe deu, a IA sugere onde está a fratura e marca os pontos. Sem ele, marque você: um ponto por vez, com o desenho-guia.'
+    $('gCodBox').hidden = !(IA.modo === 'servidor' && !IA.codigo) || RES.on || !!RES.token;
+    $('gSemIATexto').textContent = (RES.on || RES.token) ? 'No acesso de residente, a IA não marca os pontos. Marque você: um ponto por vez, com o desenho-guia.' : IA.modo === 'servidor' && !IA.codigo ? 'Com o código de acesso que o responsável pelo projeto lhe deu, a IA sugere onde está a fratura e marca os pontos. Sem ele, marque você: um ponto por vez, com o desenho-guia.'
       : (IA.modo === 'servidor' && !IA.iaOk ? 'A sugestão da IA está desligada no servidor do projeto. Marque você: um ponto por vez, com o desenho-guia.'
       : (!IA.modo ? 'A sugestão da IA não está disponível aqui. Marque você: um ponto por vez, com o desenho-guia.' : 'Tente de novo pelo botão da IA abaixo da foto, ou marque você.'));
     $('gAjusteTexto').textContent = GUIA.loc === 'manual' ? 'Toque na radiografia onde o desenho-guia indica: um ponto por vez, "Pular" para o que não se aplica, "Desfazer" para voltar. Depois, em "Caixa da fratura", toque no nome do traço e arraste em volta dele.'
@@ -4707,7 +5504,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var m = (NV.db && NV.assets) ? 'nuvem' : ((IA.modo === 'servidor' && IA.entrou && IA.banco) ? 'central' : 'local');
     return dbOpen().then(null, function () { if (m !== 'local') { dbErr = null; semLocal = true; } }).then(function () { MODO = m; });
   }).then(function () {
-    ajustaModo(); iaBotoes(); persistConfere();
+    ajustaModo(); iaBotoes(); resRender(); persistConfere();
+    if ((RES.on || RES.token) && !GUIA.on) { GUIA.on = true; try { localStorage.setItem('uprx-modo', 'guia'); } catch (e) {} }   /* 0.26b: residente só no passo a passo */
     var id = null; try { id = localStorage.getItem('uprx-aberto'); } catch (e) {}
     if (id && S.sample) return openCase(id, true).then(null, function () { try { localStorage.removeItem('uprx-aberto'); } catch (e) {} });
   }).then(function () {
@@ -4721,13 +5519,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   try { localStorage.removeItem('uprx-triagem'); } catch (e) {}   // o que a tela removida guardava no aparelho
   try { if (window.indexedDB) indexedDB.deleteDatabase('uprx-modelos'); } catch (e) {}   // o modelo que ela baixava (dezenas de MB)
   if (location.hash === '#fratura') avisoFratura();
-  if (location.hash === '#treino') go('treino');
+  if (location.hash === '#treino' && !resAcesso()) go('treino');   /* 0.26b: o Treino não é para o residente */
   abaPronta = true;
   /* botão voltar: volta para a aba anterior (cada aba entrou no histórico em go). O endereço #treino continua abrindo a tela. */
-  window.addEventListener('popstate', function (e) { if (location.hash === '#fratura') avisoFratura(); else go(C.abaDoEndereco(location.hash, e.state), true); });
+  window.addEventListener('popstate', function (e) { if (location.hash === '#fratura') { avisoFratura(); return; } var aba = C.abaDoEndereco(location.hash, e.state); go(aba === 'treino' && resAcesso() ? 'pontos' : aba, true); });
   window.addEventListener('hashchange', function () {
     if (location.hash === '#fratura') { avisoFratura(); return; }
-    if (location.hash === '#treino' && $('work').getAttribute('data-tab') !== 'treino') go('treino', true);
+    if (location.hash === '#treino' && !resAcesso() && $('work').getAttribute('data-tab') !== 'treino') go('treino', true);
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };

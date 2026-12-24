@@ -44,26 +44,44 @@ const anthropicDeMentira = http.createServer((req, res) => {
 await new Promise((ok) => anthropicDeMentira.listen(0, "127.0.0.1", ok));
 
 /* ---------- D1 e KV de mentira ---------- */
-function d1() {
+// ms: atraso de cada ida ao banco, para pedidos ao mesmo tempo se cruzarem como no D1 de verdade.
+// antes: gancho chamado antes de cada ida ao banco, para pôr um pedido inteiro no meio de outro (ver noMeio, nos testes de corrida).
+function d1(ms = 0) {
   const db = new DatabaseSync(":memory:");
   const limpa = (a) => a.map((v) => (v === undefined ? (() => { throw new Error("D1 não aceita undefined"); })() : typeof v === "boolean" ? (() => { throw new Error("D1 de teste: use 0 ou 1"); })() : v));
+  const o = { db, ms, antes: null };
+  const ida = async (sql, args) => { if (o.antes) await o.antes(sql, args); if (o.ms) await new Promise((ok) => setTimeout(ok, o.ms)); };
   class Stmt {
     constructor(sql, args = []) { this.sql = sql; this.args = args; }
     bind(...a) { return new Stmt(this.sql, limpa(a)); }
-    async first(col) { const r = db.prepare(this.sql).get(...this.args); return r ? (col ? r[col] : { ...r }) : null; }
-    async all() { return { success: true, results: db.prepare(this.sql).all(...this.args).map((r) => ({ ...r })) }; }
-    async run() { const i = db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: Number(i.changes) } }; }
+    async first(col) { await ida(this.sql, this.args); const r = db.prepare(this.sql).get(...this.args); return r ? (col ? r[col] : { ...r }) : null; }
+    async all() { await ida(this.sql, this.args); return { success: true, results: db.prepare(this.sql).all(...this.args).map((r) => ({ ...r })) }; }
+    async run() { await ida(this.sql, this.args); const i = db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: Number(i.changes) } }; }
+    noLote() {   // dentro do lote: a consulta devolve as linhas; a gravação, quantas linhas mudou
+      if (/^\s*SELECT\b/i.test(this.sql)) return { success: true, results: db.prepare(this.sql).all(...this.args).map((r) => ({ ...r })), meta: { changes: 0 } };
+      const i = db.prepare(this.sql).run(...this.args);
+      return { success: true, results: [], meta: { changes: Number(i.changes) } };
+    }
   }
-  return { db, prepare: (sql) => new Stmt(sql), batch: async (sts) => { const out = []; for (const s of sts) out.push(await s.run()); return out; } };
+  o.prepare = (sql) => new Stmt(sql);
+  // como no D1, o lote é uma transação só: ou tudo, ou nada, e nenhum outro pedido entra no meio
+  o.batch = async (sts) => {
+    await ida(sts.map((s) => s.sql).join("; "), []);
+    db.exec("BEGIN");
+    try { const out = sts.map((s) => s.noLote()); db.exec("COMMIT"); return out; } catch (e) { db.exec("ROLLBACK"); throw e; }
+  };
+  return o;
 }
+// falhaDel: função que diz se esta exclusão falha (a cota de exclusões do dia do KV grátis acabou)
 function kv() {
   const m = new Map();
-  return {
-    m,
-    async get(k, o) { const v = m.get(k); if (!v) return null; const t = typeof o === "string" ? o : o && o.type; return t === "arrayBuffer" ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : new TextDecoder().decode(v); },
+  const o = {
+    m, falhaDel: null,
+    async get(k, op) { const v = m.get(k); if (!v) return null; const t = typeof op === "string" ? op : op && op.type; return t === "arrayBuffer" ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : new TextDecoder().decode(v); },
     async put(k, v) { m.set(k, new Uint8Array(v instanceof ArrayBuffer ? v : v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))); },
-    async delete(k) { m.delete(k); },
+    async delete(k) { if (o.falhaDel && o.falhaDel(k)) throw new Error("KV de teste: a exclusão falhou"); m.delete(k); },
   };
+  return o;
 }
 
 const base = `http://127.0.0.1:${anthropicDeMentira.address().port}`;
@@ -97,7 +115,8 @@ if (process.argv.includes("--serve")) {
   const confere = (nome, ok, obtido) => { if (!ok) falhas++; console.log((ok ? "ok  " : "FAIL") + " " + nome + " -> " + obtido); };
   const pede = async (rota, corpo, extra = {}) => {
     const metodo = extra.metodo || (corpo === undefined ? "GET" : "POST");
-    const r = await worker.fetch(new Request("https://servidor" + rota, { method: metodo, headers: { "Content-Type": "application/json", Origin: extra.origem || "https://umero-proximal-rx.exemplo.workers.dev" },
+    // extra.ip: a rede de onde o pedido vem (o cabeçalho que a Cloudflare põe); sem ele, todos vêm da mesma rede "local"
+    const r = await worker.fetch(new Request("https://servidor" + rota, { method: metodo, headers: { "Content-Type": "application/json", Origin: extra.origem || "https://umero-proximal-rx.exemplo.workers.dev", ...(extra.ip ? { "CF-Connecting-IP": extra.ip } : {}) },
       body: metodo === "POST" ? JSON.stringify(corpo) : undefined }), extra.env || env);
     return { status: r.status, cors: r.headers.get("Access-Control-Allow-Origin"), json: r.status === 204 ? null : await r.json() };
   };
@@ -380,6 +399,461 @@ if (process.argv.includes("--serve")) {
     la2 = await t("/api/treino/lista", { codigo: "codigo-teste-1" });
     const trocada = la2.json.respostas.find((q) => q.caso === "RBF-0010");
     confere("treino 0.21: linha do banco gravada antes da 0.21 abre como esquema 1 e vai para o histórico quando é trocada", antiga.leitura.esquema === 1 && antiga.leitura.fratura === "nao" && antiga.conferido === true && antiga.historico.length === 0 && trocada.leitura.esquema === 2 && trocada.historico.length === 1 && trocada.historico[0].alterado === "2026-11-30T10:00:00Z" && trocada.historico[0].leitura.lux === "nao", JSON.stringify(trocada.historico));
+  }
+  { /* 0.26: residente com cadastro (nome, senha e ano), resultado confirmado e painel do responsável */
+    const envR = { ...env, DB: d1(), FOTOS: kv() };
+    const t = (rota, corpo, e) => pede(rota, corpo, { env: e || envR });
+    const antesIa = pedidosIa.length;
+    let x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "segredo-1" });
+    confere("residente: nome novo sem 'criar' pede o primeiro acesso", x.status === 404 && x.json.erro === "nao_cadastrado", x.status + " " + x.json.erro);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "segredo-1", criar: true });
+    confere("residente: primeiro acesso sem o ano é recusado", x.status === 400 && x.json.erro === "dados_invalidos", x.json.erro);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "segredo-1", criar: true, ano: "R2" });
+    const tokA = x.json.token, idA = x.json.id;
+    confere("residente: primeiro acesso cria o cadastro e devolve a sessão", x.status === 200 && x.json.novo === true && /^[0-9a-f]{64}$/.test(tokA) && x.json.ano === "R2" && x.json.nome === "Ana Souza" && Number.isInteger(idA), JSON.stringify({ ...x.json, token: "…" }));
+    x = await t("/api/residente/entrar", { nome: "  ána   souza ", senha: "segredo-1" });
+    confere("residente: acento, maiúscula e espaço não criam outro cadastro", x.status === 200 && x.json.novo === false && x.json.id === idA, x.status + " " + x.json.id);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "outra-senha" });
+    confere("residente: senha errada", x.status === 401 && x.json.erro === "senha_errada", x.json.erro);
+    for (const [nome, corpo] of [["nome com número", { nome: "Ana 2", senha: "segredo-1" }], ["senha curta", { nome: "Ana Souza", senha: "12345" }], ["sem senha", { nome: "Ana Souza" }]]) {
+      x = await t("/api/residente/entrar", corpo);
+      confere("residente: " + nome + " é recusado", x.status === 400 && x.json.erro === "dados_invalidos", x.json.erro);
+    }
+    const sessBruta = envR.DB.db.prepare("SELECT token FROM sessoes").all().map((s) => s.token);
+    const resBruto = envR.DB.db.prepare("SELECT hash, sal FROM residentes WHERE id = ?").get(idA);
+    confere("residente: o banco guarda só o resumo da sessão e a senha derivada, nunca o texto", !sessBruta.includes(tokA) && sessBruta.every((s) => /^[0-9a-f]{64}$/.test(s)) && /^[0-9a-f]{64}$/.test(resBruto.hash) && !JSON.stringify(resBruto).includes("segredo"), sessBruta.length + " sessões");
+    x = await t("/api/residente/eu", { token: tokA });
+    confere("residente: confere a sessão guardada no aparelho", x.status === 200 && x.json.nome === "Ana Souza" && x.json.ano === "R2", JSON.stringify(x.json));
+    x = await t("/api/residente/eu", { token: "f".repeat(64) });
+    confere("residente: sessão inventada não entra", x.status === 401 && x.json.erro === "sessao", x.json.erro);
+
+    /* espera depois de 5 senhas erradas (outro residente, para não trancar a Ana) */
+    await t("/api/residente/entrar", { nome: "Bruno Lima", senha: "senha-bruno", criar: true, ano: "R1" });
+    for (let i = 0; i < 5; i++) await t("/api/residente/entrar", { nome: "Bruno Lima", senha: "errada-" + i });
+    x = await t("/api/residente/entrar", { nome: "Bruno Lima", senha: "senha-bruno" });
+    confere("residente: 5 senhas erradas seguidas dão 10 minutos de espera, mesmo com a senha certa depois", x.status === 429 && x.json.erro === "aguarde" && x.json.minutos === 10, x.status + " " + x.json.erro + " " + x.json.minutos);
+    envR.DB.db.prepare("DELETE FROM tentativas").run();
+    x = await t("/api/residente/entrar", { nome: "Bruno Lima", senha: "senha-bruno" });
+    const tokB = x.json.token, idB = x.json.id;
+
+    /* o caso do residente vai ao banco do projeto com a sessão, como dono "r:<número>", com o ano do dia e a leitura de antes da caixa */
+    const casoR = { id: "caso-res-1", codigo: "R-01", criado: "2026-12-24T10:00:00.000Z", alterado: "2026-12-24T10:00:00.000Z", conferido: true, nPontos: 9, nCaixas: 1, mini: null,
+      dados: { app: "umero-proximal-rx", semIdentificacao: true, pontos: {}, achados: { partes: "3", lux: "nao" }, banco: { conduta: "placa" }, paciente: { idade: 71 }, sugestao: "Opções equivalentes", estadoCaixa: "limitrofe",
+        estudo: { nivelLeitor: "R2", segundosAteResultado: 95, certezaDepois: 4, leituraAntes: { conduta: "fixacao", certeza: 3, partes: "3", luxacao: "nao", headSplit: "nao", iaUsada: false, hora: "2026-12-24T10:01:00Z" }, marcacaoDupla: { diferenca: 4.26 } } } };
+    x = await t("/api/casos/salvar", { token: tokA, caso: casoR, imagens: { ap: imagem } });
+    const linha = envR.DB.db.prepare("SELECT dono, residente_id, ano_no_caso, estudo FROM casos WHERE id = 'caso-res-1'").get();
+    const est = JSON.parse(linha.estudo);
+    confere("residente: salva o caso com a sessão; dono r:<número>, ano do dia e leitura de antes guardados à parte", x.status === 200 && linha.dono === "r:" + idA && linha.residente_id === idA && linha.ano_no_caso === "R2" && est.antes.partes === "3" && est.antes.conduta === "fixacao" && est.condutaServico === "placa" && est.dupla === 4.3 && est.segundos === 95, JSON.stringify(linha).slice(0, 160));
+    envR.DB.db.prepare("UPDATE residentes SET ano = 'R3' WHERE id = ?").run(idA);
+    x = await t("/api/casos/salvar", { token: tokA, caso: { ...casoR, alterado: "2026-12-24T11:00:00.000Z", dados: { ...casoR.dados, banco: { conduta: "reversa" } } }, imagens: {} });
+    const linha2 = envR.DB.db.prepare("SELECT ano_no_caso, estudo FROM casos WHERE id = 'caso-res-1'").get();
+    confere("residente: gravar de novo atualiza o estudo e mantém o ano do dia do caso", x.status === 200 && linha2.ano_no_caso === "R2" && JSON.parse(linha2.estudo).condutaServico === "reversa", JSON.stringify(linha2).slice(0, 120));
+    envR.DB.db.prepare("UPDATE residentes SET ano = 'R2' WHERE id = ?").run(idA);
+    x = await t("/api/casos/listar", { token: tokA });
+    const cr = x.json.casos[0];
+    confere("residente: lista só os próprios casos, com a leitura de antes e sem resultado ainda", x.status === 200 && x.json.casos.length === 1 && cr.id === "caso-res-1" && cr.estudo.antes.partes === "3" && cr.desfecho === null && cr.residente === null, JSON.stringify(cr).slice(0, 140));
+    x = await t("/api/casos/listar", { token: tokB });
+    confere("residente: outro residente não vê o caso", x.json.casos.length === 0, x.json.casos.length);
+    x = await t("/api/casos/listar", { codigo: "codigo-teste-1" });
+    confere("residente: médico com código não vê o caso do residente", x.json.casos.every((c) => c.id !== "caso-res-1"), x.json.casos.length);
+    x = await t("/api/casos/listar", { codigo: "admin-teste-9" });
+    confere("residente: o administrador vê o caso com o nome do residente", x.json.casos.some((c) => c.id === "caso-res-1" && c.residente === "Ana Souza"), JSON.stringify(x.json.casos.map((c) => c.residente)));
+    x = await t("/api/casos/abrir", { token: tokB, id: "caso-res-1" });
+    confere("residente: outro residente não abre o caso", x.status === 404, x.status);
+    x = await t("/api/casos/salvar", { token: tokB, caso: { ...casoR, codigo: "invasao" }, imagens: {} });
+    confere("residente: outro residente não sobrescreve o caso", x.status === 403 && x.json.erro === "proibido", x.json.erro);
+    for (const [rota, corpo] of [["/api/sugestao", { token: tokA, vista: "ap", etapa: 1, semIdentificacao: true, imagem }], ["/api/treino/lista", { token: tokA }], ["/api/painel/dados", { token: tokA }], ["/api/entrar", { token: tokA }]]) {
+      x = await t(rota, corpo);
+      confere("residente: " + rota + " não existe para a sessão de residente", x.status === 404 && x.json.erro === "nao_encontrado", x.status + " " + x.json.erro);
+    }
+    confere("residente: a IA não foi chamada por residente", pedidosIa.length === antesIa, pedidosIa.length - antesIa);
+
+    /* resultado confirmado */
+    x = await t("/api/residente/desfecho", { token: tokA, id: "caso-res-1", desfecho: { partes: "3", luxacao: "nao", conduta: "placa" } });
+    confere("resultado: sem dizer como foi confirmado é recusado", x.status === 400 && x.json.erro === "falta_fonte", x.json.erro);
+    x = await t("/api/residente/desfecho", { token: tokA, id: "caso-res-1", desfecho: { fonte: "tc" } });
+    confere("resultado: sem partes, luxação nem conduta é recusado", x.status === 400 && x.json.erro === "dados_invalidos", x.json.erro);
+    x = await t("/api/residente/desfecho", { token: tokB, id: "caso-res-1", desfecho: { partes: "3", fonte: "tc" } });
+    confere("resultado: outro residente não marca o caso", x.status === 404, x.status);
+    x = await t("/api/residente/desfecho", { token: tokA, id: "caso-res-1", desfecho: { partes: 3, luxacao: "nao", conduta: "placa", fonte: "tc", viuApp: "nao", lixo: "x" } });
+    confere("resultado: o residente marca partes, luxação, conduta feita e como foi confirmado", x.status === 200 && x.json.desfecho.partes === "3" && x.json.desfecho.fonte === "tc" && !("lixo" in x.json.desfecho), JSON.stringify(x.json));
+    x = await t("/api/casos/listar", { token: tokA });
+    confere("resultado: aparece na lista do residente, com quem marcou", x.json.casos[0].desfecho.conduta === "placa" && x.json.casos[0].desfechoQuem === "residente" && typeof x.json.casos[0].desfechoEm === "string", JSON.stringify(x.json.casos[0].desfecho));
+    x = await t("/api/residente/desfecho", { token: tokA, id: "caso-res-1", desfecho: { partes: "4", luxacao: "nao", conduta: "placa", fonte: "tc", viuApp: "nao" } });
+    let reg = envR.DB.db.prepare("SELECT quem, acao, n FROM registro").all();
+    let trocas = envR.DB.db.prepare("SELECT desfecho_trocas FROM casos WHERE id = 'caso-res-1'").get().desfecho_trocas;
+    confere("resultado: trocar um resultado já marcado fica contado e no registro", x.status === 200 && trocas === 1 && reg.some((g) => g.acao === "trocar_resultado" && g.n === "caso-res-1" && g.quem === "r:" + idA + " Ana Souza"), trocas + " | " + JSON.stringify(reg));
+    confere("resultado 0.26b: a resposta diz quem marcou", x.json.desfechoQuem === "residente", JSON.stringify(x.json));
+
+    /* painel do responsável */
+    x = await t("/api/painel/dados", { codigo: "codigo-teste-1" });
+    confere("painel: médico sem código de administrador não abre", x.status === 404, x.status);
+    x = await t("/api/painel/dados", { codigo: "admin-teste-9" });
+    const pr = x.json.residentes, pc = x.json.casos;
+    confere("painel: o administrador recebe residentes e casos com a leitura e o resultado", x.status === 200 && pr.length === 2 && pc.length === 1 && pc[0].residente_id === idA && pc[0].estudo.antes.partes === "3" && pc[0].desfecho.partes === "4" && pc[0].desfecho_trocas === 1 && pc[0].ano_no_caso === "R2", JSON.stringify(pc[0]).slice(0, 160));
+    confere("painel: sem senha, sal, código de troca nem sessão", !/hash|"sal"|troca"|token/.test(JSON.stringify(pr)), Object.keys(pr[0]).join(","));
+    reg = envR.DB.db.prepare("SELECT acao, quem FROM registro").all();
+    confere("painel: abrir o painel fica no registro", reg.some((g) => g.acao === "abrir_painel" && g.quem === "chefe"), JSON.stringify(reg));
+    x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-res-1", desfecho: { partes: "3", luxacao: "nao", conduta: "placa", fonte: "dois_staff", viuApp: "sim" } });
+    const dq = envR.DB.db.prepare("SELECT desfecho, desfecho_quem FROM casos WHERE id = 'caso-res-1'").get();
+    confere("painel: o responsável corrige o resultado, e a linha diz quem marcou", x.status === 200 && dq.desfecho_quem === "responsavel" && JSON.parse(dq.desfecho).fonte === "dois_staff", JSON.stringify(dq));
+    x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-ana-1", desfecho: { partes: "3", fonte: "tc" } });
+    confere("painel: caso que não é de residente não recebe resultado pelo painel", x.status === 404, x.status);
+
+    /* zerar a senha: o código de troca, de uso único */
+    x = await t("/api/painel/zerar", { codigo: "admin-teste-9", residente: idA });
+    const troca = x.json.codigo_troca;
+    confere("zerar: devolve o código de troca XXXX-XXXX e a validade", x.status === 200 && /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(troca) && x.json.horas === 72, troca);
+    x = await t("/api/residente/eu", { token: tokA });
+    confere("zerar: as sessões abertas do residente caem", x.status === 401, x.status);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "segredo-1" });
+    confere("zerar: a senha antiga não entra mais", x.status === 404 && x.json.erro === "senha_zerada", x.json.erro);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "nova-senha", criar: true, codigo_troca: "AAAA-AAAA" });
+    confere("zerar: código de troca errado é recusado", x.status === 403 && x.json.erro === "codigo_troca", x.json.erro);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "nova-senha", criar: true, codigo_troca: troca.toLowerCase().replace("-", " ") });
+    const tokA2 = x.json.token;
+    confere("zerar: com o código certo, a senha nova entra e o ano fica o do cadastro", x.status === 200 && x.json.ano === "R2" && x.json.id === idA, x.status + " " + x.json.ano);
+    x = await t("/api/residente/entrar", { nome: "Ana Souza", senha: "outra-nova", criar: true, codigo_troca: troca });
+    confere("zerar: o código de troca vale uma vez só (depois de usado, o nome já tem senha: 'primeiro acesso' cai em nome_em_uso)", x.status === 409 && x.json.erro === "nome_em_uso", x.status + " " + x.json.erro);
+    x = await t("/api/casos/listar", { token: tokA2 });
+    confere("zerar: os casos continuam do residente depois da senha nova", x.json.casos.length === 1, x.json.casos.length);
+
+    /* tetos do dia */
+    const dia = new Date().toISOString().slice(0, 10);
+    envR.DB.db.prepare("INSERT INTO limites (chave, dia, n) VALUES (?, ?, 40)").run("casos:r" + idB, dia);
+    x = await t("/api/casos/salvar", { token: tokB, caso: { ...casoR, id: "caso-res-2" }, imagens: { ap: imagem } });
+    confere("tetos: o 41º caso novo do dia do mesmo residente é recusado", x.status === 429 && x.json.erro === "limite_casos" && !envR.DB.db.prepare("SELECT 1 FROM casos WHERE id = 'caso-res-2'").get(), x.status + " " + x.json.erro);
+
+    /* 0.26b: o resultado do responsável prevalece; a leitura de antes travada não muda; o ano muda pelo painel */
+    x = await t("/api/residente/desfecho", { token: tokA2, id: "caso-res-1", desfecho: { partes: "2", fonte: "tc" } });
+    confere("0.26b resultado: o residente não troca o resultado que o responsável marcou", x.status === 409 && x.json.erro === "corrigido_pelo_responsavel", x.status + " " + x.json.erro);
+    x = await t("/api/residente/desfecho", { token: tokA2, id: "caso-res-1", desfecho: null });
+    confere("0.26b resultado: nem apaga", x.status === 409 && x.json.erro === "corrigido_pelo_responsavel" && envR.DB.db.prepare("SELECT desfecho_quem FROM casos WHERE id = 'caso-res-1'").get().desfecho_quem === "responsavel", x.status + " " + x.json.erro);
+    x = await t("/api/casos/listar", { token: tokA2 });
+    confere("0.26b resultado: o residente vê que o resultado é do responsável", x.json.casos[0].desfechoQuem === "responsavel" && x.json.casos[0].desfecho.fonte === "dois_staff", JSON.stringify(x.json.casos[0].desfecho));
+    const antesEm0 = envR.DB.db.prepare("SELECT antes_em FROM casos WHERE id = 'caso-res-1'").get().antes_em;
+    x = await t("/api/casos/salvar", { token: tokA2, caso: { ...casoR, alterado: "2026-12-24T12:00:00.000Z", dados: { ...casoR.dados, estudo: { ...casoR.dados.estudo, leituraAntes: { ...casoR.dados.estudo.leituraAntes, partes: "4", conduta: "reversa" } } } }, imagens: {} });
+    const ln3 = envR.DB.db.prepare("SELECT estudo, dados, antes_em FROM casos WHERE id = 'caso-res-1'").get();
+    reg = envR.DB.db.prepare("SELECT acao, n FROM registro").all();
+    confere("0.26b leitura: depois de travada, vale a primeira (na coluna e nos dados); a tentativa de troca fica no registro; a hora da trava não muda",
+      x.status === 200 && JSON.parse(ln3.estudo).antes.partes === "3" && JSON.parse(ln3.dados).estudo.leituraAntes.conduta === "fixacao" && reg.some((g) => g.acao === "tentou_trocar_leitura" && g.n === "caso-res-1") && typeof antesEm0 === "string" && ln3.antes_em === antesEm0, JSON.parse(ln3.estudo).antes.partes + " " + ln3.antes_em);
+    x = await t("/api/painel/ano", { codigo: "admin-teste-9", residente: idA, ano: "R9" });
+    confere("0.26b ano: ano fora da lista é recusado", x.status === 400 && x.json.erro === "dados_invalidos", x.json.erro);
+    x = await t("/api/painel/ano", { codigo: "admin-teste-9", residente: idA, ano: "R3" });
+    let pd = await t("/api/painel/dados", { codigo: "admin-teste-9" });
+    reg = envR.DB.db.prepare("SELECT acao, n FROM registro").all();
+    confere("0.26b ano: o responsável troca o ano; o caso antigo fica com o ano do dia do caso", x.status === 200 && pd.json.residentes.find((q) => q.id === idA).ano === "R3" && pd.json.casos.find((c) => c.id === "caso-res-1").ano_no_caso === "R2" && reg.some((g) => g.acao === "trocar_ano"), JSON.stringify(pd.json.residentes.map((q) => q.ano)));
+    x = await t("/api/painel/ano", { codigo: "codigo-teste-1", residente: idA, ano: "R1" });
+    confere("0.26b ano: médico sem código de administrador não troca", x.status === 404, x.status);
+    confere("0.26b painel: avisa que o código de administrador é curto (menos de 20 sinais)", pd.json.avisos && pd.json.avisos.codigoAdminCurto === true && typeof pd.json.casos[0].antes_em === "string", JSON.stringify(pd.json.avisos));
+
+    /* 0.26b: senha fraca e nome repetido no primeiro acesso */
+    for (const [nome, senha] of [["sequência comum", "12345678"], ["o próprio nome", "Dora Reis"], ["7 caracteres", "abc12x7"], ["um caractere repetido", "aaaaaaaa"]]) {
+      x = await t("/api/residente/entrar", { nome: "Dora Reis", senha, criar: true, ano: "R1" });
+      confere("0.26b senha: " + nome + " é recusada como fraca no cadastro", x.status === 400 && x.json.erro === "senha_fraca", x.status + " " + x.json.erro);
+    }
+    confere("0.26b senha: a senha fraca não cria o cadastro", !envR.DB.db.prepare("SELECT 1 FROM residentes WHERE nome = 'Dora Reis'").get(), "");
+    const tent0 = envR.DB.db.prepare("SELECT COUNT(*) AS n FROM tentativas").get().n;
+    x = await t("/api/residente/entrar", { nome: "Bruno Lima", senha: "qualquer-uma", criar: true, ano: "R2" });
+    confere("0.26b homônimo: 'primeiro acesso' com nome que já tem senha diz nome_em_uso, sem conferir a senha nem contar tentativa", x.status === 409 && x.json.erro === "nome_em_uso" && envR.DB.db.prepare("SELECT COUNT(*) AS n FROM tentativas").get().n === tent0, x.status + " " + x.json.erro);
+
+    /* 0.26b: caso sem a leitura travada não recebe resultado e sai de vez quando apagado */
+    x = await t("/api/residente/entrar", { nome: "Carlos Melo", senha: "senha-carlos", criar: true, ano: "R1" });
+    const tokC = x.json.token, idC = x.json.id;
+    const casoC = { ...casoR, id: "caso-sem-leitura", codigo: "C-01", dados: { ...casoR.dados, estudo: { nivelLeitor: "R1" } } };
+    x = await t("/api/casos/salvar", { token: tokC, caso: casoC, imagens: { ap: imagem } });
+    const salvouC = x.status === 200;
+    x = await t("/api/residente/desfecho", { token: tokC, id: "caso-sem-leitura", desfecho: { partes: "2", fonte: "tc" } });
+    const y1 = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-sem-leitura", desfecho: { partes: "2", fonte: "tc" } });
+    confere("0.26b resultado: sem a leitura de antes travada, nem o residente nem o responsável marcam o resultado", salvouC && x.status === 409 && x.json.erro === "sem_leitura" && y1.status === 409 && y1.json.erro === "sem_leitura", x.json.erro + " " + y1.json.erro);
+    envR.DB.db.prepare("UPDATE casos SET desfecho = ? WHERE id = 'caso-sem-leitura'").run(JSON.stringify({ partes: "2", fonte: "tc" }));   // dado antigo, de antes da regra
+    x = await t("/api/casos/listar", { token: tokC });
+    const y2 = await t("/api/casos/abrir", { token: tokC, id: "caso-sem-leitura" });
+    confere("0.26b resultado: o residente não vê resultado de caso sem a leitura dele (lista e abrir)", x.json.casos[0].desfecho === null && y2.json.caso.desfecho === null, JSON.stringify(x.json.casos[0].desfecho));
+    const dia0 = new Date().toISOString().slice(0, 10);
+    const nCasosC = () => (envR.DB.db.prepare("SELECT n FROM limites WHERE chave = ? AND dia = ?").get("casos:r" + idC, dia0) || {}).n || 0;
+    const nAntes = nCasosC();
+    envR.DB.db.prepare("INSERT INTO limites (chave, dia, n) VALUES (?, ?, 160) ON CONFLICT (chave, dia) DO UPDATE SET n = 160").run("fotos:r" + idC, dia0);
+    x = await t("/api/casos/salvar", { token: tokC, caso: { ...casoC, id: "caso-foto-demais" }, imagens: { ap: imagem } });
+    confere("0.26b tetos: passou do teto de imagens do dia, o caso novo é recusado e não gasta o teto de casos", x.status === 429 && x.json.erro === "limite_fotos" && nCasosC() === nAntes && !envR.DB.db.prepare("SELECT 1 FROM casos WHERE id = 'caso-foto-demais'").get(), x.status + " " + x.json.erro + " " + nCasosC() + "/" + nAntes);
+    x = await t("/api/casos/apagar", { token: tokC, id: "caso-sem-leitura" });
+    reg = envR.DB.db.prepare("SELECT acao, n FROM registro").all();
+    confere("0.26b apagar: caso de residente sem a leitura travada sai de vez, e fica no registro", x.status === 200 && x.json.retirado !== true && !envR.DB.db.prepare("SELECT 1 FROM casos WHERE id = 'caso-sem-leitura'").get() && ![...envR.FOTOS.m.keys()].some((k) => k.startsWith("img/caso-sem-leitura/")) && reg.some((g) => g.acao === "apagar_caso_com_resultado" && g.n === "caso-sem-leitura"), JSON.stringify(reg.slice(-1)));
+
+    /* 0.26b: caso com a leitura travada não sai do estudo: é retirado da lista do residente */
+    x = await t("/api/casos/apagar", { token: tokA2, id: "caso-res-1" });
+    const rt = envR.DB.db.prepare("SELECT apagado_em, apagado_por, imagens, dados, mini, estudo, desfecho FROM casos WHERE id = 'caso-res-1'").get();
+    reg = envR.DB.db.prepare("SELECT quem, acao, n FROM registro").all();
+    confere("0.26b retirar: apagar o caso travado tira as imagens e os dados, guarda a leitura e o resultado, e fica no registro",
+      x.status === 200 && x.json.retirado === true && rt && typeof rt.apagado_em === "string" && rt.apagado_por === "residente" && rt.imagens === "{}" && rt.dados === "{}" && rt.mini === null && JSON.parse(rt.estudo).antes.partes === "3" && JSON.parse(rt.desfecho).partes === "3"
+      && ![...envR.FOTOS.m.keys()].some((k) => k.startsWith("img/caso-res-1/")) && reg.some((g) => g.acao === "retirar_caso" && g.n === "caso-res-1" && g.quem === "r:" + idA + " Ana Souza"), JSON.stringify(rt).slice(0, 140));
+    x = await t("/api/casos/listar", { token: tokA2 });
+    confere("0.26b retirar: sai da lista do residente, que diz quantos foram retirados", x.json.casos.length === 0 && x.json.retirados === 1, x.json.casos.length + " " + x.json.retirados);
+    x = await t("/api/casos/salvar", { token: tokA2, caso: casoR, imagens: { ap: imagem } });
+    confere("0.26b retirar: a fila do aparelho não faz o caso voltar", x.status === 409 && x.json.erro === "retirado", x.status + " " + x.json.erro);
+    x = await t("/api/casos/abrir", { token: tokA2, id: "caso-res-1" });
+    const y3 = await t("/api/residente/desfecho", { token: tokA2, id: "caso-res-1", desfecho: { partes: "3", fonte: "tc" } });
+    confere("0.26b retirar: o residente não abre nem marca o caso retirado", x.status === 404 && y3.status === 404, x.status + " " + y3.status);
+    pd = await t("/api/painel/dados", { codigo: "admin-teste-9" });
+    const pcR = pd.json.casos.find((c) => c.id === "caso-res-1");
+    x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-res-1", desfecho: { partes: "3", luxacao: "nao", conduta: "placa", fonte: "tc", viuApp: "nao" } });
+    confere("0.26b retirar: o caso continua no painel, marcado como retirado, e o responsável ainda marca o resultado", pcR && typeof pcR.retirado_em === "string" && pcR.retirado_por === "residente" && pcR.estudo.antes.partes === "3" && x.status === 200 && x.json.desfechoQuem === "responsavel", JSON.stringify(pcR || {}).slice(0, 140));
+    x = await t("/api/residente/sair", { token: tokA2 });
+    const depois = await t("/api/residente/eu", { token: tokA2 });
+    confere("sair: encerra a sessão deste aparelho", x.status === 200 && depois.status === 401, depois.status);
+
+    /* 0.26b: apagar o residente (pedido de exclusão da conta) */
+    x = await t("/api/painel/apagar_residente", { codigo: "admin-teste-9", residente: idA });
+    confere("0.26b apagar o residente: sem a confirmação explícita é recusado", x.status === 400 && x.json.erro === "dados_invalidos" && envR.DB.db.prepare("SELECT 1 FROM residentes WHERE id = ?").get(idA), x.json.erro);
+    x = await t("/api/painel/apagar_residente", { codigo: "codigo-teste-1", residente: idA, confirmar: true });
+    confere("0.26b apagar o residente: médico sem código de administrador não apaga", x.status === 404, x.status);
+    x = await t("/api/painel/apagar_residente", { codigo: "admin-teste-9", residente: idA, confirmar: true });
+    const regA = envR.DB.db.prepare("SELECT quem FROM registro").all().map((g) => g.quem);
+    confere("0.26b apagar o residente: saem o cadastro, as sessões e os casos (também o retirado); no registro, o nome vira só o número",
+      x.status === 200 && x.json.casos === 1 && !envR.DB.db.prepare("SELECT 1 FROM residentes WHERE id = ?").get(idA) && !envR.DB.db.prepare("SELECT 1 FROM sessoes WHERE residente_id = ?").get(idA)
+      && !envR.DB.db.prepare("SELECT 1 FROM casos WHERE residente_id = ? OR dono = ?").get(idA, "r:" + idA) && !regA.some((q) => /Ana Souza/.test(q)) && regA.includes("r:" + idA + " (excluído)"), JSON.stringify(regA.filter((q) => q.startsWith("r:"))));
+    x = await t("/api/painel/dados", { codigo: "admin-teste-9" });
+    confere("0.26b apagar o residente: o painel não mostra mais o residente nem os casos dele", x.json.residentes.every((q) => q.id !== idA) && x.json.casos.every((c) => c.residente_id !== idA), x.json.residentes.length);
+
+    /* o código de acesso errado (janela de 10 minutos por rede) está mais abaixo, no bloco da revisão de segurança */
+
+    /* servidor sem nenhum código configurado: o residente entra mesmo assim; o código, não */
+    const envS = { ...env, CODIGOS: "", CODIGO_ADMIN: "", DB: d1(), FOTOS: kv() };
+    x = await t("/api/residente/entrar", { nome: "Carla Dias", senha: "senha-carla", criar: true, ano: "R3" }, envS);
+    const y = await t("/api/casos/listar", { token: x.json.token }, envS);
+    const z = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, envS);
+    confere("sem códigos no servidor: o residente usa o banco; o pedido com código continua indisponível", x.status === 200 && y.status === 200 && z.status === 503, `${x.status} ${y.status} ${z.status}`);
+
+    /* banco publicado antes da 0.26: a tabela casos ganha as colunas novas sem perder o que tinha */
+    const envV = { ...env, DB: d1(), FOTOS: kv() };
+    envV.DB.db.exec("CREATE TABLE casos (id TEXT PRIMARY KEY, dono TEXT NOT NULL, codigo TEXT, criado TEXT, alterado TEXT, exportado TEXT, conferido INTEGER NOT NULL DEFAULT 0, vistas TEXT NOT NULL DEFAULT '[]', n_pontos INTEGER NOT NULL DEFAULT 0, n_caixas INTEGER NOT NULL DEFAULT 0, mini TEXT, dados TEXT NOT NULL, imagens TEXT NOT NULL DEFAULT '{}')");
+    envV.DB.db.prepare("INSERT INTO casos (id, dono, criado, alterado, dados) VALUES ('velho-1', 'ana', '2026-12-01', '2026-12-01', '{}')").run();
+    x = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, envV);
+    const colsV = envV.DB.db.prepare("PRAGMA table_info(casos)").all().map((c) => c.name);
+    confere("banco antigo: ganha as colunas dos residentes e o caso antigo continua na lista", x.status === 200 && x.json.casos.length === 1 && x.json.casos[0].estudo === null && ["residente_id", "ano_no_caso", "estudo", "desfecho", "desfecho_em", "desfecho_quem", "desfecho_trocas"].every((c) => colsV.includes(c)), colsV.slice(-7).join(","));
+  }
+  { /* 0.26b, revisão de segurança do servidor: código de acesso por janela, ordem KV -> banco, corridas no resultado e no salvar, tetos em tamanho */
+    const t = (rota, corpo, e, ip) => pede(rota, corpo, { env: e, ip });
+    const novoEnv = (ms) => ({ ...env, DB: d1(ms), FOTOS: kv() });
+    const conta = (lista) => lista.reduce((o, s) => ({ ...o, [s]: (o[s] || 0) + 1 }), {});
+    // relógio de mentira, só para as janelas do código de acesso (o servidor lê a hora em Date.now())
+    const agoraDeVerdade = Date.now;
+    let relogio = null;
+    Date.now = () => (relogio == null ? agoraDeVerdade.call(Date) : relogio);
+    try {
+      const J0 = Date.parse("2026-12-24T13:00:00Z"), MIN = 60000, HOSPITAL = "200.20.20.20";   // 13:00 é começo de janela de 10 minutos
+      let e = novoEnv();
+      relogio = J0 + 2.5 * MIN;
+      const dez = [];
+      for (let i = 0; i < 10; i++) dez.push((await t("/api/casos/listar", { codigo: "codigo-errado-" + i }, e, HOSPITAL)).status);
+      let x = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, HOSPITAL);
+      let y = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, "177.1.1.1");
+      confere("seg código: 10 códigos errados na janela e a rede espera até a janela acabar (faltam 8 minutos), mesmo com o código certo; outra rede não espera",
+        dez.every((s) => s === 401) && x.status === 429 && x.json.erro === "aguarde" && x.json.minutos === 8 && y.status === 200, JSON.stringify(conta(dez)) + " | " + x.status + " " + x.json.erro + " " + x.json.minutos + " | outra rede " + y.status);
+      relogio = J0 + 10 * MIN + 1000;
+      x = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, HOSPITAL);
+      y = await t("/api/casos/listar", { codigo: "codigo-errado-0" }, e, HOSPITAL);
+      const z = await t("/api/painel/dados", { codigo: "admin-teste-9" }, e, HOSPITAL);
+      confere("seg código: a espera acaba com a janela e não dobra: na janela seguinte o código certo entra, e um erro novo é só um erro", x.status === 200 && y.status === 401 && z.status === 200, x.status + " " + y.status + " " + z.status);
+
+      e = novoEnv();
+      for (let i = 0; i < 9; i++) await t("/api/casos/listar", { codigo: "codigo-errado-" + i }, e, HOSPITAL);
+      x = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, HOSPITAL);
+      y = await t("/api/casos/listar", { codigo: "codigo-teste-2" }, e, HOSPITAL);
+      const erros9 = e.DB.db.prepare("SELECT falhas FROM tentativas").all().map((l) => l.falhas).join();
+      const decimo = await t("/api/casos/listar", { codigo: "codigo-errado-9" }, e, HOSPITAL);
+      const depois = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, HOSPITAL);
+      confere("seg código: um acerto não apaga os erros dos outros (9 erros e 2 acertos: a conta fica em 9; o 10º erro fecha a janela)",
+        x.status === 200 && y.status === 200 && erros9 === "9" && decimo.status === 401 && depois.status === 429, x.status + " " + y.status + " | conta " + erros9 + " | " + decimo.status + " " + depois.status);
+
+      // pedidos ao mesmo tempo, com o banco a 2 ms por ida: a conta é feita antes de o código ser conferido
+      e = novoEnv(2);
+      let rs = await Promise.all(Array.from({ length: 100 }, (_, i) => t("/api/entrar", { codigo: "codigo-errado-" + i }, e, HOSPITAL)));
+      let st = conta(rs.map((r) => r.status));
+      confere("seg código: 100 códigos errados ao mesmo tempo, da mesma rede: só 10 são conferidos, os outros 90 esperam", st[401] === 10 && st[429] === 90, JSON.stringify(st));
+      e = novoEnv(2);
+      rs = await Promise.all(Array.from({ length: 8 }, (_, i) => t("/api/entrar", { codigo: i % 2 ? "codigo-teste-1" : "codigo-teste-2" }, e, HOSPITAL)));
+      st = conta(rs.map((r) => r.status));
+      const sobra = e.DB.db.prepare("SELECT falhas FROM tentativas").all().map((l) => l.falhas).join();
+      confere("seg código: 8 pedidos com código certo ao mesmo tempo entram todos, e cada um desfaz a sua reserva (a conta volta a zero)", st[200] === 8 && sobra === "0", JSON.stringify(st) + " | conta " + sobra);
+
+      // aparelho esquecido com código revogado, reenviando como a fila do app (15 s, dobrando até 5 minutos), das 20h às 7h
+      e = novoEnv();
+      const T0 = Date.parse("2026-12-24T23:00:00Z");
+      const noite = [];
+      relogio = T0;
+      for (let n = 1; relogio < T0 + 11 * 60 * MIN; n++) {
+        noite.push((await t("/api/casos/listar", { codigo: "codigo-errado-0" }, e, HOSPITAL)).status);
+        relogio += Math.min(5 * MIN, 15000 * 2 ** (n - 1));
+      }
+      relogio = T0 + 11 * 60 * MIN;
+      x = await t("/api/casos/listar", { codigo: "codigo-teste-1" }, e, HOSPITAL);
+      y = await t("/api/painel/dados", { codigo: "admin-teste-9" }, e, HOSPITAL);
+      confere("seg código: um aparelho esquecido com código revogado, reenviando a noite inteira, não tranca a rede: de manhã a médica e o responsável entram",
+        noite.length > 100 && noite.every((s) => s === 401) && x.status === 200 && y.status === 200, noite.length + " pedidos " + JSON.stringify(conta(noite)) + " | 7h: " + x.status + " " + y.status);
+      relogio = null;
+
+      /* ---- residentes para os testes seguintes ---- */
+      e = novoEnv();
+      const banco = e.DB.db, ADM = "admin-teste-9";
+      const entra = async (nome) => (await t("/api/residente/entrar", { nome, senha: "segredo-1", criar: true, ano: "R2" }, e)).json;
+      let nFoto = 0;
+      const foto = () => "/9j/" + ("A" + String(++nFoto).padStart(3, "0")).repeat(500);   // um JPEG de mentira diferente a cada chamada (2.004 sinais)
+      const leituraDe = (partes) => ({ conduta: "fixacao", certeza: 3, partes, luxacao: "nao", headSplit: "nao", iaUsada: false, hora: "2026-12-24T10:01:00Z" });
+      // caso de residente; "partes" é a leitura de antes já travada (sem ela, o caso ainda não entrou no estudo)
+      const casoDe = (id, partes, extra = {}) => ({ id, codigo: id.slice(0, 20), criado: "2026-12-24T10:00:00.000Z", alterado: "2026-12-24T10:00:00.000Z", conferido: true, nPontos: 9, nCaixas: 1, mini: null,
+        dados: { app: "umero-proximal-rx", semIdentificacao: true, pontos: {}, achados: { partes: "3", lux: "nao" }, banco: { conduta: "placa" }, paciente: { idade: 71 },
+          estudo: partes ? { nivelLeitor: "R2", segundosAteResultado: 95, leituraAntes: leituraDe(partes) } : { nivelLeitor: "R2" }, ...extra } });
+      const salva = (tok, caso, imagens = {}) => t("/api/casos/salvar", { token: tok, caso, imagens }, e);
+      const linha = (id) => banco.prepare("SELECT * FROM casos WHERE id = ?").get(id);
+      const noKv = (id) => [...e.FOTOS.m.keys()].filter((k) => k.startsWith("img/" + id + "/")).length;
+      const acoes = (id) => banco.prepare("SELECT acao FROM registro WHERE n = ? ORDER BY id").all(id).map((g) => g.acao).join();
+      // o que ficou na linha do caso; null quando a linha ou o campo não existe (uma regressão aparece como FAIL, não como erro do teste)
+      const lj = (v) => { try { return JSON.parse(v) || {}; } catch { return {}; } };
+      const travada = (l) => (lj(l && l.estudo).antes || {}).partes || null;                       // a leitura de antes na coluna estudo
+      const travadaNosDados = (l) => ((lj(l && l.dados).estudo || {}).leituraAntes || {}).partes || null;   // e dentro dos dados
+      const achado = (l) => (lj(l && l.dados).achados || {}).partes || null;
+      const resultado = (l) => lj(l && l.desfecho).partes || null;
+      const campo = (l, c) => (l ? l[c] : undefined);
+      // corrida de propósito: logo antes da 1ª ida ao banco de "pedido" que casar com "quando", "outro" roda inteiro (o pedido que chega no meio)
+      const noMeio = async (quando, outro, pedido) => {
+        let meio = null, entrou = false;
+        e.DB.antes = async (sql, args) => { if (!entrou && quando(sql, args)) { entrou = true; meio = await outro(); } };
+        try { return [await pedido(), meio, entrou]; } finally { e.DB.antes = null; }
+      };
+
+      /* ---- SERVIDOR-02: as imagens saem do KV antes de o banco mudar; se o KV falha no meio, repetir funciona ---- */
+      const eva = await entra("Eva Prado");
+      for (const id of ["seg-e1", "seg-e2"]) await salva(eva.token, casoDe(id, "3"), { ap: foto(), pf: foto() });
+      let exclusoes = 0;
+      e.FOTOS.falhaDel = () => ++exclusoes >= 2;   // o KV aceita uma exclusão e passa a falhar
+      x = await t("/api/painel/apagar_residente", { codigo: ADM, residente: eva.id, confirmar: true }, e);
+      let ficou = banco.prepare("SELECT (SELECT COUNT(*) FROM residentes WHERE id = ?1) AS res, (SELECT COUNT(*) FROM casos WHERE residente_id = ?1) AS casos, (SELECT COUNT(*) FROM sessoes WHERE residente_id = ?1) AS sess, (SELECT COUNT(*) FROM registro WHERE acao = 'apagar_residente') AS reg").get(eva.id);
+      confere("seg apagar o residente: o KV falha no meio -> erro, e o banco fica como estava (cadastro, casos e sessão), sem nada no registro", x.status === 500 && ficou.res === 1 && ficou.casos === 2 && ficou.sess === 1 && ficou.reg === 0, x.status + " " + JSON.stringify(ficou));
+      e.FOTOS.falhaDel = null;
+      x = await t("/api/painel/apagar_residente", { codigo: ADM, residente: eva.id, confirmar: true }, e);
+      ficou = banco.prepare("SELECT (SELECT COUNT(*) FROM residentes WHERE id = ?1) AS res, (SELECT COUNT(*) FROM casos WHERE residente_id = ?1) AS casos, (SELECT COUNT(*) FROM sessoes WHERE residente_id = ?1) AS sess, (SELECT COUNT(*) FROM registro WHERE acao = 'apagar_residente') AS reg").get(eva.id);
+      confere("seg apagar o residente: a nova tentativa termina o serviço: nada no banco, nenhuma imagem no KV, e a exclusão no registro", x.status === 200 && x.json.casos === 2 && ficou.res === 0 && ficou.casos === 0 && ficou.sess === 0 && ficou.reg === 1 && noKv("seg-e1") + noKv("seg-e2") === 0, x.status + " " + JSON.stringify(ficou) + " | KV " + (noKv("seg-e1") + noKv("seg-e2")));
+
+      const fabio = await entra("Fabio Lima");
+      await salva(fabio.token, casoDe("seg-f1", "3"), { ap: foto(), pf: foto() });
+      await salva(fabio.token, casoDe("seg-f2", null), { ap: foto() });
+      e.FOTOS.falhaDel = () => true;
+      x = await t("/api/casos/apagar", { token: fabio.token, id: "seg-f1" }, e);
+      y = await t("/api/casos/apagar", { token: fabio.token, id: "seg-f2" }, e);
+      let l1 = linha("seg-f1"), l2 = linha("seg-f2");
+      confere("seg retirar e apagar caso: com o KV falhando -> erro, e os casos ficam como estavam (não retirado, não apagado, com as imagens), sem registro",
+        x.status === 500 && y.status === 500 && l1 && l1.apagado_em === null && l1.dados.length > 2 && noKv("seg-f1") === 2 && l2 && noKv("seg-f2") === 1 && acoes("seg-f1") === "" && acoes("seg-f2") === "", x.status + " " + y.status + " | KV " + noKv("seg-f1") + "+" + noKv("seg-f2") + " | registro '" + acoes("seg-f1") + acoes("seg-f2") + "'");
+      e.FOTOS.falhaDel = null;
+      x = await t("/api/casos/apagar", { token: fabio.token, id: "seg-f1" }, e);
+      y = await t("/api/casos/apagar", { token: fabio.token, id: "seg-f2" }, e);
+      l1 = linha("seg-f1"); l2 = linha("seg-f2");
+      confere("seg retirar e apagar caso: a nova tentativa funciona (o travado é retirado, o outro sai de vez), sem imagem no KV e com o registro",
+        x.status === 200 && x.json.retirado === true && y.status === 200 && y.json.retirado !== true && l1 && typeof l1.apagado_em === "string" && l1.dados === "{}" && l1.imagens === "{}" && travada(l1) === "3" && !l2
+        && noKv("seg-f1") + noKv("seg-f2") === 0 && acoes("seg-f1") === "retirar_caso" && acoes("seg-f2") === "apagar_caso", x.status + " " + y.status + " | registro " + acoes("seg-f1") + " " + acoes("seg-f2"));
+      // um salvar com imagem nova chega enquanto o caso é retirado (depois de as imagens lidas saírem do KV): a imagem nova também sai
+      await salva(fabio.token, casoDe("seg-f3", "3"), { ap: foto() });
+      let [a, b, entrou] = await noMeio((sql) => sql.includes("UPDATE casos SET apagado_em"), () => salva(fabio.token, casoDe("seg-f3", "3"), { pf: foto() }), () => t("/api/casos/apagar", { token: fabio.token, id: "seg-f3" }, e));
+      l1 = linha("seg-f3");
+      confere("seg retirar: a imagem que um salvar pôs no meio do caminho não fica sem dono no KV", entrou && b.status === 200 && a.status === 200 && a.json.retirado === true && campo(l1, "imagens") === "{}" && campo(l1, "dados") === "{}" && noKv("seg-f3") === 0, a.status + " " + b.status + " | KV " + noKv("seg-f3"));
+      // a leitura trava enquanto o caso (lido ainda sem leitura) é apagado: o caso é retirado, não apagado
+      await salva(fabio.token, casoDe("seg-f4", null), { ap: foto() });
+      [a, b, entrou] = await noMeio((sql) => sql.includes("DELETE FROM casos WHERE id"), () => salva(fabio.token, casoDe("seg-f4", "2")), () => t("/api/casos/apagar", { token: fabio.token, id: "seg-f4" }, e));
+      l1 = linha("seg-f4");
+      confere("seg apagar: a leitura que trava enquanto o caso é apagado não se perde: o caso é retirado, com a leitura, e o registro diz 'retirar'",
+        entrou && b.status === 200 && a.status === 200 && a.json.retirado === true && l1 && typeof l1.apagado_em === "string" && travada(l1) === "2" && noKv("seg-f4") === 0 && acoes("seg-f4") === "retirar_caso", a.status + " " + JSON.stringify(a.json) + " | registro " + acoes("seg-f4"));
+
+      /* ---- SERVIDOR-05: residente e responsável marcam o resultado ao mesmo tempo ---- */
+      const gil = await entra("Gil Rocha");
+      const dRes = { partes: "3", luxacao: "nao", conduta: "placa", fonte: "staff", viuApp: "nao" }, dAdm = { partes: "4", luxacao: "anterior", conduta: "reversa", fonte: "dois_staff", viuApp: "nao" };
+      const marcaRes = (id, d) => t("/api/residente/desfecho", { token: gil.token, id, desfecho: d }, e), marcaAdm = (id, d) => t("/api/painel/desfecho", { codigo: ADM, id, desfecho: d }, e);
+      await salva(gil.token, casoDe("seg-g1", "3"), { ap: foto() });
+      // os dois leem "sem resultado"; o do responsável é gravado primeiro e o do residente chega logo depois
+      [a, b, entrou] = await noMeio((sql, args) => sql.startsWith("UPDATE casos SET desfecho = ?, desfecho_em") && args.includes("residente"), () => marcaAdm("seg-g1", dAdm), () => marcaRes("seg-g1", dRes));
+      l1 = linha("seg-g1");
+      confere("seg resultado: marcados ao mesmo tempo, vale o do responsável, e o residente recebe 'corrigido_pelo_responsavel'",
+        entrou && b.status === 200 && a.status === 409 && a.json.erro === "corrigido_pelo_responsavel" && campo(l1, "desfecho_quem") === "responsavel" && resultado(l1) === "4", a.status + " " + a.json.erro + " | ficou o do " + campo(l1, "desfecho_quem"));
+      await salva(gil.token, casoDe("seg-g2", "3"), { ap: foto() });
+      banco.prepare("UPDATE casos SET desfecho = ?, desfecho_quem = NULL WHERE id = 'seg-g2'").run(JSON.stringify(dAdm));   // dado antigo: resultado sem dizer de quem é
+      x = await marcaRes("seg-g2", dRes);
+      confere("seg resultado: resultado antigo, sem dizer de quem é, não conta como do responsável: o residente ainda troca", x.status === 200 && campo(linha("seg-g2"), "desfecho_quem") === "residente", x.status + " " + campo(linha("seg-g2"), "desfecho_quem"));
+      // o responsável confirma o que viu enquanto o residente troca: vale o que o responsável confirmou
+      await salva(gil.token, casoDe("seg-g3", "3"), { ap: foto() });
+      await marcaRes("seg-g3", dRes);
+      [a, b, entrou] = await noMeio((sql, args) => /^UPDATE casos SET (desfecho = \?, )?desfecho_quem = \? WHERE id/.test(sql) && args.includes("responsavel"), () => marcaRes("seg-g3", { ...dRes, partes: "2" }), () => marcaAdm("seg-g3", dRes));
+      l1 = linha("seg-g3");
+      confere("seg resultado: o responsável confirma enquanto o residente troca: fica o resultado que o responsável viu e confirmou", entrou && a.status === 200 && campo(l1, "desfecho_quem") === "responsavel" && resultado(l1) === "3", a.status + " " + b.status + " | partes " + resultado(l1) + " do " + campo(l1, "desfecho_quem"));
+
+      /* ---- SERVIDOR-06: salvar ao mesmo tempo que a trava da leitura ou que a retirada ---- */
+      const hugo = await entra("Hugo Maia");
+      const salvaAdm = (caso) => t("/api/casos/salvar", { codigo: ADM, caso, imagens: {} }, e);
+      await salva(hugo.token, casoDe("seg-h1", null), { ap: foto() });
+      // o responsável lê o caso ainda sem leitura; a trava do residente chega; só então a gravação do responsável vai ao banco
+      [a, b, entrou] = await noMeio((sql) => sql.startsWith("INSERT INTO casos"), () => salva(hugo.token, casoDe("seg-h1", "3")), () => salvaAdm(casoDe("seg-h1", null, { achados: { partes: "4", lux: "nao" } })));
+      l1 = linha("seg-h1");
+      x = await t("/api/residente/desfecho", { token: hugo.token, id: "seg-h1", desfecho: dRes }, e);
+      confere("seg salvar: a gravação do responsável que cruza com a trava do residente não apaga a leitura (coluna e dados), e o resultado pode ser marcado",
+        entrou && a.status === 200 && b.status === 200 && travada(l1) === "3" && travadaNosDados(l1) === "3" && achado(l1) === "4" && typeof campo(l1, "antes_em") === "string" && x.status === 200, a.status + " " + b.status + " | antes " + travada(l1) + " | resultado " + x.status);
+      // o responsável grava o caso já travado, com outra leitura dentro dos dados (ou sem estudo nenhum): estudo, hora da trava e dados.estudo ficam como estavam
+      const antesEm = campo(l1, "antes_em");
+      x = await salvaAdm({ ...casoDe("seg-h1", "4", { achados: { partes: "2", lux: "nao" } }), alterado: "2026-12-24T12:00:00.000Z" });
+      l1 = linha("seg-h1");
+      const semEstudo = casoDe("seg-h1", null); delete semEstudo.dados.estudo;
+      y = await salvaAdm(semEstudo);
+      const l1b = linha("seg-h1");
+      confere("seg salvar: o responsável não mexe no estudo nem no estudo de dentro dos dados do caso de residente; o resto que ele mudou é gravado",
+        x.status === 200 && y.status === 200 && travada(l1) === "3" && lj(campo(l1, "estudo")).nivel === "R2" && campo(l1, "antes_em") === antesEm && travadaNosDados(l1) === "3" && achado(l1) === "2" && travadaNosDados(l1b) === "3" && travada(l1b) === "3" && !acoes("seg-h1").includes("tentou_trocar_leitura"), travada(l1) + " " + travadaNosDados(l1) + " " + achado(l1) + " | " + travadaNosDados(l1b));
+      // dois aparelhos do mesmo residente travam leituras diferentes ao mesmo tempo: vale a primeira que chegou ao banco
+      await salva(hugo.token, casoDe("seg-h2", null), { ap: foto() });
+      [a, b, entrou] = await noMeio((sql) => sql.startsWith("INSERT INTO casos"), () => salva(hugo.token, casoDe("seg-h2", "2")), () => salva(hugo.token, casoDe("seg-h2", "4")));
+      l1 = linha("seg-h2");
+      confere("seg salvar: duas travas ao mesmo tempo: vale a primeira que chegou ao banco (coluna e dados), e a outra fica no registro",
+        entrou && a.status === 200 && b.status === 200 && travada(l1) === "2" && travadaNosDados(l1) === "2" && acoes("seg-h2") === "tentou_trocar_leitura", "antes " + travada(l1) + " | dados " + travadaNosDados(l1) + " | " + acoes("seg-h2"));
+      // o caso é retirado enquanto um salvar com imagem nova anda: nada é gravado, a imagem nova sai do KV e os tetos voltam
+      const dia = new Date().toISOString().slice(0, 10);
+      const teto = (chave) => (banco.prepare("SELECT n FROM limites WHERE chave = ? AND dia = ?").get(chave, dia) || {}).n || 0;
+      const poeTeto = (chave, n) => banco.prepare("INSERT INTO limites (chave, dia, n) VALUES (?, ?, ?) ON CONFLICT (chave, dia) DO UPDATE SET n = excluded.n").run(chave, dia, n);
+      await salva(hugo.token, casoDe("seg-h3", "3"), { ap: foto() });
+      const tetosAntes = [teto("fotos:r" + hugo.id), teto("fotos:residentes"), teto("tam:r" + hugo.id), teto("tam:residentes")].join();
+      [a, b, entrou] = await noMeio((sql) => sql.startsWith("INSERT INTO casos"), () => t("/api/casos/apagar", { token: hugo.token, id: "seg-h3" }, e), () => salva(hugo.token, casoDe("seg-h3", "3"), { pf: foto() }));
+      l1 = linha("seg-h3");
+      const tetosDepois = [teto("fotos:r" + hugo.id), teto("fotos:residentes"), teto("tam:r" + hugo.id), teto("tam:residentes")].join();
+      confere("seg salvar: o salvar que cruza com a retirada recebe 'retirado', não devolve dados nem imagem ao caso, tira do KV a imagem que acabou de pôr e não gasta os tetos",
+        entrou && b.status === 200 && b.json.retirado === true && a.status === 409 && a.json.erro === "retirado" && typeof campo(l1, "apagado_em") === "string" && campo(l1, "dados") === "{}" && campo(l1, "imagens") === "{}" && noKv("seg-h3") === 0 && tetosDepois === tetosAntes, a.status + " " + a.json.erro + " | dados " + campo(l1, "dados") + " | KV " + noKv("seg-h3") + " | tetos " + tetosAntes + " -> " + tetosDepois);
+
+      /* ---- SERVIDOR-03: dados em bytes, imagens também pelo tamanho, e casos novos de todos os residentes ---- */
+      const iris = await entra("Iris Leal");
+      x = await salva(iris.token, casoDe("seg-i0", "3", { obs: "€".repeat(70_000) }), { ap: foto() });   // 70 mil sinais, 210 mil bytes
+      y = await salva(iris.token, casoDe("seg-i1", "3", { obs: "€".repeat(60_000) }), { ap: foto() });   // 180 mil bytes: cabe
+      confere("seg tetos: os dados do residente contam em bytes (210 mil bytes em 70 mil sinais são recusados; 180 mil bytes cabem)", x.status === 413 && x.json.erro === "grande_demais" && !linha("seg-i0") && y.status === 200, x.status + " " + x.json.erro + " | " + y.status);
+      const tam0 = teto("tam:r" + iris.id), tamTodos0 = teto("tam:residentes"), f1 = foto();
+      await salva(iris.token, casoDe("seg-i2", "3"), { ap: f1 });
+      await salva(iris.token, casoDe("seg-i2", "3"), { ap: f1 });   // a fila reenvia a mesma imagem: não conta de novo
+      confere("seg tetos: cada imagem gravada soma o seu tamanho ao teto do residente e ao de todos; a mesma imagem reenviada não soma", teto("tam:r" + iris.id) - tam0 === f1.length && teto("tam:residentes") - tamTodos0 === f1.length, (teto("tam:r" + iris.id) - tam0) + " de " + f1.length);
+      const nFotos = teto("fotos:r" + iris.id), nCasos = teto("casos:r" + iris.id), kvAntes = e.FOTOS.m.size;
+      poeTeto("tam:r" + iris.id, 80_000_000 - 1000);
+      x = await salva(iris.token, casoDe("seg-i3", "3"), { ap: foto() });
+      const naoGastou = teto("fotos:r" + iris.id) === nFotos && teto("casos:r" + iris.id) === nCasos && teto("tam:r" + iris.id) === 80_000_000 - 1000 && e.FOTOS.m.size === kvAntes && !linha("seg-i3");
+      confere("seg tetos: passou do tamanho de imagens do dia do residente (80 milhões de sinais): 'limite_fotos', sem gravar e sem gastar os outros tetos", x.status === 429 && x.json.erro === "limite_fotos" && naoGastou, x.status + " " + x.json.erro + " | não gastou: " + naoGastou);
+      poeTeto("tam:r" + iris.id, 0);
+      poeTeto("tam:residentes", 270_000_000 - 1000);
+      x = await salva(iris.token, casoDe("seg-i3", "3"), { ap: foto() });
+      confere("seg tetos: passou do tamanho de imagens do dia de todos os residentes (270 milhões de sinais): 'limite_fotos'", x.status === 429 && x.json.erro === "limite_fotos" && !linha("seg-i3") && teto("tam:r" + iris.id) === 0, x.status + " " + x.json.erro);
+      poeTeto("tam:residentes", 0);
+      poeTeto("casos:residentes", 200);
+      x = await salva(iris.token, casoDe("seg-i3", "3"), { ap: foto() });
+      y = await salva(iris.token, casoDe("seg-i2", "3", { obs: "caso que já existia" }));
+      confere("seg tetos: o 201º caso novo do dia, somando todos os residentes, é recusado com 'limite_casos'; caso que já existia continua sendo gravado",
+        x.status === 429 && x.json.erro === "limite_casos" && !linha("seg-i3") && teto("casos:r" + iris.id) === nCasos && teto("casos:residentes") === 200 && y.status === 200, x.status + " " + x.json.erro + " | " + y.status);
+      poeTeto("casos:residentes", 0);
+
+      /* o plano grátis conta as idas ao banco: o pedido continua com poucas */
+      const idas = async (pedido) => { let n = 0; e.DB.antes = () => { n++; }; try { await pedido(); } finally { e.DB.antes = null; } return n; };
+      const nLista = await idas(() => t("/api/casos/listar", { codigo: "codigo-teste-1" }, e));
+      const nSalva = await idas(() => salva(iris.token, casoDe("seg-i4", "3"), { ap: foto() }));
+      const nApaga = await idas(() => t("/api/casos/apagar", { token: iris.token, id: "seg-i4" }, e));
+      confere("seg: poucas idas ao banco por pedido (listar com código: 3; caso novo de residente com imagem: 4; retirar: 3)", nLista === 3 && nSalva === 4 && nApaga === 3, nLista + " " + nSalva + " " + nApaga);
+    } finally { Date.now = agoraDeVerdade; }
   }
   console.log(falhas ? falhas + " FALHAS" : "TUDO OK");
   anthropicDeMentira.close();

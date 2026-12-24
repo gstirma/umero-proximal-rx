@@ -8,6 +8,15 @@ O app guarda cada caso no aparelho e exporta um arquivo uprx-....json com as ima
   - preenche a linha do caso em casos.csv, sem apagar o que foi escrito à mão.
 Uma imagem que seria trocada por outra diferente não é apagada: vai para _conferencia/substituidas.
 
+Caso feito no modo residente (dono "r:<número>", app 0.26 em diante): a marcação é a leitura do residente, não padrão de
+referência. Ele entra como "a conferir", com leitor "residente <ano>, no app"; as colunas de leitura da planilha (fraturas,
+partes, impacção, luxação, head-split e conduta) ficam em branco para a leitura do staff; a leitura de antes travada e o
+resultado confirmado vão para anotacao.json (leitorResidente, estudoServidor, desfecho). O nome do residente não é gravado.
+O caso também é de residente quando o banco já o tem assim, ou quando a leitura de antes foi travada por um R1 a R4, mesmo que
+o arquivo venha sem dono ou com o dono de outra conta; um arquivo que não traz leitorResidente, estudoServidor e desfecho não os
+apaga. O "Conferi" só vira leitura do staff na volta do caso_para_app (arquivo sem dono, de caso de residente com número).
+O resultado confirmado que chega depois, sem o caso ter mudado no app, entra só na anotacao.json.
+
 Uso:
   python tools/importa_casos.py D:/UmeroProximalRX/casos                  lê todos os .json de _entrada
   python tools/importa_casos.py D:/UmeroProximalRX/casos arquivo.json     lê só esse arquivo
@@ -20,6 +29,79 @@ RE_ID = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
 VISTAS = (('ap', 'ap.jpg'), ('perfil', 'perfil.jpg'), ('axilar', 'axilar.jpg'))
 MAX_ARQUIVO = 600 * 1024 * 1024
 SIMNAO = {True: 'sim', False: 'nao'}
+RE_DONO_RES = re.compile(r'^r:(\d{1,9})$')
+ANOS_RES = ('R1', 'R2', 'R3', 'R4', 'outro')
+CONDUTAS = ('nao_operatorio', 'placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'hemiartroplastia', 'reversa', 'outra')
+COLUNAS_LEITURA = ('fx_colo_cirurgico', 'fx_tub_maior', 'fx_tub_menor', 'fx_colo_anatomico', 'cominuicao_medial',
+                   'partes_neer', 'impaccao', 'luxacao', 'head_split', 'conduta')
+NOVIDADES = {'desfecho': 'resultado atualizado', 'estudoServidor': 'leitura de antes atualizada', 'leitorResidente': 'residente identificado',
+             'conferido': 'marca de conferido retirada'}
+ERA_DO_SERVICO = ' | ATENÇÃO: estava no banco como caso do serviço; confira a linha dele na planilha'
+
+
+def residente_do_caso(caso):
+    """{'id': n, 'ano': 'R2'} quando o caso foi feito no modo residente; None no caso do serviço."""
+    m = RE_DONO_RES.match(caso.get('dono')) if isinstance(caso.get('dono'), str) else None
+    if not m:
+        return None
+    ano = caso.get('anoNoCaso') if caso.get('anoNoCaso') in ANOS_RES else None
+    if not ano:   # rascunho exportado do aparelho antes de subir: o ano marcado na leitura
+        d = caso.get('dados') if isinstance(caso.get('dados'), dict) else {}
+        e = d.get('estudo') if isinstance(d.get('estudo'), dict) else {}
+        ano = e.get('nivelLeitor') if e.get('nivelLeitor') in ANOS_RES else None
+    return {'id': int(m.group(1)), 'ano': ano}
+
+
+def desfecho_limpo(caso):
+    """O resultado confirmado (TC, cirurgia ou staff), só com os valores que o app usa."""
+    d = caso.get('desfecho') if isinstance(caso.get('desfecho'), dict) else None
+    if not d:
+        return None
+    r = {}
+    for k, ok in (('partes', ('1', '2', '3', '4')), ('luxacao', ('nao', 'anterior', 'posterior')), ('conduta', CONDUTAS),
+                  ('fonte', ('tc', 'cirurgia', 'staff', 'dois_staff', 'outro')), ('viuApp', ('sim', 'nao', 'nao_sei'))):
+        if d.get(k) in ok:
+            r[k] = d[k]
+    if not (r.get('partes') or r.get('luxacao') or r.get('conduta')):
+        return None
+    return {'resultado': r, 'quem': caso.get('desfechoQuem') if caso.get('desfechoQuem') in ('residente', 'responsavel') else None,
+            'em': caso.get('desfechoEm')[:40] if isinstance(caso.get('desfechoEm'), str) else None,
+            'trocas': caso.get('desfechoTrocas') if isinstance(caso.get('desfechoTrocas'), int) else 0}
+
+
+def residente_guardado(anot):
+    """O leitorResidente de uma anotação, só com id e ano; None quando ela não tem."""
+    r = anot.get('leitorResidente')
+    if not isinstance(r, dict):
+        return None
+    return {'id': r['id'] if isinstance(r.get('id'), int) else None, 'ano': r['ano'] if r.get('ano') in ANOS_RES else None}
+
+
+def residente_pela_leitura(dados):
+    """{'id': None, 'ano': 'R2'} quando a leitura de antes foi travada por um R1 a R4: o caso é de residente mesmo que o arquivo
+    venha sem o dono dele (cópia do aparelho do responsável que ainda não subiu, ou app sem conta)."""
+    e = dados.get('estudo') if isinstance(dados.get('estudo'), dict) else {}
+    if isinstance(e.get('leituraAntes'), dict) and e['leituraAntes'] and e.get('nivelLeitor') in ('R1', 'R2', 'R3', 'R4'):
+        return {'id': None, 'ano': e['nivelLeitor']}
+    return None
+
+
+def estudo_do_arquivo(caso):
+    """A leitura de antes como o servidor a guarda (nível de cima do caso); None quando o arquivo não a traz."""
+    e = caso.get('estudo')
+    return e if isinstance(e, dict) and e and len(json.dumps(e)) < 20000 else None
+
+
+def vale_o_resultado(novo, velho, sem_data):
+    """O resultado confirmado do arquivo entra no lugar do que o banco tem? Fica o que foi marcado por último;
+    quando um dos dois não tem a data, sem_data decide. Arquivo sem resultado nunca apaga o que existe."""
+    if not novo or novo == velho:
+        return False
+    if not isinstance(velho, dict):
+        return True
+    if novo.get('em') and velho.get('em'):
+        return novo['em'] > velho['em']
+    return sem_data
 
 
 def le_json(caminho):
@@ -98,16 +180,18 @@ def texto_limpo(v, n=200):
     return re.sub(r'[\r\n;]+', ' ', v).strip()[:n] if isinstance(v, str) else ''
 
 
-def preenche_linha(linha, cod, caso, vistas):
-    """Só escreve na célula quando o app trouxe um valor; o que foi digitado à mão na planilha fica."""
+def preenche_linha(linha, cod, caso, vistas, res=None, do_staff=False):
+    """Só escreve na célula quando o app trouxe um valor; o que foi digitado à mão na planilha fica.
+    res: o residente, quando a leitura do arquivo é a dele. Caso de residente não escreve as colunas de leitura.
+    do_staff: caso de residente que voltou conferido pelo staff (res vem None): a leitura entra, e o leitor escrito à mão fica."""
     d = caso.get('dados') if isinstance(caso.get('dados'), dict) else {}
     f = d.get('achados') if isinstance(d.get('achados'), dict) else {}
     c = d.get('paciente') if isinstance(d.get('paciente'), dict) else {}
     b = d.get('banco') if isinstance(d.get('banco'), dict) else {}
-    conferido = caso.get('conferido') is True
+    conferido = caso.get('conferido') is True and not res
 
     def poe(col, val):
-        if val not in (None, ''):
+        if val not in (None, '') and not (res and col in COLUNAS_LEITURA):
             linha[col] = str(val)
 
     linha['caso'] = cod
@@ -125,9 +209,9 @@ def preenche_linha(linha, cod, caso, vistas):
                        ('fx_colo_anatomico', 'fx_ca'), ('cominuicao_medial', 'com_med')):
         # caixa desmarcada só vale como "não" depois que o médico conferiu o caso
         if f.get(chave) is True:
-            linha[col] = 'sim'
+            poe(col, 'sim')
         elif conferido and f.get(chave) is False:
-            linha[col] = 'nao'
+            poe(col, 'nao')
     poe('partes_neer', f.get('partes') if f.get('partes') in ('1', '2', '3', '4') else None)
     poe('impaccao', f.get('impac') if f.get('impac') in ('valgo', 'varo', 'nao') else None)
     poe('luxacao', f.get('lux') if f.get('lux') in ('nao', 'anterior', 'posterior', 'nao_avaliavel') else None)
@@ -140,8 +224,14 @@ def preenche_linha(linha, cod, caso, vistas):
         linha['tabagismo'] = 'nao'
     poe('demanda', c.get('demanda') if c.get('demanda') in ('baixa', 'moderada', 'alta') else None)
     poe('independencia', c.get('indep') if c.get('indep') in ('independente', 'parcial', 'dependente') else None)
-    poe('conduta', b.get('conduta') if b.get('conduta') in ('nao_operatorio', 'placa', 'haste', 'fixacao_tuberosidade', 'hemiartroplastia', 'reversa', 'outra') else None)
-    linha['leitor'] = 'medico, no app' if conferido else 'a conferir'
+    poe('conduta', b.get('conduta') if b.get('conduta') in CONDUTAS else None)
+    leitor = linha.get('leitor') or ''
+    do_importador = not leitor or leitor == 'a conferir' or leitor.startswith('residente')
+    if res:   # não troca o leitor que o staff escreveu depois de ler o caso
+        if do_importador:
+            linha['leitor'] = 'residente %s, no app' % res['ano'] if res.get('ano') and res['ano'] != 'outro' else 'residente, no app'
+    elif not do_staff or do_importador or leitor == 'medico, no app':
+        linha['leitor'] = 'medico, no app' if conferido else 'a conferir'
     poe('observacoes', texto_limpo(b.get('obs')))
 
 
@@ -176,7 +266,7 @@ def main():
     banco_casos = casos_do_banco(a.banco)
     hoje = datetime.date.today().isoformat()
     marca = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    novos = atualizados = iguais = recusados = externos = 0
+    novos = atualizados = iguais = recusados = externos = de_residente = so_estudo = 0
     reservados = []
 
     for arq in arquivos:
@@ -210,13 +300,57 @@ def main():
             cod, situacao = acha_codigo(caso, banco_casos, reservados)
             antigo = banco_casos.get(cod, {})
             alterado = caso.get('alterado') if isinstance(caso.get('alterado'), str) else ''
+            res_arq = residente_do_caso(caso)
+            velho = residente_guardado(antigo)
+            if res_arq and not res_arq['ano'] and velho and velho['id'] == res_arq['id']:
+                res_arq['ano'] = velho['ano']
             if situacao == 'atualiza' and antigo.get('alteradoNoApp') and alterado and alterado <= antigo['alteradoNoApp']:
-                iguais += 1
-                print('  %s: já está no banco nesta versão; nada a fazer' % cod)
+                # O resultado confirmado é marcado depois e não muda "alterado". No caso de residente ele entra sozinho na anotação,
+                # com a leitura de antes e o número do residente; imagens, marcação e planilha ficam como estão.
+                muda = {}
+                if res_arq or velho:
+                    mesma = alterado == antigo['alteradoNoApp']
+                    des, est = desfecho_limpo(caso), estudo_do_arquivo(caso)
+                    if vale_o_resultado(des, antigo.get('desfecho'), mesma):
+                        muda['desfecho'] = des
+                    if est and est != antigo.get('estudoServidor') and (mesma or 'estudoServidor' not in antigo):
+                        muda['estudoServidor'] = est
+                    if res_arq and res_arq != velho:
+                        muda['leitorResidente'] = res_arq
+                        if not velho and antigo.get('conferido') is True:   # tinha entrado como caso do serviço: o "Conferi" não era do staff
+                            muda['conferido'] = False
+                if not muda:
+                    iguais += 1
+                    print('  %s: já está no banco nesta versão; nada a fazer' % cod)
+                    continue
+                antigo.update(muda)
+                if not a.simula:
+                    grava_json(os.path.join(a.banco, cod, 'anotacao.json'), antigo)
+                so_estudo += 1
+                print('  %s: já está no banco nesta versão; %s (imagens e planilha como estavam)%s' % (
+                    cod, ', '.join(NOVIDADES[k] for k in muda), ERA_DO_SERVICO if 'leitorResidente' in muda and not velho else ''))
                 continue
             pasta = os.path.join(a.banco, cod)
             dados = dict(caso.get('dados')) if isinstance(caso.get('dados'), dict) else {}
-            dados.update({'caso': cod, 'idApp': caso['id'], 'conferido': caso.get('conferido') is True, 'alteradoNoApp': alterado or None, 'importadoEm': hoje})
+            # de residente também quando o banco já o tem assim, ou quando a leitura de antes foi travada por um R1 a R4
+            res = res_arq or velho or residente_guardado(dados) or residente_pela_leitura(dados)
+            # "Conferi" só vale como leitura do staff na volta do caso_para_app: arquivo sem dono (app sem conta), de caso que o banco
+            # tem como de residente com número. Em qualquer outro arquivo não dá para saber quem marcou, e a leitura segue a do residente.
+            do_staff = bool(velho and velho['id'] is not None and not res_arq and not caso.get('dono') and caso.get('conferido') is True)
+            res_l = None if do_staff else res
+            dados.update({'caso': cod, 'idApp': caso['id'], 'conferido': caso.get('conferido') is True and not res_l, 'alteradoNoApp': alterado or None, 'importadoEm': hoje})
+            if res:   # leitura do residente: fica separada, com o resultado confirmado; o nome dele não vem para o HD
+                for k in ('estudoServidor', 'desfecho'):   # o que o banco já tem não some quando o arquivo volta sem isso
+                    if k in antigo:
+                        dados[k] = antigo[k]
+                dados['leitorResidente'] = res
+                est, des = estudo_do_arquivo(caso), desfecho_limpo(caso)
+                if est:
+                    dados['estudoServidor'] = est
+                if vale_o_resultado(des, dados.get('desfecho'), True):
+                    dados['desfecho'] = des
+                if res_l:
+                    de_residente += 1
             if 'detector' in antigo and 'detector' not in dados:
                 dados['detector'] = antigo['detector']
             trocas = []
@@ -244,7 +378,7 @@ def main():
             if linha is None:
                 linha = {c: '' for c in colunas}
                 linhas.append(linha)
-            preenche_linha(linha, cod, caso, vistas)
+            preenche_linha(linha, cod, caso, vistas, res_l, do_staff)
             banco_casos[cod] = dados
             reservados.append(cod)
             if situacao == 'novo':
@@ -253,10 +387,18 @@ def main():
                 atualizados += 1
             n_pontos = len(dados.get('pontos') or {})
             n_caixas = len(dados.get('regioes') or [])
+            notas = (' | imagem trocada: ' + ', '.join(trocas)) if trocas else ''
+            if res_l and not res_arq and caso.get('conferido') is True:
+                notas += ' | o "Conferi" do arquivo não contou (não dá para saber se foi o staff que marcou): a leitura do staff vai na planilha'
+            if res and not velho and situacao == 'atualiza':
+                notas += ERA_DO_SERVICO
+            if res_l and velho and antigo.get('conferido') is True:
+                notas += ' | ATENÇÃO: o banco tinha este caso conferido pelo staff, e esta versão mais nova não é dele; confira de novo'
             print('  %s: %s | %s | %d ponto(s) | %d caixa(s) | %s%s' % (
                 cod, 'novo' if situacao == 'novo' else 'atualizado', ' + '.join(n for n, _ in VISTAS if n in vistas), n_pontos, n_caixas,
-                'conferido pelo médico' if dados['conferido'] else 'a conferir',
-                (' | imagem trocada: ' + ', '.join(trocas)) if trocas else ''))
+                ('leitura de residente' + (' ' + res_l['ano'] if res_l.get('ano') else '') + (', com resultado confirmado' if dados.get('desfecho') else '')) if res_l
+                else ('conferido pelo médico' + (' (caso de residente: a leitura de antes e o resultado continuam na anotação)' if do_staff else '') if dados['conferido'] else 'a conferir'),
+                notas))
         if not a.simula and os.path.dirname(os.path.abspath(arq)) == os.path.abspath(entrada):
             feito = os.path.join(entrada, '_importados')
             os.makedirs(feito, exist_ok=True)
@@ -266,6 +408,10 @@ def main():
         linhas.sort(key=lambda x: x.get('caso') or '')
         grava_planilha(planilha, colunas, linhas)
     print('%scasos novos: %d | atualizados: %d | sem mudança: %d | ignorados: %d' % ('SIMULAÇÃO, nada foi gravado. ' if a.simula else '', novos, atualizados, iguais, recusados))
+    if de_residente:
+        print('%d caso(s) de residente: entraram "a conferir", com as colunas de leitura em branco para o staff; a leitura de antes e o resultado confirmado estão no anotacao.json.' % de_residente)
+    if so_estudo:
+        print('%d caso(s) já estavam no banco nesta versão e receberam só o que é do estudo (resultado confirmado, leitura de antes ou número do residente), na anotacao.json.' % so_estudo)
     if externos:
         print('%d caso(s) de base externa (código %s-...) ficaram fora do banco do serviço. Para eles: python tools/base_externa.py volta <pasta da base> <arquivo>'
               % (externos, '/'.join(BASES_EXTERNAS)))

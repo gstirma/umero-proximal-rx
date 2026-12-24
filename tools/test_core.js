@@ -736,10 +736,179 @@ try {
   chk('0.25: diferença acima de 12° é sinalizada', !C.has(r3.diferenca) || r3.diferenca <= 12 || r3.acimaDoErro === true, r3.diferenca);
   chk('0.25: sem um dos pontos, não há ângulo nem diferença', C.marcacaoDupla(p1, Object.assign({}, p2, { H1: undefined })).diferenca === null, '');
   chk('0.25: segundos entre carimbos', C.segundosEntre('2026-12-23T10:00:00.000Z', '2026-12-23T10:02:05.000Z') === 125 && C.segundosEntre(null, '2026-12-23T10:00:00Z') === null && C.segundosEntre('2026-12-23T10:05:00Z', '2026-12-23T10:00:00Z') === null, '');
-  chk('0.25: a faixa de ±12° cita a base BLAB na lista de evidências', C.EVID[0].u === 'https://zenodo.org/records/25039697' && /ICC 0,96/.test(C.EVID[0].achado) && /±12°/.test(C.EVID[0].achado), C.EVID[0].n);
+  chk('0.25: a faixa de ±12° cita a base BLAB na lista de evidências', C.EVID[0].u === 'https://zenodo.org/records/25039697' && /ICC 0,97/.test(C.EVID[0].achado) && /−12,3° a \+4,2°/.test(C.EVID[0].achado) && /−5,6° a \+5,2°/.test(C.EVID[0].achado) && /±12°/.test(C.EVID[0].achado), C.EVID[0].n);
   chk('0.25: tela tem nível, leitura e certeza antes, certeza depois e o botão da marcação dupla', ['id="nivel"', 'name="antesCond"', 'id="antesCert_5"', 'id="depCert_1"', 'id="gDupla"', 'id="antesNota"'].every(x => html.includes(x)), '');
   chk('0.25: o caso exportado leva o bloco do estudo', html.includes('estudo: estudoSaida()') && html.includes('segundosAteResultado') && html.includes('leituraAntes'), '');
   chk('0.25: níveis e condutas de antes', C.NIVEIS.includes('R2') && C.NIVEIS.includes('ombro') && C.CONDUTA_ANTES.length === 5, ''); }
+
+{ // 0.26: residente com cadastro, resultado confirmado, acertos e erros, planilha do responsável
+  chk('0.26: anos do residente entram na lista de níveis do estudo', C.ANOS_RES.every(a => C.NIVEIS.includes(a)), C.ANOS_RES.join());
+  chk('0.26: três grupos de conduta: não operatório, fixação e artroplastia; "outra" fica fora', ['placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'fixacao'].every(v => C.grupoConduta(v) === 'fixacao') && ['hemiartroplastia', 'reversa'].every(v => C.grupoConduta(v) === 'artroplastia') && C.grupoConduta('nao_operatorio') === 'nao_operatorio' && C.grupoConduta('outra') === null && C.grupoConduta('nao_sei') === null && C.grupoConduta('') === null, '');
+  { const ac = (antes, feita) => C.acertoCaso({ antes: { conduta: antes } }, { conduta: feita, fonte: 'cirurgia' }).conduta;
+    chk('0.26: quem marcou reversa e fizeram hemiartroplastia acertou o grupo (e o contrário)', ac('reversa', 'hemiartroplastia') === true && ac('hemiartroplastia', 'reversa') === true && ac('reversa', 'reversa') === true, JSON.stringify([ac('reversa', 'hemiartroplastia'), ac('hemiartroplastia', 'reversa')]));
+    chk('0.26: fixação contra artroplastia e não operatório contra fixação são erro', ac('fixacao', 'reversa') === false && ac('reversa', 'placa') === false && ac('nao_operatorio', 'haste') === false && ac('fixacao', 'placa') === true && ac('nao_operatorio', 'nao_operatorio') === true, '');
+    chk('0.26: "não sei", em branco e conduta feita "outra" continuam fora da conta de acerto', ac('nao_sei', 'reversa') === 'nao_sabia' && ac(null, 'reversa') === 'em_branco' && ac('reversa', 'outra') === null, ''); }
+  chk('0.26: as condutas feitas são as mesmas da lista do banco do app', C.CONDUTAS_FEITAS.every(v => html.includes('<option value="' + v + '"')), C.CONDUTAS_FEITAS.join());
+  const dl = C.desfechoLimpo({ partes: 3, luxacao: 'anterior', conduta: 'haste', fonte: 'cirurgia', viuApp: 'nao', extra: 'x' });
+  chk('0.26: resultado limpo aceita partes em número e descarta o que não conhece', dl.partes === '3' && dl.luxacao === 'anterior' && dl.conduta === 'haste' && dl.fonte === 'cirurgia' && !('extra' in dl), JSON.stringify(dl));
+  chk('0.26: resultado sem partes, luxação nem conduta não existe; "não avaliável" não é resultado', C.desfechoLimpo({ fonte: 'tc' }) === null && C.desfechoLimpo({ luxacao: 'nao_avaliavel', fonte: 'tc' }) === null && C.desfechoLimpo(null) === null && C.desfechoLimpo([1]) === null, '');
+  const dados = { achados: { partes: '3', lux: 'nao' }, banco: { conduta: 'placa' }, paciente: { idade: 71 }, sugestao: 'x'.repeat(300), estadoCaixa: 'limitrofe',
+    estudo: { nivelLeitor: 'R2', segundosAteResultado: 95, certezaDepois: 4, legado: false, leituraAntes: { conduta: 'fixacao', certeza: 3, partes: '3', luxacao: 'nao', headSplit: 'nao', iaUsada: true, hora: '2026-12-24T10:01:00Z' }, marcacaoDupla: { diferenca: 4.26 } } };
+  const ec = C.estudoCompacto(dados);
+  chk('0.26: o resumo do estudo leva a leitura de antes, o nível, o tempo, a conduta do serviço e a diferença da marcação dupla', ec.antes.partes === '3' && ec.antes.conduta === 'fixacao' && ec.antes.iaUsada === true && ec.nivel === 'R2' && ec.segundos === 95 && ec.condutaServico === 'placa' && ec.idade === 71 && ec.dupla === 4.3 && ec.sugestao.length === 160 && ec.antes.hora === '2026-12-24T10:01:00Z' && ec.antes.versao === null && ec.fotoTrocada === null, JSON.stringify(ec).slice(0, 160));
+  chk('0.26: caso sem a leitura de antes fica sem "antes"; valores estranhos viram nada', C.estudoCompacto({ paciente: { idade: 300 }, estudo: { nivelLeitor: 'chefe', certezaDepois: 9 } }).antes === null && C.estudoCompacto({ paciente: { idade: 300 } }).idade === null && C.estudoCompacto({ estudo: { nivelLeitor: 'chefe' } }).nivel === null && C.estudoCompacto(null).antes === null, '');
+  const ac = C.acertoCaso(ec, { partes: '3', luxacao: 'nao', conduta: 'placa', fonte: 'tc' });
+  chk('0.26: leitura igual ao resultado = certo nos três (fixação marcada, placa feita)', ac.partes === true && ac.luxacao === true && ac.conduta === true, JSON.stringify(ac));
+  const ae = C.acertoCaso(ec, { partes: '4', luxacao: 'posterior', conduta: 'reversa', fonte: 'cirurgia' });
+  chk('0.26: leitura diferente = errado nos três', ae.partes === false && ae.luxacao === false && ae.conduta === false, JSON.stringify(ae));
+  const an = C.acertoCaso({ antes: { partes: null, luxacao: 'nao_avaliavel', conduta: 'nao_sei' } }, { partes: '2', luxacao: 'nao', conduta: 'hemiartroplastia', fonte: 'staff' });
+  chk('0.26b: partes em branco, luxação "não avaliável" e conduta "não sei" ficam marcadas à parte (nem certo nem errado)', an.partes === 'em_branco' && an.luxacao === 'nao_avaliavel' && an.conduta === 'nao_sabia', JSON.stringify(an));
+  chk('0.26: conduta feita "outra" não entra na conta', C.acertoCaso(ec, { conduta: 'outra', fonte: 'tc' }).conduta === null, '');
+  chk('0.26: sem leitura de antes ou sem resultado, nada é comparado', JSON.stringify(C.acertoCaso({ antes: null }, { partes: '3', fonte: 'tc' })) === '{"partes":null,"luxacao":null,"conduta":null}' && C.acertoCaso(ec, null).partes === null, '');
+  const casos = [
+    { estudo: ec, desfecho: { partes: '3', luxacao: 'nao', conduta: 'placa', fonte: 'tc' } },           // 3 certos
+    { estudo: ec, desfecho: { partes: '4', luxacao: 'nao', conduta: 'reversa', fonte: 'cirurgia' } },   // 1 certo, 2 errados
+    { estudo: { antes: { conduta: 'nao_sei', partes: '2', luxacao: 'nao_avaliavel' } }, desfecho: { partes: '2', conduta: 'nao_operatorio', fonte: 'staff' } },   // 1 certo, 1 não sabia
+    { estudo: { antes: null, legado: true }, desfecho: { partes: '2', fonte: 'tc' } },                    // sem leitura: fora da conta
+    { estudo: ec, desfecho: null },                                                                       // sem resultado
+  ];
+  const rs = C.resumoAcertos(casos);
+  chk('0.26: soma do residente: casos, com resultado, acertos e erros por item', rs.casos === 5 && rs.comResultado === 4 && rs.semLeitura === 1 && rs.acertos === 5 && rs.erros === 2 && rs.partes.certo === 2 && rs.partes.errado === 1 && rs.luxacao.certo === 2 && rs.luxacao.errado === 0 && rs.conduta.certo === 1 && rs.conduta.errado === 1 && rs.conduta.naoSabia === 1 && rs.comIA === 2, JSON.stringify(rs));
+  const tx = C.textoAcertos(rs);
+  chk('0.26b: o texto do resumo dá cada item com o seu denominador, sem somar, e o que ficou fora', tx[0] === '5 casos, 4 com resultado confirmado.' && tx[1] === 'Partes de Neer: certas em 2 de 3.' && !tx.some(l => /somad|Acertos \d/.test(l)) && tx.some(l => l === 'Conduta igual à feita: 1 de 2; "não sei": 1.') && tx.some(l => /sem a leitura de antes/.test(l)), tx.join(' | '));
+  chk('0.26: sem caso ou sem resultado, o texto explica o que falta', C.textoAcertos(C.resumoAcertos([]))[0] === 'Nenhum caso guardado ainda.' && /quando o resultado/.test(C.textoAcertos(C.resumoAcertos([{ estudo: ec }]))[1]), '');
+  const pl = C.planilhaResidentes([{ id: 7, nome: 'Ana; "Souza"', ano: 'R3', criado: '2026-12-01T12:00:00Z' }], [{ id: 'c1', codigo: '=HYPERLINK("x")', residente_id: 7, ano_no_caso: 'R2', criado: '2026-12-24T10:00:00Z', vistas: ['ap', 'pf'], estudo: ec, desfecho: casos[0].desfecho, desfecho_quem: 'residente', desfecho_em: '2026-12-25T10:00:00Z', desfecho_trocas: 1, antes_em: '2026-12-24T10:01:05Z' }]);
+  const linhas = pl.split('\r\n'), cab = linhas[0].split(';'), lin = linhas[1];
+  chk('0.26: planilha com cabeçalho, uma linha por caso, ponto e vírgula e vírgula decimal', cab.length === C.PLANILHA_COLUNAS.length && cab[0] === 'caso_id' && linhas.length === 3 && linhas[2] === '' && lin.includes(';4,3;') && lin.includes(';certo;certo;certo;;') && lin.includes(';R2;R2;') && lin.includes(';sim;ap+pf;3;nao;') && lin.startsWith('c1;7;')
+    && lin.includes(';' + C.horaLocal('2026-12-24T10:00:00Z') + ';2026-12-24T10:00:00Z;2026-12-24T10:01:00Z;2026-12-24T10:01:05Z;') && lin.includes(';2026-12-01T12:00:00Z;R2;'), lin.slice(0, 200));
+  chk('0.26: texto com ponto e vírgula vai entre aspas; nada vira fórmula no Excel', lin.includes('"Ana; ""Souza"""') && lin.includes(";\"'=HYPERLINK(\"\"x\"\")\";"), lin.slice(0, 80));
+  chk('0.26: tela do residente: entrar, primeiro acesso, sair, resultado e painel do responsável', ['id="resBar"', 'id="resNome"', 'id="resSenha"', 'id="resAno"', 'id="resTroca"', 'id="resSair"', 'id="painel"', 'id="pnCsv"'].every(x => html.includes(x)), '');
+  chk('0.26: a trava da leitura é gravada na hora em que o resultado abre (antes ia só com a mudança seguinte)', html.includes('estudoTick(); renderEstudo(); scheduleSave(); }'), '');
+  chk('0.26: a leitura de antes ainda não travada vai no caso e volta ao reabrir', html.includes('antesRascunho: (!E.antes && (rc || rt))') && html.includes("setRadio('antesCond', ar.conduta)"), '');
+  chk('0.26: o residente vai ao banco com a sessão, nunca com código, e não usa Treino', html.includes('Object.assign(RES.on ? { token: RES.token } : { codigo: IA.codigo }, corpo)') && html.includes("IA.banco && !RES.on; }"), '');
+}
+
+{ // 0.26b: correções da revisão (conta por item, indeterminados, planilha, fila do residente sem rede, Sair, painel)
+  chk('0.26b: percutânea entra no grupo "fixação" e existe nas duas listas de conduta', C.grupoConduta('percutanea') === 'fixacao' && C.CONDUTAS_FEITAS.includes('percutanea') && html.includes("['percutanea', 'Osteossíntese percutânea (fios ou parafusos)']"), '');
+  chk('0.26b: a opção de fixação da leitura cobre a tuberosidade', html.includes('<label for="antesCond_fx">Fixação (placa, haste, parafusos ou âncoras)</label>') && !html.includes('>Placa ou haste<'), '');
+  const A0 = { antes: { partes: '2', luxacao: 'nao', conduta: 'nao_sei' } }, A1 = { antes: { partes: null, luxacao: null, conduta: null } };
+  chk('0.26b: "não sei" conta à parte também quando a conduta feita foi "outra"', C.acertoCaso(A0, { conduta: 'outra', fonte: 'tc' }).conduta === 'nao_sabia' && C.acertoCaso({ antes: { conduta: 'fixacao' } }, { conduta: 'outra', fonte: 'tc' }).conduta === null, '');
+  const ab = C.acertoCaso(A1, { partes: '3', luxacao: 'posterior', conduta: 'reversa', fonte: 'tc' });
+  chk('0.26b: leitura em branco com resultado marcado = "em branco" em cada item', ab.partes === 'em_branco' && ab.luxacao === 'em_branco' && ab.conduta === 'em_branco', JSON.stringify(ab));
+  const cl = [
+    { estudo: { antes: { partes: '2', luxacao: 'nao_avaliavel', conduta: 'fixacao' } }, desfecho: { partes: '2', luxacao: 'posterior', conduta: 'placa', fonte: 'tc' } },   // luxação passou como "não avaliável"
+    { estudo: { antes: { partes: '3', luxacao: 'anterior', conduta: 'reversa' } }, desfecho: { partes: '3', luxacao: 'posterior', conduta: 'reversa', fonte: 'cirurgia' } },   // viu a luxação, lado errado
+    { estudo: { antes: { partes: '2', luxacao: 'posterior', conduta: null } }, desfecho: { partes: '2', luxacao: 'nao', conduta: 'nao_operatorio', fonte: 'staff' } },   // luxação a mais; conduta não respondida
+    { estudo: { antes: { partes: null, luxacao: 'nao', conduta: 'nao_sei' } }, desfecho: { partes: '4', luxacao: 'nao', conduta: 'outra', fonte: 'tc' } },   // partes em branco; "não sei" com "outra"
+    { estudo: { antes: { partes: '2', luxacao: 'nao', conduta: 'fixacao' } }, desfecho: { partes: '2', luxacao: 'nao', conduta: 'outra', fonte: 'tc' }, retirado_em: '2026-12-26T10:00:00Z' },   // "outra" fora; retirado
+  ];
+  const rl = C.resumoAcertos(cl);
+  chk('0.26b: conta de luxação: não avaliável, em branco, luxações confirmadas reconhecidas e luxação a mais',
+    rl.luxacao.certo === 2 && rl.luxacao.errado === 2 && rl.luxacao.naoAvaliavel === 1 && rl.luxacao.emBranco === 0 && rl.luxacao.luxadas === 2 && rl.luxacao.luxadasVistas === 1 && rl.luxacao.luxadasNaoAvaliavel === 1 && rl.luxacao.aMais === 1, JSON.stringify(rl.luxacao));
+  chk('0.26b: conta de partes e de conduta com em branco, "não sei", "outra" e retirados', rl.partes.certo === 4 && rl.partes.errado === 0 && rl.partes.emBranco === 1 && rl.conduta.certo === 2 && rl.conduta.errado === 0 && rl.conduta.naoSabia === 1 && rl.conduta.emBranco === 1 && rl.conduta.outra === 1 && rl.retirados === 1, JSON.stringify([rl.partes, rl.conduta, rl.retirados]));
+  const tl = C.textoAcertos(rl);
+  chk('0.26b: o texto mostra os indeterminados e as luxações que passaram', tl[0] === '5 casos (1 retirado da lista do residente, que continua na conta), 5 com resultado confirmado.' && tl.includes('Partes de Neer: certas em 4 de 4; em branco: 1.') && tl.includes('Luxação: certa em 2 de 4; "não avaliável": 1.')
+    && tl.includes('Luxações confirmadas: reconhecidas antes em 1 de 2 (1 marcadas como "não avaliável").') && tl.includes('Luxação marcada antes, sem luxação no resultado: 1 caso.') && tl.includes('Conduta igual à feita: 2 de 2; "não sei": 1; não respondida: 1; conduta feita "outra", fora da comparação: 1.'), tl.join(' | '));
+  const pl2 = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], cl.map((c, i) => Object.assign({ id: 'k' + i, residente_id: 3, criado: '2026-12-24T10:00:00Z' }, c)));
+  const ln2 = pl2.split('\r\n');
+  chk('0.26b: planilha marca "nao_avaliavel" e "em_branco" e leva quem retirou', ln2[1].includes(';certo;nao_avaliavel;certo;;') && ln2[3].includes(';certo;errado;em_branco;;') && ln2[4].includes(';em_branco;certo;nao_sabia;;') && ln2[5].endsWith(';2026-12-26T10:00:00Z;'), ln2.slice(1, 6).map(l => l.slice(-60)).join(' | '));
+  chk('0.26b: todas as linhas da planilha têm o número de colunas do cabeçalho', ln2.filter(Boolean).every(l => l.split(';').length === C.PLANILHA_COLUNAS.length), String(C.PLANILHA_COLUNAS.length));
+  chk('0.26b: hora local no formato da planilha; texto que não é data vira nada', /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(C.horaLocal('2026-12-24T10:00:00Z')) && C.horaLocal('ontem') === null && C.horaLocal(null) === null, C.horaLocal('2026-12-24T10:00:00Z'));
+  const ec2 = C.estudoCompacto({ estudo: { leituraAntes: { conduta: 'fixacao', hora: 'xx', versao: '0.26', partesSugeridas: 3 }, fotoTrocada: '2026-12-24T11:00:00Z' } });
+  chk('0.26b: o resumo do estudo guarda a versão da trava, a sugestão de partes e a troca de foto; hora inválida vira nada', ec2.antes.versao === '0.26' && ec2.antes.partesSugeridas === '3' && ec2.antes.hora === null && ec2.fotoTrocada === '2026-12-24T11:00:00Z', JSON.stringify(ec2.antes));
+  const ctxR = { destino: 'central', dono: 'r:5' }, agora = Date.parse('2026-12-24T10:00:40Z');
+  const recs = [
+    { id: 'a', fila: { destino: 'central', dono: 'r:5', pendente: true, desde: '2026-12-24T10:00:30Z' }, dados: { semIdentificacao: true } },   // espera normal do envio (10 s)
+    { id: 'b', fila: { destino: 'central', dono: 'r:5', pendente: true, desde: '2026-12-24T09:59:00Z' }, dados: { semIdentificacao: true } },   // pendente há 100 s
+    { id: 'c', fila: { destino: 'central', dono: 'r:5', pendente: true, desde: '2026-12-24T10:00:35Z', erro: 'rede' }, dados: { semIdentificacao: true } },   // falhou agora
+    { id: 'd', fila: { destino: 'central', dono: 'r:8', pendente: true, desde: '2026-12-24T09:00:00Z' }, dados: { semIdentificacao: true } },   // de outro residente
+  ];
+  const sq = C.soAqui(recs, 'central', ctxR, agora);
+  chk('0.26b: a faixa "só neste aparelho" ignora a espera normal do envio e o rascunho de outro residente', sq.n === 2 && sq.esperando === 1 && sq.outros === 0 && C.soAqui(recs, 'central', ctxR).n === 3, JSON.stringify(sq));
+  chk('0.26b: no modo local, o rascunho de residente fica fora da conta (e da lista) de quem abre sem a sessão dele', C.soAqui(recs, 'local', null).n === 0 && C.rascunhoDeOutroResidente(recs[3], ctxR) && !C.rascunhoDeOutroResidente(recs[0], ctxR) && C.rascunhoDeOutroResidente(recs[0], null) && !C.rascunhoDeOutroResidente({ fila: { dono: 'Fulano' } }, null), '');
+  chk('0.26b: o aviso dos casos fora do banco não manda o residente "sair do código de acesso"', /toque em Sair/.test(C.soAquiTexto({ n: 0, outros: 1 }, 'central', true, true)) && /código de acesso/.test(C.soAquiTexto({ n: 0, outros: 1 }, 'central', true, false)), '');
+  chk('0.26b: caso retirado não sobe mais (recusa definitiva); limite de imagens tenta de novo', C.filaErro('retirado').definitivo && !C.filaErro('limite_fotos').definitivo && /limite de imagens/.test(C.filaErro('limite_fotos').texto) && !C.filaErro('aguarde').definitivo, '');
+  const tem = (x, nome) => chk('0.26b tela: ' + nome, html.includes(x), x.slice(0, 90));
+  tem("if ((RES.on || RES.token) && S.estudo && !S.estudo.antes && !S.estudo.legado && (!radio('antesCond') || !radio('antesCert'))) return 'Marque a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';", 'o residente não abre o resultado sem a conduta e a certeza de antes');
+  tem("return readC().idade === null ? 2 : ((S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio) ? 4 : 5);", 'caso reaberto sem a trava volta ao passo 4');
+  tem("$('gCompleto').hidden = dentro;", 'o residente não vê o "Modo completo"');
+  tem("if (!S.estudo || S.estudoPausa || S.estudoAlheio || S.estudo.legado || S.sample || !S.im.ap) return;", 'o caso de outra pessoa aberto pelo responsável não trava a leitura');
+  tem("((MODO === 'local' && RES.token && RES.id) ? { destino: 'central', dono: 'r:' + RES.id } : null)", 'sem rede, o caso do residente leva a marca da fila');
+  tem("localStorage.setItem('uprx-res', JSON.stringify({ token: r.token, id: r.id }))", 'a sessão guardada leva o id do residente');
+  tem("if (!remoto()) return idbList().then(function (l) { var ctx = filaCtx(); return l.filter(function (r) { return !C.rascunhoDeOutroResidente(r, ctx); }); });", 'no modo local, a lista esconde o rascunho de residente');
+  tem("var ops = [{ acao: 'exportar', rotulo: 'Exportar e sair', principal: true }];", 'o Sair avisa dos casos que não subiram');
+  tem("if (!trv) ops.push({ acao: 'apagar', rotulo: 'Apagar deste aparelho e sair' });", 'o Sair não oferece apagar o caso com a leitura travada');
+  tem("if (acao === 'apagar' && !trv) {", 'o Sair não apaga o caso com a leitura travada');
+  tem("limite(filaRoda().then(null, nada), 20000)", 'o Sair espera o envio por 20 s, no máximo');
+  tem("$('resQuem').textContent = 'Enviando os seus casos antes de sair", 'o Sair diz na barra que está enviando');
+
+  // revisão da 0.26: correções confirmadas
+  { const rr = (dono, estudo, pend) => ({ id: 'a', fila: { destino: 'central', dono, pendente: pend !== false }, dados: { estudo } });
+    chk('0.26c: rascunho de residente com a leitura travada é reconhecido', C.travadoDeResidente(rr('r:3', { leituraAntes: { conduta: 'fixacao' } })) === true, '');
+    chk('0.26c: sem a leitura travada, de outra pessoa ou sem a marca, não é', C.travadoDeResidente(rr('r:3', { leituraAntes: null })) === false && C.travadoDeResidente(rr('r:3', null)) === false && C.travadoDeResidente(rr('ana', { leituraAntes: { conduta: 'fixacao' } })) === false
+      && C.travadoDeResidente({ id: 'a', dados: { estudo: { leituraAntes: {} } } }) === false && C.travadoDeResidente(null) === false, ''); }
+  { // o responsável abre um caso de outra pessoa sem a leitura travada: a tela do estudo tem de desenhar (era um TypeError)
+    const extrai = (nome) => { const i = html.indexOf('  function ' + nome + '('); let k = html.indexOf('{', i), d = 0; for (; k < html.length; k++) { if (html[k] === '{') d++; else if (html[k] === '}') { d--; if (d === 0) break; } } return html.slice(i, k + 1); };
+    const roda = (estado, res) => {
+      const nos = {}, marcados = {}, desab = [];
+      const $ = (id) => (nos[id] = nos[id] || { value: '', disabled: false, textContent: '', querySelector: () => (nos[id + '>legend'] = nos[id + '>legend'] || { textContent: '' }) });
+      const doc = { querySelectorAll: (sel) => { const l = [{ disabled: null }, { disabled: null }]; desab.push([sel, l]); return l; } };
+      new Function('S', 'RES', '$', 'setRadio', 'document', extrai('renderEstudo') + '\nreturn renderEstudo();')(estado, res, $, (n, v) => { marcados[n] = v; }, doc);
+      return { nos, marcados, desab };
+    };
+    let r1 = null, e1 = '';
+    try { r1 = roda({ estudo: { tempos: {}, antes: null, legado: false }, estudoAlheio: true }, { on: false, token: '' }); } catch (e) { e1 = e.message; }
+    chk('0.26c: caso de outra pessoa sem leitura travada abre sem erro', !!r1, e1);
+    chk('0.26c: nele, os campos da leitura ficam só para leitura e nada é marcado por cima', !!r1 && r1.desab.every(([, l]) => l.every(n => n.disabled === true)) && !('antesCond' in r1.marcados)
+      && r1.nos.antesNota.textContent === 'Ainda não travada por quem fez o caso.' && /ainda não abriu o resultado/.test(r1.nos.antesResumo.textContent), r1 ? JSON.stringify([r1.marcados, r1.nos.antesNota.textContent]) : e1);
+    let r2 = null; try { r2 = roda({ estudo: { tempos: {}, antes: null, legado: true }, estudoAlheio: true }, { on: false, token: '' }); } catch (e) { e1 = e.message; }
+    chk('0.26c: caso antigo de outra pessoa (sem estudo) também abre', !!r2, e1);
+    const r3 = roda({ estudo: { tempos: {}, antes: { conduta: 'fixacao', certeza: 3, hora: '2026-12-01T12:34:00.000Z' }, nivel: 'R2' }, estudoAlheio: true }, { on: false, token: '' });
+    chk('0.26c: com a leitura travada, o responsável lê "de quem fez o caso", não "sua leitura"', r3.marcados.antesCond === 'fixacao' && /quem fez o caso abriu o resultado\. Não muda\.$/.test(r3.nos.antesNota.textContent) && /^Leitura de quem fez o caso, antes da caixa: fixação, certeza 3\.$/.test(r3.nos.antesResumo.textContent), r3.nos.antesNota.textContent + ' | ' + r3.nos.antesResumo.textContent);
+    const r4 = roda({ estudo: { tempos: {}, antes: null }, estudoAlheio: false }, { on: true, token: 'x', ano: 'R2' });
+    chk('0.26c: no caso do próprio residente, sem trava, os campos seguem abertos', r4.desab[0][1].every(n => n.disabled === false) && r4.nos.nivel.value === 'R2' && r4.nos.nivel.disabled === true, JSON.stringify(r4.desab[0][1]));
+  }
+  tem("if (S.estudoAlheio) return S.estudoBruto || null;", 'o responsável não muda o estudo do caso de outra pessoa');
+  tem("if (mexeu) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (x) {} try { loadSample(); } catch (x) {} }", 'caso que falha ao abrir não fica pela metade na tela');
+  tem("S.im[v].salva = fl ? !(fl.pendente === true && Array.isArray(fl.imgs) && fl.imgs.indexOf(v) >= 0) : meta.local !== true;", 'caso do aparelho sem a marca da fila sobe com as imagens quando é assumido');
+  tem("if (!remoto()) return idbGet(id).then(function (r) { return (r && r.rec && C.rascunhoDeOutroResidente(r.rec, filaCtx())) ? { rec: null, imgs: {} } : r; });", 'no modo local, o rascunho de outro residente não abre');
+  tem("else if (r && r.erro === 'sessao') return resSessaoCaiu();", 'sessão que cai na abertura do app');
+  tem("if (meu) { clearTimeout(saveTimer); loadSample(); }", 'sessão que cai tira da tela o rascunho do residente');
+  tem("if (!S.sample && C.rascunhoDeOutroResidente({ fila: S.fila }, { dono: 'r:' + r.id })) {", 'quem entra não leva o rascunho de outro residente');
+  tem("var recusa = function () { throw { name: 'travado_sem_banco' }; };", 'caso com a leitura travada não é apagado antes de chegar ao banco');
+  tem("if (!remoto()) return idbGet(id).then(null, semRec).then(function (loc) { if (preso(loc)) recusa(); return idbDel(id); });", 'sem rede, o caso travado do residente não é apagado');
+  tem("(j && j.soAparelho) ? 'Caso apagado deste aparelho: ele ainda não tinha chegado ao banco.'", 'o rascunho que nunca subiu não é dito apagado do banco');
+  tem("if (tab === 'treino' && resAcesso()) tab = 'pontos';", 'o residente não entra no Treino');
+  tem("if (l.length && !resAcesso()) $('mdTreino').hidden = false;", 'o botão Treino não aparece para o residente');
+  tem("if (ft.v === 'ap' && 'trocada' in ft && S.estudo) S.estudo.fotoTrocada = ft.trocada;", 'desfazer a troca do AP desfaz a marca de foto trocada');
+  tem("(typeof r.desfechoEm === 'string' && r.exportado < r.desfechoEm)", 'resultado marcado depois da exportação volta a pedir exportação');
+  tem("if (S.doBanco) rec.doBanco = S.doBanco;", 'a cópia do aparelho guarda de quem é o caso de residente');
+  tem("delete caso.imagensNuvem; delete caso.fila; delete caso.doBanco;", 'essa nota não vai para o servidor');
+  tem("if (!ctx || !DB || !remoto() || FILA_RECUSADA) return Promise.resolve(0);", 'código recusado: o aparelho para de reenviar sozinho');
+  tem("if (MODO === 'central' && IA.admin) pnAbre(true);", 'apagar na lista atualiza o painel');
+  tem("if (S.donoBanco === 'r:' + rid) {", 'apagar o residente fecha o caso dele que estava aberto');
+  tem("r.erro === 'senha_zerada' || (r.erro === 'codigo_troca' && !RES.troca)", 'código de troca pedido no primeiro acesso abre o campo do código');
+  tem('id="pnAviso" role="status"', 'o aviso do código curto não interrompe o leitor de tela');
+  tem('autocomplete="username"', 'o nome do residente é o usuário para o gerenciador de senhas');
+  tem("'Senha errada. Se esqueceu, peça ao responsável pelo projeto para zerar a sua senha.", 'a senha errada diz o que fazer');
+  tem("if (e === 'senha_fraca')", 'senha fraca tem texto');
+  tem("Já existe cadastro com este nome. Se é você, toque em", 'homônimo tem saída');
+  tem("Vão ao banco do projeto o seu nome, o seu ano e os casos que você salvar", 'o cadastro diz o que vai ao banco');
+  tem("'/api/painel/apagar_residente', { codigo: IA.codigo, residente: rid, confirmar: true }", 'o painel apaga o residente com confirmação');
+  tem("'/api/painel/ano', { codigo: IA.codigo, residente: rid, ano: ano }", 'o painel troca o ano');
+  tem("D.avisos.codigoAdminCurto === true", 'o painel avisa o código de administrador curto');
+  tem("'data-pn': 'resultado', 'aria-expanded': 'false'", 'o botão Resultado diz se o formulário está aberto');
+  tem("['', 'Ainda não sei']", 'o resultado pode voltar a branco');
+  tem("Parte = segmento desviado mais de 1 cm ou 45° (Neer)", 'o resultado define parte');
+  tem("frSel('conduta', 'Conduta decidida no primeiro atendimento'", 'a conduta do resultado tem momento');
+  tem("var cs = (est && C.CONDUTAS_FEITAS.indexOf(est.condutaServico) >= 0) ? est.condutaServico : null", 'a conduta do caso preenche a do resultado');
+  tem("podeRes = !r.soAqui && travado && !doResp;", 'Resultado só depois da trava e sem a marca do responsável');
+  tem("['dono', 'residente', 'anoNoCaso', 'estudo', 'desfecho', 'desfechoQuem', 'desfechoEm', 'desfechoTrocas']", 'a exportação leva o residente e o resultado');
+  tem("'Ver resultado' :", 'o botão do passo 4 cabe numa linha');
+  tem("if (location.hash === '#treino' && !resAcesso()) go('treino');", '#treino não abre para o residente');
+  tem("if (saveAgain) { saveAgain = false; soAquiAtualiza(); return saveNow(); }", 'a faixa "só neste aparelho" se atualiza também quando a gravação seguinte não acha mudança');
+  tem("trav ? el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'resultado'", 'no painel, o Resultado só aparece depois da leitura travada');
+}
 
 // B6. opções equivalentes fora do verde
   const NOTA_VERDE = 'a primeira é a que a evidência apoia';
@@ -1097,7 +1266,7 @@ try {
   // botão voltar
   chk('abas: #treino continua valendo; as abas do úmero não mudam o endereço', C.abaEndereco('treino') === '#treino' && ['pontos', 'achados', 'paciente', 'resultado', 'casos'].every(t => C.abaEndereco(t) === ''), '#treino');
   chk('abas: o voltar acha a aba pelo endereço ou pelo histórico; sem nada (ou o antigo #fratura), Imagem', C.abaDoEndereco('#fratura', null) === 'pontos' && C.abaDoEndereco('#treino', { uprx: 'casos' }) === 'treino' && C.abaDoEndereco('', { uprx: 'achados' }) === 'achados' && C.abaDoEndereco('', null) === 'pontos' && C.abaDoEndereco('', { uprx: 'xx' }) === 'pontos', 'abaDoEndereco');
-  chk('tela: cada troca de aba entra no histórico (pushState) e o voltar (popstate) vai para a aba anterior', ui.includes('history.pushState(st, \'\', url)') && ui.includes("window.addEventListener('popstate', function (e) { if (location.hash === '#fratura') avisoFratura(); else go(C.abaDoEndereco(location.hash, e.state), true); })") && ui.includes("if (location.hash === '#treino') go('treino');"), 'pushState e popstate');
+  chk('tela: cada troca de aba entra no histórico (pushState) e o voltar (popstate) vai para a aba anterior', ui.includes('history.pushState(st, \'\', url)') && ui.includes("var aba = C.abaDoEndereco(location.hash, e.state); go(aba === 'treino' && resAcesso() ? 'pontos' : aba, true);") && ui.includes("if (location.hash === '#treino' && !resAcesso()) go('treino');"), 'pushState e popstate');
   chk('tela: nada de innerHTML', !/innerHTML/.test(html), 'sem innerHTML');
 } catch (e) { chk('WP4: as funções da foto, da fila e das abas existem no núcleo', false, e && e.message); }
 
@@ -1117,7 +1286,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.25'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.26'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: nada só do onnxruntime ou do modelo', !/onnx|jsdelivr|wasm|modelo/i.test(src), 'sem onnx');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1156,7 +1325,7 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.25', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.26', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');
