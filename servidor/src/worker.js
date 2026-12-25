@@ -15,7 +15,9 @@
 //   POST /api/treino/lista    casos de treino (bases externas), na ordem sorteada para quem pediu, e as respostas dele
 //   POST /api/treino/imagem   a imagem de um caso de treino
 //   POST /api/treino/responder grava a classificação de quem pediu para um caso de treino; a resposta anterior fica no histórico
-//   POST /api/treino/respostas todas as respostas (administrador) ou as suas, no formato da tela Treino
+//   POST /api/treino/respostas todas as respostas (administrador, com o nome e o ano dos residentes) ou as suas, no formato da tela Treino
+//   POST /api/treino/liberar  (0.32) o residente digita uma vez o código do treino que o responsável passou; daí em diante a sessão dele abre
+//                             lista, imagem e responder, só dos casos sem restrição, sem o código da base nem a observação
 // Residentes (0.26), com nome e senha próprios em vez de código (só com o banco ligado):
 //   POST /api/residente/entrar   nome e senha; no primeiro acesso cria o residente (com o ano); depois de a senha ser zerada,
 //                                a nova só é criada com o código de troca que o administrador recebeu
@@ -24,7 +26,7 @@
 //   POST /api/residente/desfecho o resultado confirmado (TC, cirurgia ou staff) de um caso do próprio residente; só depois da leitura
 //                                de antes travada ("sem_leitura") e nunca por cima do que o responsável marcou ("corrigido_pelo_responsavel")
 //   Com a sessão ("token" no lugar de "codigo"), o residente usa /api/casos/* só para os próprios casos e, desde a 0.29, /api/sugestao
-//   (a leitura automática), dentro do teto diário; Treino e painel, não.
+//   (a leitura automática), dentro do teto diário; o Treino só depois de liberado com o código do treino (0.32); painel, não.
 // Tetos da leitura automática (0.29, só com o banco ligado): IA_DIA_PESSOA pedidos por pessoa, IA_DIA_RESIDENTES de todos os residentes juntos e IA_DIA_TOTAL no servidor todo, por dia (UTC).
 //   Cada radiografia gasta 2 pedidos (a foto inteira; o recorte ampliado, com a fratura de novo e os pontos). Estourou: 429 "limite_dia", e nada vai à IA. Só o pedido que não chega a ser respondido (IA fora do ar, limite da conta) é devolvido; o que a IA recusa como inválido, não.
 //   A leitura de antes da caixa, depois de travada, não muda mais: vale a primeira que chegou ao banco, e o administrador nunca a regrava.
@@ -35,6 +37,9 @@
 //   POST /api/painel/desfecho    marca, confirma ou corrige o resultado de um caso de residente (o do responsável prevalece)
 //   POST /api/painel/zerar       zera a senha de um residente e devolve o código de troca, de uso único, para passar só a ele
 //   POST /api/painel/ano         corrige o ano de um residente (os casos já gravados ficam com o ano do dia do caso)
+//   POST /api/painel/treino        (0.32) o código do treino, quem já entrou com ele e quantas radiografias cada um respondeu
+//   POST /api/painel/treino_codigo cria um código novo (o antigo deixa de valer para quem ainda não entrou) ou fecha a entrada
+//   POST /api/painel/treino_acesso tira ou devolve o acesso de um residente ao treino (as respostas dele ficam)
 //   POST /api/painel/apagar_residente  apaga o residente, os casos e as imagens dele, e tira o nome do registro (pedido de exclusão, LGPD)
 // Esperas. Senha ou código de troca errado, por rede e nome: 5 erros seguidos dão 10 minutos, que dobram a cada erro seguinte, até um dia.
 // Código de acesso errado, por rede, em janelas fixas de 10 minutos: com 10 erros na janela, os pedidos com código dessa rede (também os de
@@ -54,7 +59,7 @@
 // Ligações (wrangler.toml):            DB (D1), FOTOS (KV) e MODELOS (KV, o leitor que roda no celular)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO, IA_DIA_PESSOA, IA_DIA_RESIDENTES, IA_DIA_TOTAL
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, ANOS_RES, desfechoLimpo, estudoCompacto, versaoAntes } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, treinoBlocos, TREINO_BLOCO, ANOS_RES, desfechoLimpo, estudoCompacto, versaoAntes } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
@@ -80,7 +85,12 @@ const SQL_TREINO = [
   "CREATE TABLE IF NOT EXISTS treino_casos (codigo TEXT PRIMARY KEY, base TEXT, obs TEXT, largura INTEGER, altura INTEGER, chave TEXT NOT NULL, criado TEXT, " +
     "vistas INTEGER NOT NULL DEFAULT 1, pacote INTEGER NOT NULL DEFAULT 0, restrito INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS treino_respostas (caso TEXT NOT NULL, leitor TEXT NOT NULL, leitura TEXT NOT NULL, conferido INTEGER NOT NULL DEFAULT 0, alterado TEXT, PRIMARY KEY (caso, leitor))",
+  // 0.32: o treino dos residentes. Um código só, que o responsável cria no painel e passa a quem ele quer; ele precisa poder ver o código de novo, e
+  // o que o código abre são radiografias públicas: por isso fica escrito, e não só o resumo. treino_acesso: quem já entrou (ativo = 0: o responsável tirou).
+  "CREATE TABLE IF NOT EXISTS treino_codigo (id INTEGER PRIMARY KEY CHECK (id = 1), codigo TEXT NOT NULL, criado TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS treino_acesso (residente_id INTEGER PRIMARY KEY, desde TEXT NOT NULL, ativo INTEGER NOT NULL DEFAULT 1)",
 ];
+const MAX_TREINO_RES_DIA = 600;         // respostas do treino por residente por dia
 
 /* Residentes (0.26): o mesmo desenho do Tem fratura? (servidor 0.8). Senha em PBKDF2-SHA256; sessão de 180 dias guardada só em SHA-256;
    espera depois de senhas erradas, por rede e nome; tetos do dia para contas novas, casos e imagens; código de troca de uso único. */
@@ -555,16 +565,23 @@ function mesmaLeitura(a, b) {
 
 async function treinoLista(env, q) {
   await preparaBanco(env);
-  const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura, vistas FROM treino_casos WHERE restrito = 0 OR ? = 1 ORDER BY codigo LIMIT 5000").bind(q.admin ? 1 : 0).all();
+  const c = await env.DB.prepare("SELECT codigo, base, obs, largura, altura, vistas, restrito, criado FROM treino_casos WHERE restrito = 0 OR ? = 1 ORDER BY codigo LIMIT 5000").bind(q.admin ? 1 : 0).all();
   const r = await env.DB.prepare("SELECT caso, leitura, conferido, alterado FROM treino_respostas WHERE leitor = ?").bind(q.nome).all();
+  // 0.32: o residente lê tudo às cegas (nem o nome da base, nem a observação, nem o tamanho do lote), em blocos comuns a todos
+  // O responsável recebe primeiro as que os residentes leem, nos mesmos blocos (a leitura dele é a referência); as restritas, que só ele vê, vão no fim
+  const res = Boolean(q.residente), todos = c.results || [], livre = (x) => x.restrito !== 1;
+  // Antes de tudo vêm as que algum residente já respondeu: sem a leitura do responsável nelas, o painel não tem com o que comparar
+  const lidas = q.admin ? new Set(((await env.DB.prepare("SELECT DISTINCT caso FROM treino_respostas WHERE conferido = 1 AND leitor LIKE 'r:%'").all()).results || []).map((x) => x.caso)) : null;
+  const primeiro = (l) => (lidas ? [...l.filter((x) => lidas.has(x.codigo)), ...l.filter((x) => !lidas.has(x.codigo))] : l);
+  const ordem = res ? treinoBlocos(todos, q.nome) : q.admin ? [...primeiro(treinoBlocos(todos.filter(livre), q.nome)), ...treinoOrdem(todos.filter((x) => !livre(x)), q.nome)] : treinoOrdem(todos, q.nome);
   // Ordem sorteada para cada leitor (semente: leitor, base e código), a mesma conta do app: a ordem dos códigos deixava ver a classe da base.
   // Lote cego: a observação (que pode trazer o rótulo da origem ou a nota do modelo) e o nome da base não saem do servidor.
-  const casos = treinoOrdem(c.results || [], q.nome).map((x) => {
-    const cego = String(x.obs || "").startsWith(MARCA_CEGO);
-    return { codigo: x.codigo, base: cego ? "" : x.base || "", obs: cego ? "" : x.obs || "", largura: x.largura || 0, altura: x.altura || 0, vistas: Math.max(1, x.vistas || 1), cego };
+  const casos = ordem.map((x) => {
+    const cego = res || String(x.obs || "").startsWith(MARCA_CEGO);
+    return { codigo: x.codigo, base: cego ? "" : x.base || "", obs: cego ? "" : x.obs || "", largura: x.largura || 0, altura: x.altura || 0, vistas: Math.max(1, x.vistas || 1), cego, ...(q.admin && !livre(x) ? { restrito: true } : {}) };
   });
   return [200, {
-    ok: true, leitor: q.nome, casos,
+    ok: true, leitor: q.nome, casos, ...(res ? { residente: true, bloco: TREINO_BLOCO } : {}),
     respostas: (r.results || []).map((x) => {
       const o = lerJson(x.leitura, {});
       return { caso: x.caso, leitura: treinoLeitura(o), conferido: x.conferido === 1, alterado: x.alterado || null, historico: historicoDe(o) };
@@ -612,9 +629,10 @@ async function treinoResponder(env, q, p) {
   if (typeof p.caso !== "string" || !RE_TREINO.test(p.caso) || !p.leitura || typeof p.leitura !== "object") return [400, { ok: false, erro: "pedido_invalido" }];
   const l = treinoLeitura(p.leitura);
   const conferido = p.conferido === true;
-  if (conferido && treinoFalta(l).length) return [400, { ok: false, erro: "incompleto" }];
+  if (conferido && treinoFalta(l, Boolean(q.residente)).length) return [400, { ok: false, erro: "incompleto" }];
   const x = await casoTreino(env, q, p.caso);
   if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+  if (q.residente && !(await cabe(env.DB, "treino:" + q.nome, MAX_TREINO_RES_DIA))) return [429, { ok: false, erro: "limite_dia", de: "voce" }];
   // A resposta nova não apaga a antiga: a que já valia (conferida) e é diferente vai para o histórico, dentro da mesma coluna.
   const atual = await env.DB.prepare("SELECT leitura, conferido, alterado FROM treino_respostas WHERE caso = ? AND leitor = ?").bind(p.caso, q.nome).first();
   let historico = [];
@@ -624,7 +642,9 @@ async function treinoResponder(env, q, p) {
     historico = historicoDe(o);
     if (atual.conferido === 1 && !mesmaLeitura(velha, l)) historico.push({ leitura: velha, alterado: atual.alterado || null });
   }
-  const agora = new Date().toISOString();
+  // 0.32: a resposta que esperou no aparelho vale pela hora em que foi dada; se já há aqui uma mais nova (dada em outro aparelho), fica a mais nova
+  const atraso = Number.isFinite(p.atraso) && p.atraso > 60000 ? Math.min(p.atraso, 400 * 864e5) : 0, agora = new Date(Date.now() - atraso).toISOString();
+  if (atraso && atual && atual.conferido === 1 && String(atual.alterado || "") > agora) return [200, { ok: true, alterado: atual.alterado, anteriores: historico.length, antiga: true }];
   await env.DB.prepare(
     "INSERT INTO treino_respostas (caso, leitor, leitura, conferido, alterado) VALUES (?, ?, ?, ?, ?) " +
     "ON CONFLICT (caso, leitor) DO UPDATE SET leitura = excluded.leitura, conferido = excluded.conferido, alterado = excluded.alterado",
@@ -634,7 +654,8 @@ async function treinoResponder(env, q, p) {
 
 async function treinoRespostas(env, q) {
   await preparaBanco(env);
-  const sql = "SELECT r.caso, r.leitor, r.leitura, r.conferido, r.alterado, c.base FROM treino_respostas r LEFT JOIN treino_casos c ON c.codigo = r.caso" +
+  const sql = "SELECT r.caso, r.leitor, r.leitura, r.conferido, r.alterado, c.base, c.restrito, s.nome, s.ano FROM treino_respostas r LEFT JOIN treino_casos c ON c.codigo = r.caso " +
+    "LEFT JOIN residentes s ON s.id = CAST(substr(r.leitor, 3) AS INTEGER) AND r.leitor LIKE 'r:%'" +
     (q.admin ? "" : " WHERE r.leitor = ?") + " ORDER BY r.caso, r.leitor";
   const st = env.DB.prepare(sql);
   const r = await (q.admin ? st : st.bind(q.nome)).all();
@@ -642,9 +663,44 @@ async function treinoRespostas(env, q) {
     ok: true, app: "umero-proximal-rx", tipo: "treino", versao: VERSAO, exportado: new Date().toISOString(),
     itens: (r.results || []).map((x) => {
       const o = lerJson(x.leitura, {});
-      return { codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(o), historico: historicoDe(o) };
+      return { codigo: x.caso, leitor: x.leitor, base: x.base || "", conferido: x.conferido === 1, alterado: x.alterado || null, leitura: treinoLeitura(o), historico: historicoDe(o), ...(x.restrito === 1 ? { restrito: true } : {}), ...(x.nome ? { nome: x.nome, ano: x.ano || "" } : {}) };
     }),
   }];
+}
+
+/* 0.32: o treino dos residentes. O código abre uma vez; depois vale a sessão. */
+async function acessoTreino(env, id) {
+  await preparaBanco(env);
+  const a = await env.DB.prepare("SELECT ativo FROM treino_acesso WHERE residente_id = ?").bind(id).first();
+  return a ? a.ativo === 1 : null;   // null: nunca entrou; false: o responsável tirou
+}
+async function treinoLiberar(env, q, p) {
+  if (!q.residente) return [404, { ok: false, erro: "nao_encontrado" }];
+  const id = q.residente.id, ja = await acessoTreino(env, id);
+  if (ja) return [200, { ok: true }];
+  if (ja === false) return [403, { ok: false, erro: "treino_tirado" }];
+  const dado = trocaLimpa(p.codigo_treino), agora = Date.now();
+  if (dado.length !== 8) return [400, { ok: false, erro: "codigo_treino" }];
+  const kt = (await sha("treino|" + id)).slice(0, 32), espera = await reserva(env.DB, kt, agora);   // a mesma espera da senha: 5 erros seguidos, 10 minutos
+  if (espera) return [429, { ok: false, erro: "aguarde", minutos: espera }];
+  const c = await env.DB.prepare("SELECT codigo FROM treino_codigo WHERE id = 1").first();
+  if (!c || !igual(trocaLimpa(c.codigo), dado)) return [403, { ok: false, erro: "codigo_treino" }];
+  await env.DB.prepare("DELETE FROM tentativas WHERE chave = ?").bind(kt).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO treino_acesso (residente_id, desde) VALUES (?, ?)").bind(id, new Date(agora).toISOString()).run();
+  await anota(env, quemRes(q.residente), "entrar_treino", id);
+  return [200, { ok: true }];
+}
+/* o que o painel mostra do treino */
+async function painelTreino(env) {
+  const [c, a, n, k] = await env.DB.batch([
+    env.DB.prepare("SELECT codigo, criado FROM treino_codigo WHERE id = 1"),
+    env.DB.prepare("SELECT residente_id, desde, ativo FROM treino_acesso"),
+    env.DB.prepare("SELECT leitor, COUNT(*) AS n, MAX(alterado) AS ultima FROM treino_respostas WHERE conferido = 1 GROUP BY leitor"),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM treino_casos WHERE restrito = 0"),
+  ]);
+  const cod = (c.results || [])[0], conta = new Map((n.results || []).map((x) => [x.leitor, x]));
+  return [200, { ok: true, codigo: cod ? cod.codigo : null, criado: cod ? cod.criado : null, casos: ((k.results || [])[0] || {}).n || 0,
+    acessos: (a.results || []).map((x) => { const r = conta.get("r:" + x.residente_id) || {}; return { residente: x.residente_id, desde: x.desde, ativo: x.ativo === 1, respostas: r.n || 0, ultima: r.ultima || null }; }) }];
 }
 
 /* ---------- residentes (0.26): nome e senha próprios; cada um guarda os seus casos e marca o resultado ---------- */
@@ -913,6 +969,22 @@ async function painelRota(env, q, rota, p) {
     if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
     return gravaDesfecho(env, x, p.desfecho === null ? null : p.desfecho, q.nome, "responsavel");
   }
+  if (rota === "/api/painel/treino") return painelTreino(env);
+  if (rota === "/api/painel/treino_codigo") {   // um código novo troca o antigo; quem já entrou continua
+    if (p.acao === "fechar") await env.DB.prepare("DELETE FROM treino_codigo").run();
+    else if (p.acao === "novo") await env.DB.prepare("INSERT INTO treino_codigo (id, codigo, criado) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET codigo = excluded.codigo, criado = excluded.criado").bind(codigoTroca(), new Date().toISOString()).run();
+    else return [400, { ok: false, erro: "dados_invalidos" }];
+    await anota(env, q.nome, p.acao === "novo" ? "criar_codigo_treino" : "fechar_treino", "");
+    return painelTreino(env);
+  }
+  if (rota === "/api/painel/treino_acesso") {   // também libera direto quem o responsável escolher, sem código
+    if (typeof p.ativo !== "boolean") return [400, { ok: false, erro: "dados_invalidos" }];
+    const r = Number.isInteger(p.residente) ? await env.DB.prepare("SELECT id FROM residentes WHERE id = ?").bind(p.residente).first() : null;
+    if (!r) return [404, { ok: false, erro: "nao_encontrado" }];
+    await env.DB.prepare("INSERT INTO treino_acesso (residente_id, desde, ativo) VALUES (?, ?, ?) ON CONFLICT (residente_id) DO UPDATE SET ativo = excluded.ativo").bind(r.id, new Date().toISOString(), p.ativo ? 1 : 0).run();
+    await anota(env, q.nome, p.ativo ? "liberar_treino" : "tirar_do_treino", r.id);
+    return painelTreino(env);
+  }
   if (rota === "/api/painel/ano") {   // o ano do cadastro; cada caso já gravado guarda o ano do dia em que foi feito
     if (!ANOS_RES.includes(p.ano)) return [400, { ok: false, erro: "dados_invalidos" }];
     const r = Number.isInteger(p.residente) ? await env.DB.prepare("SELECT id, ano FROM residentes WHERE id = ?").bind(p.residente).first() : null;
@@ -937,6 +1009,8 @@ async function painelRota(env, q, rota, p) {
       imagensDele(),
       env.DB.prepare("DELETE FROM casos WHERE residente_id = ? OR dono = ?").bind(r.id, dono),
       env.DB.prepare("DELETE FROM sessoes WHERE residente_id = ?").bind(r.id),
+      env.DB.prepare("DELETE FROM treino_respostas WHERE leitor = ?").bind(dono),
+      env.DB.prepare("DELETE FROM treino_acesso WHERE residente_id = ?").bind(r.id),
       env.DB.prepare("DELETE FROM residentes WHERE id = ?").bind(r.id),
       env.DB.prepare("UPDATE registro SET quem = ? WHERE quem LIKE ?").bind(dono + " (excluído)", dono + " %"),
       nota(env, q.nome, "apagar_residente", r.id + " (" + cs.length + " casos)"),
@@ -1102,12 +1176,16 @@ export default {
 
     let r;
     try {
-      // o residente usa as rotas dos próprios casos e, desde a 0.29, a leitura automática (com teto do dia); Treino, painel e /api/entrar ficam com quem tem código
-      if (q.residente && !rota.startsWith("/api/casos/") && rota !== "/api/sugestao") r = [404, { ok: false, erro: "nao_encontrado" }];
+      // o residente usa as rotas dos próprios casos, a leitura automática (0.29, com teto do dia) e, depois de liberado, o Treino (0.32); as respostas de todos, o painel e /api/entrar ficam com quem tem código
+      const doTreino = Boolean(q.residente) && ["/api/treino/liberar", "/api/treino/lista", "/api/treino/imagem", "/api/treino/responder"].includes(rota);
+      const abre = doTreino && rota !== "/api/treino/liberar" ? await acessoTreino(env, q.residente.id) : true;
+      if (q.residente && !doTreino && !rota.startsWith("/api/casos/") && rota !== "/api/sugestao") r = [404, { ok: false, erro: "nao_encontrado" }];
+      else if (!abre) r = [403, { ok: false, erro: abre === false ? "treino_tirado" : "sem_treino" }];
       else if (rota === "/api/entrar") r = [200, { ok: true, nome: q.nome, admin: q.admin, banco: temBanco, ia: Boolean(env.ANTHROPIC_API_KEY) }];
       else if (rota === "/api/sugestao" || rota === "/sugestao") r = await sugestao(env, p, q, temBanco);
       else if ((rota.startsWith("/api/casos/") || rota.startsWith("/api/treino/") || rota.startsWith("/api/painel/")) && !temBanco) r = [503, { ok: false, erro: "indisponivel" }];
       else if (rota.startsWith("/api/painel/")) r = q.admin ? await painelRota(env, q, rota, p) : [404, { ok: false, erro: "nao_encontrado" }];
+      else if (rota === "/api/treino/liberar") r = await treinoLiberar(env, q, p);
       else if (rota === "/api/treino/lista") r = await treinoLista(env, q);
       else if (rota === "/api/treino/imagem") r = await treinoImagem(env, q, p);
       else if (rota === "/api/treino/responder") r = await treinoResponder(env, q, p);

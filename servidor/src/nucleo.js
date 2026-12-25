@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.31';
+  var VERSAO = '0.32';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -155,7 +155,7 @@ var Core = (function () {
   function tracosLimpos(l) { return Array.isArray(l) ? REGIOES.map(function (d) { return d.id; }).filter(function (id) { return l.indexOf(id) >= 0; }) : null; }
   function iaResumo(ia) {
     var L = iaLeitura(ia); if (!L.vistas.length) return null;
-    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota, modelo: iaModelo(ia) };
+    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota, modelo: iaModelo(ia), partesFaixa: L.partesFaixa || undefined };
   }
   /* 0.31: a leitura do app que estava na tela quando a pessoa seguiu: a incidência lida depois da trava fica de fora. Quem não viu nenhuma fica com todas. */
   function iaAteTrava(ia, depois) {
@@ -191,7 +191,8 @@ var Core = (function () {
   function estudoCompacto(d) {
     var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
     d = ob(d) || {};
-    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla);
+    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla), ia = iaResumo(iaAteTrava(d.sugestaoIA, e.leituraDepois));
+    if (ia && a && versaoAntes(a.versao, '0.32')) ia.partesFaixa = null;   /* caso respondido antes da 0.32: a tela não mostrava a sugestão de Neer, e ela não entra na conta */
     return { v: 1,
       antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
         headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true, iaOculta: a.iaOculta === true, condutaAposLeitura: a.condutaAposLeitura === true, horaLeitura: isoOuNada(a.horaLeitura),
@@ -208,7 +209,7 @@ var Core = (function () {
       /* 0.27: o estrato congelado quando o resultado abriu, a TC e a redução no PS */
       estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']), semColo: umDe(f.semColo, SEM_COLO), fise: umDe(p.fise, FISE),
       /* 0.29: a resposta final sobre haver fratura e a leitura automática do caso (null quando ela não rodou), para medir as duas contra o resultado */
-      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: iaResumo(iaAteTrava(d.sugestaoIA, e.leituraDepois)) };
+      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: ia };
   }
   /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
      'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
@@ -250,7 +251,7 @@ var Core = (function () {
       if (des.fratura) r.fratura = ia.fratura === 'duvida' ? 'suspeita' : ia.fratura === des.fratura;
       /* a mesma conta do residente: parte das regiões, sem nenhuma a mais, é "em parte". O leitor do aparelho só procura duas: calado diante de outra, "não lê" */
       if (des.tracos) r.onde = on.length ? acertoOnde(on, des.tracos) : (!apar || des.tracos.some(function (t) { return APP_REGIOES.indexOf(t) >= 0; }) ? false : 'nao_le');
-      if (des.partes) r.partes = ia.partes ? ia.partes === des.partes : (!apar && ia.fratura === 'nao' ? false : 'nao_le');
+      if (des.partes) r.partes = ia.partes ? ia.partes === des.partes : (ia.partesFaixa ? (ia.partesFaixa.indexOf(des.partes) >= 0 ? 'sugestao_certa' : 'sugestao_errada') : (!apar && ia.fratura === 'nao' ? false : 'nao_le'));
       if (des.luxacao) r.luxacao = apar ? 'nao_le' : (LUX_CONF.indexOf(ia.luxacao) >= 0 ? ia.luxacao === des.luxacao : 'nao_avaliavel');
     }
     if (des.conduta && cApp) { var g = grupoConduta(des.conduta); if (g) { var ms = cApp.topo.map(function (t) { return mesmaConduta(t, des.conduta); }); r.conduta = !ms.length ? 'sem_proposta' : (ms.indexOf(true) >= 0 ? (cApp.topo.length > 1 ? 'entre_apoiadas' : true) : (ms.indexOf('parcial') >= 0 ? 'parcial' : false)); } }
@@ -258,7 +259,7 @@ var Core = (function () {
   }
   /* 0.31: a resposta travada de quem leu contra a leitura do app, item por item. O silêncio do app não é erro de ninguém: ele deixa passar região
      (acha o colo em 68 e a tuberosidade maior em 44 de cada 100, em foto de tela simulada). Só pede decisão ("pede") o que o app afirma e a pessoa não respondeu igual.
-     L: iaLeitura(ia) ou o resumo guardado (iaResumo). Selos: igual, diferente, app_duvida, app_nao_viu, app_nao_le, nao_bate, nao_sabia, em_branco. */
+     L: iaLeitura(ia) ou o resumo guardado (iaResumo). Selos: igual, diferente, app_duvida, app_nao_viu, app_nao_le, nao_bate, nao_sabia, em_branco; 0.32, nas partes: na_faixa e fora_da_faixa (a sugestão do app). */
   function comparaLeitura(P, L) {
     P = previaLimpa(P); if (!P || !L || !L.fratura) return null;
     var ap = (L.tracos || []).filter(function (t) { return t !== 'hs'; }), apar = L.motor === 'aparelho', lx = L.luxacao !== undefined ? L.luxacao : L.lux, it = [], eu = P.tracos.filter(function (t) { return t !== 'hs'; });
@@ -273,9 +274,9 @@ var Core = (function () {
       else if (faltam.length) poe('onde', 'diferente', true, naoLe.length ? 'nao_le' : '');
       else if (sobram.length > naoLe.length) poe('onde', 'app_nao_viu', false, naoLe.length ? 'nao_le' : '');
       else poe('onde', ap.length ? (naoLe.length ? 'igual_no_que_le' : 'igual') : 'app_nao_le', false, naoLe.length ? 'nao_le' : '');
-      if (P.fratura === 'sim' || P.partes || (L.partes && L.fratura !== 'nao')) {
+      if (P.fratura === 'sim' || P.partes || (L.partes && L.fratura !== 'nao') || (L.partesFaixa && L.fratura === 'sim')) {   /* a sugestão de Neer aparece também para quem não viu ou não sabia da fratura */
         var co = coerencia({ partes: P.partes, fx_cc: eu.indexOf('cc') >= 0, fx_tm: eu.indexOf('tm') >= 0, fx_tme: eu.indexOf('tme') >= 0, fx_ca: eu.indexOf('ca') >= 0 }, null);
-        poe('partes', co ? 'nao_bate' : (L.partes ? (!P.partes ? (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco')) : (P.partes === L.partes ? 'igual' : 'diferente')) : 'app_nao_le'), !co && !!L.partes && !!P.partes && P.partes !== L.partes, co);
+        poe('partes', co ? 'nao_bate' : (L.partes ? (!P.partes ? (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco')) : (P.partes === L.partes ? 'igual' : 'diferente')) : (L.partesFaixa ? (P.partes ? (L.partesFaixa.indexOf(P.partes) >= 0 ? 'na_faixa' : 'fora_da_faixa') : (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco'))) : 'app_nao_le')), !co && !!L.partes && !!P.partes && P.partes !== L.partes, co);
       }
     }
     var luxApp = lx === 'anterior' || lx === 'posterior';
@@ -284,6 +285,14 @@ var Core = (function () {
     else if (P.luxacao) poe('luxacao', 'app_nao_le', false);
     return { itens: it, pede: it.some(function (x) { return x.pede; }) };
   }
+  /* 0.32: a sugestão de Neer do app. Ele não mede o desvio, que é o que decide a parte; pelas regiões que viu, diz entre quais números ela fica:
+     um traço só, 1 ou 2; colo e uma tuberosidade, 2 ou 3; colo e as duas, 3 ou 4. É sugestão: não pede decisão nem preenche o caso. */
+  function neerSugerido(L) {
+    if (!L || L.fratura !== 'sim' || L.partes) return null;
+    var t = L.tracos || [], colo = t.indexOf('cc') >= 0 || t.indexOf('ca') >= 0, tubs = (t.indexOf('tm') >= 0 ? 1 : 0) + (t.indexOf('tme') >= 0 ? 1 : 0);
+    return colo && tubs === 2 ? ['3', '4'] : (colo && tubs ? ['2', '3'] : (colo || tubs ? ['1', '2'] : null));
+  }
+  function txFaixa(l) { return l && l.length === 2 ? l[0] + ' ou ' + l[1] + ' partes' : ''; }
   /* as frases embaixo da comparação: o limite do app no ponto em que os dois diferem. ac: o acerto medido do leitor (info.json) */
   function notasComparacao(c, P, L, ac) {
     var o = [], s = {}, n = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 1; }, de100 = function (x) { return Math.round(100 * x) + ' de cada 100'; }; if (!c) return o; ac = ac && L.motor === 'aparelho' ? ac : {};
@@ -292,16 +301,17 @@ var Core = (function () {
     var lux = P.luxacao === 'anterior' || P.luxacao === 'posterior', naoLe = eu.filter(function (t) { return L.motor === 'aparelho' && t !== 'hs' && APP_REGIOES.indexOf(t) < 0; });
     if (lux && app.indexOf('cc') >= 0 && eu.indexOf('cc') < 0) o.push('O app aponta traço no colo. Com luxação, isso muda a conduta: TC antes de reduzir. Se já reduziu, procure o traço no raio-X de depois e, na dúvida, peça TC.');
     if (app.indexOf('hs') >= 0 && P.headSplit !== 'suspeita') o.push('O app suspeita de head-split: procure o duplo contorno da cabeça e, na dúvida, peça TC. Quem responde é você.');
-    if (P.fratura === 'sim' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Se você vê o traço, a fratura fica; na dúvida, nova incidência ou TC.');
-    else if (P.fratura === 'duvida' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Isso não exclui: a dúvida fica. Peça nova incidência ou TC.');
+    if (P.fratura === 'sim' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Se você vê o traço, a fratura fica; na dúvida, nova incidência ou TC.');
+    else if (P.fratura === 'duvida' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Isso não exclui: a dúvida fica. Peça nova incidência ou TC.');
     else if (P.fratura === 'duvida' && L.fratura === 'duvida') o.push('Os dois ficaram em dúvida: peça nova incidência ou TC.');
+    else if (P.fratura === 'nao' && L.fratura === 'nao') o.push('Os dois não viram fratura, e isso não a exclui' + (n(ac.sens) ? ': o app deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Com dor forte ou exame suspeito, peça nova incidência ou TC.');
     else if (P.fratura !== 'sim' && L.fratura !== 'nao') o.push('Olhe a caixa na imagem antes de decidir' + (n(ac.espec) ? ': o app também dá alerta em ' + de100(1 - ac.espec) + ' ombros sem fratura' : '') + '.');
     else if (s.onde && s.onde.pede) o.push(soApp.indexOf('tm') >= 0 ? 'A tuberosidade maior é a região que o app mais erra: olhe a caixa antes de decidir.' : 'Olhe a caixa na imagem e procure o traço antes de decidir.');
     if (naoLe.length) o.push('O app só procura o colo cirúrgico e a tuberosidade maior: ' + naoLe.map(function (t) { return { tme: 'a tuberosidade menor', ca: 'o colo anatômico' }[t]; }).join(' e ') + (naoLe.length > 1 ? ' são só leitura sua.' : ' é só leitura sua.'));
     if (L.fratura !== 'nao' && s.onde && P.fratura === 'sim' && falta.length) o.push('O app não apontou ' + (falta.length > 1 ? 'duas das suas regiões' : { cc: 'o colo cirúrgico', tm: 'a tuberosidade maior' }[falta[0]]) + ', e isso não quer dizer que não haja' + (falta.length === 1 && n(ac[falta[0]]) ? ': ele deixa passar ' + de100(1 - ac[falta[0]]) : '') + '. A sua resposta fica.');
     if (s.partes && s.partes.selo === 'nao_bate') o.push(s.partes.nota + ' Parte é o segmento desviado mais de 1 cm ou 45°.');
-    if (s.partes && !L.partes) o.push('O app não conta as partes: quem confirma é a TC, a cirurgia ou o staff.');
-    if (!o.length || (P.fratura === L.fratura && P.fratura !== 'duvida' && !c.pede && !falta.length && !naoLe.length)) o.unshift('Igual não é confirmação: os dois podem errar juntos.');
+    if (s.partes && !L.partes) o.push(L.partesFaixa ? 'Neer: o app só sugere, pelas regiões que viu' + (n(ac.neer) ? ' (a resposta estava na sugestão em ' + de100(ac.neer) + ' fraturas medidas)' : '') + '. Quem decide é o desvio, mais de 1 cm ou 45°: sem desvio, é uma parte.' : (L.motor === 'aparelho' && L.fratura !== 'nao' ? 'O app não apontou a região, e sem ela não sugere o número de partes. Quem decide é o desvio, mais de 1 cm ou 45°.' : 'O app não conta as partes: quem confirma é a TC, a cirurgia ou o staff.'));
+    if (!o.length || (P.fratura === L.fratura && P.fratura === 'sim' && !c.pede && !falta.length && !naoLe.length)) o.unshift('Igual não é confirmação: os dois podem errar juntos.');
     return o.slice(0, 3);
   }
   /* o que a pessoa fez com a leitura do app: nada_a_decidir, manteve, mudou_para_app, mudou_outra, sem_decisao (não tocou em nenhum botão) ou sem_leitura */
@@ -336,13 +346,13 @@ var Core = (function () {
   function efeitoDe(antes, depois, app, foi) {
     var peso = function (v) { return v === true ? 3 : (v === 'parcial' ? 2 : (v === false ? 0 : 1)); }, a, b;
     if (antes === null || antes === undefined || depois === null || depois === undefined || antes === 'em_branco' || (depois === 'em_branco' && antes !== true)) return null;
-    a = peso(antes); b = peso(depois); foi = foi !== false && (app === true || app === false || app === 'parcial' || app === 'suspeita' || app === 'entre_apoiadas');
+    a = peso(antes); b = peso(depois); foi = foi !== false && (app === true || app === false || app === 'parcial' || app === 'suspeita' || app === 'entre_apoiadas' || app === 'sugestao_certa' || app === 'sugestao_errada');
     if (b === 1 && a !== 1) return !foi ? 'duvidou_sozinho' : (a === 0 ? 'errado_para_duvida' : 'certo_para_duvida');
     if (b === 3 && a !== 3) return foi ? 'ajudou' : 'acertou_sozinho';
     if (b === 2 && a < 2) return foi ? 'chegou_perto' : 'chegou_perto_sozinho';
     if (a === 3 && b !== 3) return foi ? 'atrapalhou' : 'errou_sozinho';
     if (a === 2 && b < 2) return foi ? 'ficou_mais_longe' : 'ficou_mais_longe_sozinho';
-    if (a === 1 && b === 0) return foi ? 'induziu_ao_erro' : 'errou_sozinho';
+    if (a === 1 && b === 0) return foi && app !== 'sugestao_certa' ? 'induziu_ao_erro' : 'errou_sozinho';   /* a certa estava na sugestão: quem escolheu a outra foi a pessoa */
     return a === 3 ? 'certo_antes_e_depois' : 'errado_antes_e_depois';
   }
   /* a pessoa mudou este item na direção da resposta do app? null quando não mudou */
@@ -352,7 +362,7 @@ var Core = (function () {
     if (q === 'onde') { if (j(P.tracos) === j(D.tracos) && P.fratura === D.fratura) return null;
       var novas = (D.tracos || []).filter(function (t) { return t !== 'hs' && P.tracos.indexOf(t) < 0; }), ap = L.tracos || [];
       return novas.length ? novas.every(function (t) { return ap.indexOf(t) >= 0; }) : (!j(D.tracos) && L.fratura === 'nao') || j(D.tracos) === j(ap); }
-    if (q === 'partes') return P.partes === D.partes && P.fratura === D.fratura ? null : !!L.partes && D.partes === L.partes;
+    if (q === 'partes') return P.partes === D.partes && P.fratura === D.fratura ? null : (L.partes ? D.partes === L.partes : !!L.partesFaixa && L.partesFaixa.indexOf(D.partes) >= 0 && L.partesFaixa.indexOf(P.partes) < 0);
     return P.luxacao === D.luxacao ? null : !!lx && D.luxacao === lx;
   }
   var ITENS_COMPARA = ['fratura', 'onde', 'partes', 'luxacao', 'conduta'];
@@ -390,7 +400,7 @@ var Core = (function () {
   /* Só entra o resultado marcado pelo responsável: o que o próprio residente marcou, já tendo visto o app, não serve de referência. */
   /* Fora da conta também: a foto trocada depois da resposta travada, a mesma imagem refeita em outro caso, e quem seguiu sem ver a leitura do app. */
   function resumoEfeito(casos) {
-    var r = { fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, semVer: 0, pararam: 0 }; ITENS_COMPARA.forEach(function (q) { r[q] = { pares: 0, antes: 0, depois: 0, ajudou: 0, atrapalhou: 0, induziu: 0, sozinho: 0, perto: 0, longe: 0, certoDuvida: 0, erradoDuvida: 0, app: 0, appN: 0, naoLe: 0, appEntre: 0, appCerto: { n: 0, antes: 0, depois: 0 }, appEmpate: { n: 0, antes: 0, depois: 0 }, appErrado: { n: 0, antes: 0, depois: 0 } }; });
+    var r = { fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, semVer: 0, pararam: 0 }; ITENS_COMPARA.forEach(function (q) { r[q] = { pares: 0, antes: 0, depois: 0, ajudou: 0, atrapalhou: 0, induziu: 0, sozinho: 0, perto: 0, longe: 0, certoDuvida: 0, erradoDuvida: 0, app: 0, appN: 0, naoLe: 0, sug: 0, sugN: 0, appEntre: 0, appCerto: { n: 0, antes: 0, depois: 0 }, appEmpate: { n: 0, antes: 0, depois: 0 }, appErrado: { n: 0, antes: 0, depois: 0 } }; });
     (casos || []).forEach(function (c) {
       if (!c || !desfechoLimpo(c.desfecho)) return;
       var e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, dp = depoisLimpo(e.depois), fr = foraDaConta(c);
@@ -405,7 +415,7 @@ var Core = (function () {
           if (/_sozinho$/.test(x.efeito)) s.sozinho++; if (x.efeito === 'certo_para_duvida') s.certoDuvida++; if (x.efeito === 'errado_para_duvida') s.erradoDuvida++;
           if (par) { par.n++; if (x.acertoAntes === true) par.antes++; if (x.acertoDepois === true) par.depois++; }
         }
-        if (x.acertoApp === 'nao_le') s.naoLe++;
+        if (x.acertoApp === 'nao_le') s.naoLe++; if (x.acertoApp === 'sugestao_certa' || x.acertoApp === 'sugestao_errada') { s.sugN++; if (x.acertoApp === 'sugestao_certa') s.sug++; }
         if (x.acertoApp === true || x.acertoApp === false || x.acertoApp === 'parcial' || x.acertoApp === 'entre_apoiadas') { s.appN++; if (x.acertoApp === true) s.app++; if (x.acertoApp === 'entre_apoiadas') s.appEntre++; }
       });
     });
@@ -426,6 +436,7 @@ var Core = (function () {
       if (s.certoDuvida) x.push('acertava e passou a "não sei" ' + v(s.certoDuvida));
       if (s.erradoDuvida) x.push('errava e passou a "não sei" ' + v(s.erradoDuvida));
       if (s.sozinho) x.push('mudou por conta própria ' + v(s.sozinho));
+      if (s.sugN) x.push('a do especialista estava na sugestão do app em ' + s.sug + ' de ' + s.sugN);
       if (x.length) out.push(ITEM_NOME[q] + ': ' + x.join('; ') + '.'); });
     return out;
   }
@@ -563,7 +574,7 @@ var Core = (function () {
   }
   /* 0.31: a planilha para ler: uma linha por item de cada caso, com as quatro respostas lado a lado, por extenso */
   var COMPARACAO_COLUNAS = ['caso', 'criado', 'residente', 'ano', 'item', 'residente_antes', 'app', 'residente_x_app', 'decisao_do_residente', 'residente_depois', 'especialista', 'confirmado_por', 'residente_antes_acertou', 'app_acertou', 'residente_depois_acertou', 'efeito_do_app', 'especialista_viu_as_respostas', 'foto_trocada', 'foto_repetida', 'residente_id', 'caso_id'];
-  var CMP_TX = { sim: 'há fratura', nao: 'não há fratura', duvida: 'não sabe', igual: 'igual', diferente: 'diferente', app_duvida: 'app em dúvida', app_nao_viu: 'app não apontou', app_nao_le: 'app não lê', igual_no_que_le: 'igual no que o app lê', nao_bate: 'partes não batem com o local', nao_sabia: 'não sabia', em_branco: 'em branco', sem_proposta: 'app sem proposta única',
+  var CMP_TX = { sim: 'há fratura', nao: 'não há fratura', duvida: 'não sabe', igual: 'igual', diferente: 'diferente', app_duvida: 'app em dúvida', app_nao_viu: 'app não apontou', app_nao_le: 'app não lê', na_faixa: 'dentro da sugestão do app', fora_da_faixa: 'fora da sugestão do app', sugestao_certa: 'na sugestão', sugestao_errada: 'fora da sugestão', igual_no_que_le: 'igual no que o app lê', nao_bate: 'partes não batem com o local', nao_sabia: 'não sabia', em_branco: 'em branco', sem_proposta: 'app sem proposta única',
     nada_a_decidir: 'nada a decidir', manteve: 'manteve a sua', mudou_para_app: 'mudou para a do app', mudou_entre_apoiadas: 'trocou entre as empatadas do app', mudou_outra: 'mudou para outra', ficou_em_duvida: 'ficou em dúvida', sem_decisao: 'não decidiu', sem_leitura: 'não viu a leitura do app antes', sem_resposta_antes: 'pulou a sua leitura',
     ajudou: 'ajudou', atrapalhou: 'atrapalhou', induziu_ao_erro: 'induziu ao erro', chegou_perto: 'chegou mais perto', ficou_mais_longe: 'ficou mais longe', chegou_perto_sozinho: 'chegou mais perto por conta própria', ficou_mais_longe_sozinho: 'ficou mais longe por conta própria', entre_apoiadas: 'entre as mais apoiadas', acertou_sozinho: 'passou a acertar por conta própria', errou_sozinho: 'passou a errar por conta própria', duvidou_sozinho: 'passou a não saber por conta própria', errado_para_duvida: 'errava e passou a não saber', certo_para_duvida: 'acertava e passou a não saber', parcial: 'em parte', certo_antes_e_depois: 'já acertava', errado_antes_e_depois: 'continuou sem acertar', nao_avaliavel: 'não avaliável', nao_le: 'app não lê', suspeita: 'só suspeitou' };
   var REG_TX = { cc: 'colo cirúrgico', tm: 'tuberosidade maior', tme: 'tuberosidade menor', ca: 'colo anatômico', hs: 'head-split' }, LUX_TX = { nao: 'sem luxação', anterior: 'luxação anterior', posterior: 'luxação posterior', nao_avaliavel: 'não sabe' };
@@ -572,7 +583,7 @@ var Core = (function () {
     if (!r) return '';
     if (q === 'fratura') return r.fratura ? (app && r.fratura === 'duvida' ? 'suspeita de fratura' : CMP_TX[r.fratura]) : '';
     if (q === 'onde') { var on = (r.tracos || []).filter(function (t) { return t !== 'hs'; }); return on.length ? on.map(function (t) { return REG_TX[t]; }).join(' + ') : (r.ondeNaoSabe ? 'não sabe' : (app && r.fratura && r.fratura !== 'nao' ? 'não definiu' : '')); }
-    if (q === 'partes') return r.partes ? (r.partes === '1' ? '1 parte' : r.partes + ' partes') : (r.partesNaoSabe ? 'não sabe' : (app && r.fratura ? 'não lê' : ''));
+    if (q === 'partes') return r.partes ? (r.partes === '1' ? '1 parte' : r.partes + ' partes') : (r.partesNaoSabe ? 'não sabe' : (app && r.partesFaixa ? 'sugere ' + txFaixa(r.partesFaixa) : (app && r.fratura ? (r.motor === 'aparelho' ? 'sem sugestão' : 'não lê') : '')));
     if (q === 'luxacao') return r.luxacao ? LUX_TX[r.luxacao] : (app && r.motor === 'aparelho' ? 'não lê' : '');
     return '';
   }
@@ -583,7 +594,7 @@ var Core = (function () {
       var x = k.itens[q], c = q === 'conduta', batida = x.concorda === 'nao_bate' && a && a.partes && i && i.partes ? (a.partes === i.partes ? 1 : 2) : 0, l = { item: q, nome: ITEM_NOME[q], antes: c ? (a && a.conduta ? COND_TX[a.conduta] : '') : respostaTx(q, a), app: c ? (cA ? (cA.topo.length ? cA.topo.map(function (t) { return COND_TX[t]; }).join(' ou ') : (cA.base === 'por_partes' ? 'depende das partes' : 'sem proposta única')) : '') : respostaTx(q, i, true),
         depois: c ? (cD ? COND_TX[cD.conduta] : '') : respostaTx(q, dp), especialista: c ? (d && d.conduta ? COND_TX[d.conduta] : '') : respostaTx(q, d), concorda: batida ? (batida === 1 ? 'igual' : 'diferente') + ' (partes não batem com o local)' : CMP_TX[x.concorda] || '', acertoAntes: ac(x.acertoAntes), acertoApp: ac(x.acertoApp), acertoDepois: ac(x.acertoDepois), efeito: CMP_TX[x.efeito] || '', bruto: x };
       /* a decisão é uma só para a leitura; na linha do item ela diz se aquele item mudou */
-      var mexeu = c ? k.decisaoConduta : (!k.decisaoLeitura || !dp || !a ? null : (respostaTx(q, a) === l.depois ? (dp.viu && (batida === 2 || x.pede || ['diferente', 'nao_sabia', 'app_nao_viu'].indexOf(x.concorda) >= 0) && k.decisaoLeitura !== 'sem_resposta_antes' ? 'manteve' : (['sem_leitura', 'sem_resposta_antes'].indexOf(k.decisaoLeitura) >= 0 ? k.decisaoLeitura : ((q === 'onde' || q === 'partes') && a.fratura !== dp.fratura ? null : 'nada_a_decidir'))) : (k.decisaoLeitura === 'ficou_em_duvida' ? k.decisaoLeitura : (x.foi === true || (x.foi === null && l.depois === l.app) ? 'mudou_para_app' : 'mudou_outra'))));
+      var mexeu = c ? k.decisaoConduta : (!k.decisaoLeitura || !dp || !a ? null : (respostaTx(q, a) === l.depois ? (dp.viu && (batida === 2 || x.pede || (['diferente', 'nao_sabia', 'app_nao_viu'].indexOf(x.concorda) >= 0 && !(q === 'partes' && !(i && i.partes)))) && k.decisaoLeitura !== 'sem_resposta_antes' ? 'manteve' : (['sem_leitura', 'sem_resposta_antes'].indexOf(k.decisaoLeitura) >= 0 ? k.decisaoLeitura : ((q === 'onde' || q === 'partes') && a.fratura !== dp.fratura ? null : 'nada_a_decidir'))) : (k.decisaoLeitura === 'ficou_em_duvida' ? k.decisaoLeitura : (x.foi === true || (x.foi === null && l.depois === l.app) ? 'mudou_para_app' : 'mudou_outra'))));
       l.decisao = CMP_TX[mexeu] || ''; if (l.antes || l.app || l.depois || l.especialista) out.push(l);
     });
     return out;
@@ -2249,6 +2260,7 @@ var Core = (function () {
     if (out.motor === 'aparelho' && out.fratura === 'sim' && !(ia.ap && iaL1Guardado(ia.ap).fratura === 'sim')) out.fratura = 'duvida';
     if (dirs.length === 1) out.lux = dirs[0]; else if (dirs.length > 1) out.luxConflito = true; else out.lux = nao ? 'nao' : (nav ? 'nao_avaliavel' : null);
     out.headsplit = hs ? 'suspeita' : (out.leLux ? 'nao' : null);
+    out.partesFaixa = neerSugerido(out);
     return out;
   }
   /* a ressalva de quando o leitor do aparelho só vê fratura fora do AP; '' nos outros casos. Sai na leitura e de novo no resultado */
@@ -2377,6 +2389,60 @@ var Core = (function () {
     }).sort(function (a, b) { return a.fila < b.fila ? -1 : (a.fila > b.fila ? 1 : ((a.h - b.h) || (a.cod < b.cod ? -1 : (a.cod > b.cod ? 1 : 0)))); })
       .map(function (x) { return x.it; });
   }
+  /* 0.32: a ordem dos residentes. Os casos vão em blocos de 20, os mesmos para todos (assim quem para no primeiro bloco já pode ser comparado com os outros);
+     dentro do bloco, a ordem é sorteada para cada um. Um lote novo ("criado" mais tarde) entra depois dos antigos: o bloco já respondido não muda. */
+  var TREINO_BLOCO = 20;
+  function treinoBlocos(itens, leitor) {
+    var ord = function (k) { return function (a, b) { return (a[k] - b[k]) || (a.cod < b.cod ? -1 : (a.cod > b.cod ? 1 : 0)); }; }, h = ord('h');
+    var l = (Array.isArray(itens) ? itens : []).map(function (it) { var cod = String((it && it.codigo) || '').toUpperCase(); return { it: it, cod: cod, d: String((it && it.criado) || ''), g: treinoHash('bloco|' + cod), h: treinoHash(String(leitor || '') + '|bloco|' + cod) }; })
+      .sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : ord('g')(a, b)); });
+    l.forEach(function (x, i) { x.b = Math.floor(i / TREINO_BLOCO); });
+    return l.sort(function (a, b) { return (a.b - b.b) || h(a, b); }).map(function (x) { return x.it; });
+  }
+  /* 0.32: o treino visto pelo responsável. itens: o que /api/treino/respostas devolve; chefe: o nome do código dele. A referência é a leitura dele;
+     radiografia que ele ainda não leu conta como respondida, e fica fora do acerto. "Não sei" entra no total, sem contar como certo. */
+  function treinoResumo(itens, chefe) {
+    var ref = {}, abertas = 0, por = {}, lidos = {}, fxDe = function (l) { return l.motivo === 'outra_doenca' && !l.fratura ? 'nao' : l.fratura; }, zero = function () { return { certo: 0, parcial: 0, naoSabe: 0, total: 0 }; };
+    /* v: true, false, 'parcial' ou 'nao_sabe' */
+    var conta = function (q, v) { q.total++; if (v === true) q.certo++; else if (v === 'parcial') q.parcial++; else if (v === 'nao_sabe') q.naoSabe++; return v; };
+    itens = (Array.isArray(itens) ? itens : []).filter(function (i) { return i && i.conferido === true && typeof i.codigo === 'string' && typeof i.leitor === 'string'; })
+      .map(function (i) { return { cod: i.codigo, leitor: i.leitor, nome: i.nome, ano: i.ano, alterado: i.alterado, restrito: i.restrito === true, l: treinoLeitura(i.leitura) }; });
+    itens.forEach(function (i) { if (i.leitor === chefe && !i.l.descartar) { ref[i.cod] = i.l; if (!i.restrito) abertas++; } });   /* a restrita (só o responsável a vê) não é referência de ninguém */
+    itens.forEach(function (i) {
+      if (!/^r:\d+$/.test(i.leitor)) return;
+      var p = por[i.leitor] = por[i.leitor] || { leitor: i.leitor, id: +i.leitor.slice(2), nome: i.nome || '', ano: i.ano || '', n: 0, comRef: 0, ultima: '', fratura: zero(), onde: zero(), partes: zero(), luxacao: zero(), lista: [] }, R = ref[i.cod], l = i.l, e, v = {};
+      p.n++; lidos[i.cod] = (lidos[i.cod] || 0) + 1; if (String(i.alterado || '') > p.ultima) p.ultima = String(i.alterado || '');
+      if (!R || l.descartar || !fxDe(R) || fxDe(R) === 'duvida') return;
+      p.comRef++; v.fratura = conta(p.fratura, fxDe(l) === fxDe(R) ? true : (fxDe(l) === 'duvida' ? 'nao_sabe' : false));
+      if (fxDe(R) === 'sim') {
+        if (R.tracos.length) { e = acertoOnde(l.tracos, R.tracos); v.onde = conta(p.onde, l.tracos.length ? e : (l.ondeNaoSabe || fxDe(l) === 'duvida' ? 'nao_sabe' : false)); }
+        if (R.partes) v.partes = conta(p.partes, l.partes === R.partes ? true : (!l.partes && (l.partesNaoSabe || fxDe(l) === 'duvida') ? 'nao_sabe' : false));
+      }
+      if (R.lux && R.lux !== 'nao_avaliavel') v.luxacao = conta(p.luxacao, l.lux === R.lux ? true : (l.lux === 'nao_avaliavel' ? 'nao_sabe' : false));
+      p.lista.push({ cod: i.cod, dele: l, sua: R, v: v, difere: Object.keys(v).filter(function (k) { return v[k] !== true; }) });
+    });
+    return { residentes: Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) { return (b.n - a.n) || (a.nome < b.nome ? -1 : 1); }), minhas: abertas, lidas: Object.keys(lidos).length, comDois: Object.keys(lidos).filter(function (c) { return lidos[c] >= 2; }).length };
+  }
+  /* a leitura do treino em uma linha, para o painel */
+  function treinoTexto(l) {
+    l = treinoLeitura(l); var fx = l.motivo === 'outra_doenca' && !l.fratura ? 'nao' : l.fratura, o = [{ sim: 'há fratura', nao: 'sem fratura', duvida: 'não sabe se há fratura' }[fx] || ''];
+    if (fx === 'sim') { o.push(l.tracos.map(function (t) { return REG_TX[t]; }).join(' + ') || (l.ondeNaoSabe ? 'não sabe onde' : '')); o.push(l.partes ? (l.partes === '1' ? '1 parte' : l.partes + ' partes') : (l.partesNaoSabe ? 'não sabe as partes' : '')); }
+    o.push(l.lux === 'nao_avaliavel' ? 'luxação não avaliável' : (LUX_TX[l.lux] || '')); return o.filter(Boolean).join(', ');
+  }
+  /* a planilha do treino: uma linha por radiografia e leitor, com a leitura do responsável ao lado e, quando a pessoa mudou, a primeira resposta dela */
+  function planilhaTreino(itens, chefe) {
+    var ref = {}, NOM = { cc: 'colo cirúrgico', tm: 'tuberosidade maior', tme: 'tuberosidade menor', ca: 'colo anatômico' }, FX = { sim: 'sim', nao: 'não', duvida: 'não sei' }, LX = { nao: 'não', anterior: 'anterior', posterior: 'posterior', nao_avaliavel: 'não avaliável ou não sei' };
+    var onde = function (l) { return l.tracos.map(function (t) { return NOM[t]; }).join(' + ') || (l.ondeNaoSabe ? 'não sei' : ''); }, partes = function (l) { return l.partes || (l.partesNaoSabe ? 'não sei' : ''); }, linhas;
+    itens = (Array.isArray(itens) ? itens : []).filter(function (i) { return i && i.conferido === true && typeof i.codigo === 'string'; }).map(function (i) { return Object.assign({}, i, { l: treinoLeitura(i.leitura) }); });
+    itens.forEach(function (i) { if (i.leitor === chefe && !i.l.descartar) ref[i.codigo] = i.l; });
+    linhas = itens.map(function (i) {
+      var l = i.l, R = i.leitor === chefe ? null : ref[i.codigo], h0 = Array.isArray(i.historico) && i.historico[0] && i.historico[0].leitura ? treinoLeitura(i.historico[0].leitura) : null, m = TREINO_MOTIVOS.filter(function (x) { return x.id === l.motivo; })[0];
+      return [i.codigo, /^r:\d+$/.test(i.leitor) ? 'residente' : (i.leitor === chefe ? 'responsável' : 'especialista'), i.nome || i.leitor, i.ano || '', i.alterado ? horaLocal(i.alterado) || '' : '', l.segundos === null || l.segundos === undefined ? '' : l.segundos, m ? m.nome : '',
+        FX[l.fratura] || '', onde(l), partes(l), LX[l.lux] || '', R ? FX[R.fratura] || '' : '', R ? onde(R) : '', R ? partes(R) : '', R ? LX[R.lux] || '' : '',
+        h0 ? 'sim' : 'não', h0 ? FX[h0.fratura] || '' : '', h0 ? onde(h0) : '', h0 ? partes(h0) : '', h0 ? LX[h0.lux] || '' : ''];
+    });
+    return [['radiografia', 'quem', 'nome', 'ano', 'hora', 'segundos', 'fora do treino', 'fratura', 'onde', 'partes de Neer', 'luxacao', 'fratura (responsavel)', 'onde (responsavel)', 'partes (responsavel)', 'luxacao (responsavel)', 'mudou a resposta', 'primeira: fratura', 'primeira: onde', 'primeira: partes', 'primeira: luxacao']].concat(linhas).map(function (l) { return l.map(celula).join(';'); }).join('\r\n') + '\r\n';
+  }
   /* caso de base externa: nunca entra no banco de casos do serviço */
   function ehTreino(c) {
     if (!c || typeof c !== 'object') return false;
@@ -2413,20 +2479,31 @@ var Core = (function () {
     }
     fx = iaUm(r.fratura, ['sim', 'nao', 'duvida']); mot = iaUm(r.motivo, treinoIds(TREINO_MOTIVOS)); comFx = fx === 'sim' || fx === 'duvida';
     if (Array.isArray(r.incid)) for (i = 0; i < Math.min(r.incid.length, 20); i++) inc.push(iaUm(r.incid[i], treinoIds(TREINO_INCID)));
-    return { esquema: TREINO_ESQUEMA, motivo: mot, fratura: fx, tracos: comFx ? tracos : [], cominuicao: comFx && r.cominuicao === true,
+    var o = { esquema: TREINO_ESQUEMA, motivo: mot, fratura: fx, tracos: comFx ? tracos : [], cominuicao: comFx && r.cominuicao === true,
       partes: fx === 'sim' ? iaUm(r.partes, ['1', '2', '3', '4']) : null, lux: iaUm(r.lux, treinoIds(TREINO_LUX)),
       sintese: r.sintese === true || mot === 'sintese', antiga: r.antiga === true, foraUP: r.foraUP === true, incid: inc,
       rodada: (typeof r.rodada === 'number' && r.rodada >= 1 && r.rodada <= 9) ? Math.floor(r.rodada) : 1,
       segundos: (typeof r.segundos === 'number' && isFinite(r.segundos) && r.segundos >= 0) ? Math.min(7200, Math.round(r.segundos)) : null,
       descartar: treinoExclui(mot) };
+    /* 0.32: "Não sei" é resposta (o residente responde as mesmas perguntas do app); só entra quando verdadeiro, e as respostas antigas ficam iguais */
+    if (fx === 'sim' && !tracos.length && r.ondeNaoSabe === true) o.ondeNaoSabe = true;
+    if (fx === 'sim' && !o.partes && r.partesNaoSabe === true) o.partesNaoSabe = true;
+    return o;
   }
-  /* o que falta para a classificação valer; lista vazia = completa. No esquema 2 as partes de Neer são opcionais e o caso que não entra no treino só precisa do motivo. */
-  function treinoFalta(r) {
+  /* o que falta para a classificação valer; lista vazia = completa. No esquema 2 as partes de Neer são opcionais e o caso que não entra no treino só precisa do motivo.
+     0.32: para o residente, onde e quantas partes são pedidos sempre, e "Não sei" vale. */
+  function treinoFalta(r, residente) {
     var l = treinoLeitura(r), f = [];
     if (l.descartar) return f;
     if (!l.fratura) f.push('se há fratura');
-    if (l.fratura === 'sim' && !l.tracos.length) f.push('quais partes estão fraturadas');
-    if (l.esquema === 1 && l.fratura === 'sim' && !l.partes) f.push('as partes de Neer');
+    if (residente === true) {
+      if (l.fratura === 'sim' && !l.tracos.length && !l.ondeNaoSabe) f.push('onde está o traço');
+      if (l.fratura === 'sim' && !l.partes && !l.partesNaoSabe) f.push('quantas partes');
+      if (!l.lux) f.push('se há luxação');
+      return f;
+    }
+    if (l.fratura === 'sim' && !l.tracos.length && !l.ondeNaoSabe) f.push('quais partes estão fraturadas');
+    if ((l.esquema === 1 || residente === 'chefe') && l.fratura === 'sim' && !l.partes && !l.partesNaoSabe) f.push('as partes de Neer');   /* 0.32: a leitura do responsável é a referência: sem as partes, a do residente não teria com que comparar */
     if (l.esquema !== 1 && l.motivo === 'outra_doenca' && l.fratura && l.fratura !== 'nao') f.push('rever "outra doença, sem fratura" (a fratura não está marcada como não)');
     if (!l.lux) f.push('a luxação');
     return f;
@@ -2638,7 +2715,7 @@ var Core = (function () {
     versaoAntes: versaoAntes, iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaL1Guardado: iaL1Guardado, iaLeitura: iaLeitura, iaVistas: iaVistas, iaSoForaDoAP: iaSoForaDoAP, coerencia: coerencia, medidasDaConduta: medidasDaConduta, gtForaTexto: gtForaTexto, IA_NOTA: IA_NOTA, LEAD_SEM_FX: LEAD_SEM_FX, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
-    treinoExclui: treinoExclui, treinoHash: treinoHash, treinoOrdem: treinoOrdem, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
+    treinoExclui: treinoExclui, treinoHash: treinoHash, neerSugerido: neerSugerido, txFaixa: txFaixa, acertoApp: acertoApp, treinoOrdem: treinoOrdem, treinoBlocos: treinoBlocos, TREINO_BLOCO: TREINO_BLOCO, treinoResumo: treinoResumo, treinoTexto: treinoTexto, planilhaTreino: planilhaTreino, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
     RE_MODELO: RE_MODELO, leitorValido: leitorValido, encaixe: encaixe, caixaDoMapa: caixaDoMapa, voltaCaixa: voltaCaixa, leitorRecorte: leitorRecorte, leitorCorteFora: leitorCorteFora, leitorLe: leitorLe, leitorNota: leitorNota, propostaSe: propostaSe, propostaCompacta: propostaCompacta, PARTES_SE: PARTES_SE, TIT_DUV_FX: TIT_DUV_FX, LEAD_DUV_FX: LEAD_DUV_FX,
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, iaJunta: iaJunta, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
@@ -2660,6 +2737,10 @@ export const VERSAO = m.exports.VERSAO;
 export const treinoLeitura = m.exports.treinoLeitura;
 export const treinoFalta = m.exports.treinoFalta;
 export const treinoOrdem = m.exports.treinoOrdem;
+export const treinoBlocos = m.exports.treinoBlocos;
+export const TREINO_BLOCO = m.exports.TREINO_BLOCO;
+export const treinoResumo = m.exports.treinoResumo;
+export const planilhaTreino = m.exports.planilhaTreino;
 export const ANOS_RES = m.exports.ANOS_RES;
 export const desfechoLimpo = m.exports.desfechoLimpo;
 export const estudoCompacto = m.exports.estudoCompacto;

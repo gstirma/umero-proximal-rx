@@ -77,6 +77,7 @@ chk('esquema 1: "não serve" antigo e leitura incompleta', B.linha_de({'descarta
 e2 = B.linha_de({'esquema': 2, 'motivo': None, 'fratura': 'sim', 'tracos': ['tm'], 'cominuicao': True, 'partes': None, 'lux': 'nao_avaliavel', 'sintese': False, 'antiga': True, 'foraUP': False,
                  'incid': ['ap', None, 'axilar'], 'rodada': 2, 'segundos': 37})
 chk('esquema 2: Neer opcional, luxação não avaliável, campos binários, incidência, rodada e segundos', e2['esquema'] == '2' and e2['partes'] == '' and e2['classe'] == 'FX' and e2['luxacao'] == 'nao_avaliavel' and e2['cominuicao'] == '1' and e2['antiga'] == '1' and e2['sintese'] == '0' and e2['incidencias'] == 'ap||axilar' and e2['rodada'] == '2' and e2['segundos'] == '37', e2)
+chk('0.32: residente que respondeu "não sei" onde entra como leitura completa', B.linha_de({'esquema': 2, 'fratura': 'sim', 'tracos': [], 'ondeNaoSabe': True, 'partesNaoSabe': True, 'lux': 'nao'})['classe'] == 'FX' and B.linha_de({'esquema': 2, 'fratura': 'sim', 'tracos': [], 'lux': 'nao'}) is None, 'ok')
 e3 = B.linha_de({'esquema': 2, 'motivo': 'sintese', 'fratura': 'sim', 'tracos': ['cc'], 'lux': 'nao'})
 chk('esquema 2: motivo que exclui não apaga o resto da leitura e guarda o material de síntese', e3['serve'] == 'nao' and e3['motivo'] == 'sintese' and e3['sintese'] == '1' and e3['fratura'] == 'sim' and e3['cc'] == '1' and e3['classe'] == 'descartar', e3)
 e4 = B.linha_de({'esquema': 2, 'motivo': 'outra_doenca', 'fratura': 'nao', 'lux': 'nao'})
@@ -210,6 +211,35 @@ saida = roda(B.volta, base=base, arquivos=[arquivo('uprx-treino-ana.json', ' dra
 ls = le_csv(os.path.join(base, 'leituras.csv'))
 chk('volta: apelido de leitores.csv junta as grafias do mesmo leitor', any(r['codigo'] == 'RBF-0058' and r['leitor'] == 'leitor03' for r in ls) and not any('ana' in r['leitor'].lower() for r in ls), sorted({r['leitor'] for r in ls}))
 chk('volta: nomes parecidos sem apelido geram aviso', 'AVISO: nomes de leitor parecidos' in saida and 'LEITOR02, leitor02' in saida, [l for l in saida.splitlines() if 'AVISO' in l])
+
+# 0.32: "não sei onde" e as perguntas que o residente não vê não votam "não"
+nsei = dict(B.linha_de(l2(tracos=(), ondeNaoSabe=True)), leitor='leitor01')
+chk('0.32: "não sei onde" não vira voto de que não há traço', nsei['fratura'] == 'sim' and all(B.voto(nsei, t) == '' for t in B.TRACOS), [B.voto(nsei, t) for t in B.TRACOS])
+marca = dict(B.linha_de(l2(tracos=('cc',))), leitor='leitor01')
+chk('0.32: quem marcou uma região continua votando nas outras', B.voto(marca, 'cc') == '1' and B.voto(marca, 'tm') == '0', [B.voto(marca, t) for t in B.TRACOS])
+resid = dict(marca, leitor='r:7')
+chk('0.32: o residente não vota no que a tela dele não pergunta, e vota no resto', all(B.voto(resid, q) == '' for q in ('serve', 'cominuicao', 'sintese', 'antiga', 'fora_up')) and B.voto(resid, 'cc') == '1' and B.voto(resid, 'fratura') == 'sim' and B.voto(marca, 'cominuicao') == '0', [B.voto(resid, q) for q in ('serve', 'cominuicao', 'cc')])
+duv = dict(B.linha_de(l2(fx='duvida', tracos=())), leitor='r:7')
+chk('0.32: residente que não sabe se há fratura não vota nas regiões', all(B.voto(duv, t) == '' for t in B.TRACOS) and B.voto(duv, 'fratura') == 'duvida', B.voto(duv, 'fratura'))
+
+# 0.32: a resposta do residente (leitor r:<número>) não vota no consenso, a não ser com --com-residentes
+arq_l = os.path.join(base, 'leituras.csv')
+guarda = open(arq_l, encoding='utf-8').read()
+linhas = le_csv(arq_l)
+modelo = [r for r in linhas if r['rodada'] == '1' and r['fratura'] == 'sim'][0]
+antes_c = {r['codigo']: r for r in (roda(B.consenso, base=base, minimo=2, reamostras=50, semente=1) or True) and le_csv(os.path.join(base, 'consenso.csv'))}[modelo['codigo']]
+with open(arq_l, 'w', encoding='utf-8', newline='') as f:
+    w = csv.DictWriter(f, fieldnames=list(linhas[0]))
+    w.writeheader()
+    w.writerows(linhas + [dict(modelo, leitor='r:%d' % n, fratura='nao') for n in (7, 8, 9, 10, 11)])
+saida = roda(B.consenso, base=base, minimo=2, reamostras=50, semente=1)
+sem = {r['codigo']: r for r in le_csv(os.path.join(base, 'consenso.csv'))}[modelo['codigo']]
+roda(B.consenso, base=base, minimo=2, reamostras=50, semente=1, com_residentes=True)
+com = {r['codigo']: r for r in le_csv(os.path.join(base, 'consenso.csv'))}[modelo['codigo']]
+chk('consenso: o voto dos residentes fica fora, e o programa avisa', sem == antes_c and '5 respostas de 5 residentes ficaram fora' in saida, [sem['leitores'], antes_c['leitores']])
+chk('consenso: com --com-residentes o voto deles conta', int(com['leitores']) == int(antes_c['leitores']) + 5, com['leitores'])
+with open(arq_l, 'w', encoding='utf-8', newline='') as f:
+    f.write(guarda)
 
 # leituras.csv gravado pela versão anterior do programa
 velha = os.path.join(tmp.name, 'velha')

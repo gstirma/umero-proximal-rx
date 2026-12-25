@@ -169,11 +169,24 @@ details[open]>summary{margin-bottom:8px}
 .tnvisor{background:var(--viewer);border-radius:var(--r);overflow:auto;max-height:74vh;text-align:center}
 .tnvisor img{display:inline-block;max-width:100%;max-height:74vh;height:auto;vertical-align:top}
 .tnvisor.amplo img{max-width:none;max-height:none}
+#p-treino [hidden],#pnTreino [hidden]{display:none!important}
+#tnForm,#ptCodigo{display:flex;flex-direction:column;gap:14px}
+#tnTracos.g-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}#tnTracos.g-chips label{padding:4px 8px;font-size:14px;line-height:1.2}
+#tnCaso,#tnListaBox{margin-top:12px}
+#gLaudaRow:not(:has(>:not([hidden]))),#gFxCasa:not(:has(*)){display:none}   /* vazios, não deixam vão no alto do quadro */
+#p-treino form.field{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+/* 0.32: no celular, a radiografia do treino fica à vista enquanto a pessoa responde */
+@media (max-width:899px){#p-treino[data-res="1"] .tnvisor:not(.amplo){position:sticky;top:0;z-index:3;height:42svh;overflow:hidden}}
+/* altura fixa: a radiografia que chega atrasada, com internet lenta, não empurra as perguntas para baixo do dedo */
+@media (min-width:900px){#p-treino[data-res="1"] .tnvisor:not(.amplo){height:62vh;overflow:hidden}}
+#p-treino[data-res="1"] .tnvisor:not(.amplo) img{width:100%;height:100%;max-height:none;object-fit:contain}
+.tnvisor[data-espera="1"] img{display:none}.tnvisor[data-espera="1"]::before{content:"Carregando a radiografia\2026";display:block;padding:16px;color:#d5dee5;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 12px/1 var(--font-num);padding:8px 6px;border-radius:6px;min-width:46px;cursor:pointer}
 .chip[data-s="ok"]{background:var(--ok-soft);border-color:var(--ok);color:var(--fg)}
 .chip[data-s="fora"]{background:var(--surface-2);text-decoration:line-through}.chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
 @media (max-width:520px){.modo button{padding:10px 10px;font-size:13px}}
+@media (pointer:coarse),(max-width:520px){.modo button,#tnLista .chip,#p-treino .btn,#pnTreino .btn{min-height:44px}#p-resultado select{min-height:44px}}
 .lista{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:68ch}
 .regbar .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}
 .regbtns{display:flex;flex-wrap:wrap;gap:6px}
@@ -226,6 +239,8 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 .pn-fotos{flex:1 0 100%;display:flex;flex-direction:column;gap:8px}.pn-fotos figure{margin:0}.pn-fotos img{display:block;width:100%;height:auto;border-radius:8px;background:var(--viewer)}.pn-fotos figcaption{font-size:13px;color:var(--muted);padding:4px 0}
 .caso:has(>.res-des)>.pn-fotos{position:sticky;top:0;z-index:3;flex-direction:row;background:var(--surface);padding:4px 0 6px;border-bottom:1px solid var(--line)}.caso:has(>.res-des)>.pn-fotos figure{flex:1 1 0;min-width:0}.caso:has(>.res-des)>.pn-fotos img{max-height:32svh;object-fit:contain}   /* marcando o resultado: a radiografia fica à vista enquanto se responde */
 .pn-cmp>summary::after,.pn-extenso>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 0 0 10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}.pn-cmp[open]>summary::after,.pn-extenso[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+#ptMsg{white-space:pre-line}.pt-rx{border-top:1px solid var(--line);padding:4px 0}.pt-rx summary{font-weight:400;min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:pointer}.pt-rx p{margin:4px 0;font-size:14px}.caso .pt-rx img{display:block;width:auto;height:auto;max-width:100%;max-height:70vh;object-fit:contain;border-radius:8px;margin:6px 0;background:#000}
+#tnMais>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted)}
 .pn-codigo{font-family:var(--font-num);font-size:20px;letter-spacing:.08em;font-weight:700}
 .ac-c{color:var(--ok);font-weight:600}.ac-e{color:var(--crit);font-weight:600}
 @media (max-width:520px){.tabs{gap:0}.tabs button{flex:1 1 auto;padding:10px 4px;font-size:13px}}
@@ -288,6 +303,8 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
   .shell[data-modo="guia"] .g-falta{position:fixed;left:0;right:0;bottom:var(--barra,calc(73px + env(safe-area-inset-bottom,0px)));z-index:5;background:var(--bg);padding:6px 16px;margin:0;border-top:1px solid var(--line)}}
 .guia{display:flex;flex-direction:column;gap:6px}
 .g-topo{display:flex;flex-direction:column;gap:6px}
+@media (max-width:899px){.g-topo{margin-top:-10px}}
+.g-passo-l{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .g-passo{font-size:13px;font-weight:600;color:var(--accent);margin:0}
 .g-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .g-fotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
@@ -327,6 +344,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 .g-nav .btn{flex:1 1 0}
 .g-nav .btn.primary{flex:2 1 0}
 .g-falta{font-size:13px;color:var(--warn);font-weight:600;min-height:1.2em}
+@media (max-width:899px){.shell[data-gfase="4"] .g-falta p{display:block;min-height:2.7em}}
 .g-falta[data-t="nota"]{color:var(--fg)}
 .g-falta:has(>p:empty){display:none}.g-falta p{margin:0;display:inline}.g-falta .g-link{padding:10px 8px;min-height:44px}.g-falta .g-link[hidden]{display:none}
 .g-vasc{border-left:4px solid var(--crit);background:var(--crit-soft);border-radius:6px;padding:6px 10px;font-size:14px;font-weight:600}
@@ -368,7 +386,6 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 .g-onde-t p.g-apoio{font-size:15px;font-weight:600;line-height:1.35}.g-onde-t p.g-apoio[data-l="crit"]{color:var(--crit)}
 .g-nav .btn[aria-disabled="true"]{opacity:.5}
 @media (max-width:375px){.g-nav .btn.g-meio{font-size:15px;padding-left:4px;padding-right:4px}}
-.g-pula{margin:0;text-align:center}.g-pula[hidden]{display:none}
 .g-nav .btn.g-meio{flex:1 1 0;padding-left:8px;padding-right:8px;line-height:1.2}
 .e-ops>li>details>summary{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-weight:400;font-size:14px;min-height:44px;list-style:none;padding:2px 26px 2px 0;position:relative}
 .e-ops>li>details>summary::-webkit-details-marker{display:none}
@@ -380,6 +397,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 .e-sua{font-size:12px;font-weight:700;border-radius:4px;padding:2px 6px;border:1px solid var(--fg);color:var(--fg)}
 .g-se>details{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .g-se>details>summary{cursor:pointer;min-height:44px;font-size:15px;list-style:none;display:block;position:relative;padding:4px 26px 4px 0}.g-se>details>summary::-webkit-details-marker{display:none}.g-se>details>summary::after{content:"";position:absolute;right:6px;top:14px;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}.g-se>details[open]>summary::after{transform:rotate(225deg);top:18px}.g-se>details>summary b{display:block}.g-se>details>summary span{font-size:14px}
+.g-neerco{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:6px;padding:8px 10px;margin:10px 0 0;font-size:14px;font-weight:400;line-height:1.45}.g-sugapp{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;margin:2px 6px 2px 0;font-size:12px;font-weight:600;white-space:nowrap}
 .g-se-lux{border-left:4px solid var(--crit);background:var(--crit-soft);border-radius:6px;padding:8px 10px;font-size:14px}.g-se-lux b{display:block}
 .g-neer{font-size:18px;font-weight:700}
 .g-medidas{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
@@ -478,7 +496,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
         <button type="button" class="g-link" id="resPrimeiro">Primeiro acesso</button>
         <button type="button" class="g-link" id="resFechar">Cancelar</button>
       </div>
-      <p class="hint">Vão ao banco do projeto o seu nome, o seu ano e os casos que você salvar (radiografias sem identificação do paciente, idade, sexo e os achados), para o responsável comparar a sua leitura com o resultado. Para apagar a sua conta, fale com o responsável. Use uma senha só para este app, com 8 caracteres ou mais.</p>
+      <p class="hint">Vão ao banco do projeto o seu nome, o seu ano e os casos que você salvar (radiografias sem identificação do paciente, idade, sexo e os achados), para o responsável comparar a sua leitura com o resultado. No Treino, vão as suas respostas e o tempo de cada uma. Para apagar a sua conta, fale com o responsável. Use uma senha só para este app, com 8 caracteres ou mais.</p>
     </form>
     <div class="row" id="resDentro" hidden>
       <span class="quem" id="resQuem" aria-live="polite"></span>
@@ -505,7 +523,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 
   <section class="guia g-so" id="guia" aria-labelledby="gTitulo">
     <div class="g-topo">
-      <p class="g-passo" id="gPasso">Passo 1 de 4</p>
+      <div class="g-passo-l"><p class="g-passo" id="gPasso">Passo 1 de 4</p><button type="button" class="g-link" id="gNovo" hidden>Recomeçar</button></div>
       <div class="g-prog" id="gProg" role="progressbar" aria-labelledby="gPasso" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><span></span><span></span><span></span><span></span></div>
     </div>
     <h2 id="gTitulo" tabindex="-1">Radiografias do caso</h2>
@@ -520,7 +538,6 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
     <div class="row" id="gIrCodRow" hidden><button class="g-link" id="gIrCod" type="button">Tenho um código de acesso</button></div>
     <div class="row" id="gRelerRow" hidden><button class="btn toque" id="gReler" type="button">Tentar a leitura de novo</button></div>
     <div class="g-rodape">
-      <button type="button" class="g-link" id="gNovo">Novo caso</button>
       <button type="button" class="g-link" id="gCasos">Casos salvos</button>
       <button type="button" class="g-link" id="gCompleto">Modo completo</button>
     </div>
@@ -614,12 +631,6 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
     <section class="panel">
       <div id="gp1" class="g-so" hidden>
         <div class="card">
-          <ol class="g-explica" id="gExplica">
-            <li>Junte as radiografias do caso: AP, perfil escapular e, se houver, axilar. Dá para escolher várias de uma vez na galeria.</li>
-            <li id="gExplica2">Em seguida vem a leitura da fratura.</li>
-            <li id="gExplica3" hidden>O app mostra a leitura dele ao lado da sua, com as caixas na imagem, e você decide se mantém ou muda.</li>
-            <li>No fim, o tratamento: da opção mais apoiada à menos apoiada, com a fonte.</li>
-          </ol>
           <div class="g-fotos" id="gFotos" role="group" aria-label="Radiografias deste caso">
             <button class="g-foto" type="button" data-gf="ap"><canvas width="8" height="8" aria-hidden="true"></canvas><span>AP</span><small></small></button>
             <button class="g-foto" type="button" data-gf="pf"><canvas width="8" height="8" aria-hidden="true"></canvas><span>Perfil (Y)</span><small></small></button>
@@ -638,6 +649,12 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
             </div>
             <div class="row"><button class="g-link" id="gTroca" type="button">Trocar esta foto</button><button class="g-link" id="gTira" type="button">Tirar esta foto</button></div>
           </fieldset>
+          <ol class="g-explica" id="gExplica">
+            <li>Junte as radiografias do caso: AP, perfil escapular e, se houver, axilar. Dá para escolher várias de uma vez na galeria.</li>
+            <li id="gExplica2">Em seguida vem a leitura da fratura.</li>
+            <li id="gExplica3" hidden>O app mostra a leitura dele ao lado da sua, com as caixas na imagem, e você decide se mantém ou muda.</li>
+            <li>No fim, o tratamento: da opção mais apoiada à menos apoiada, com a fonte.</li>
+          </ol>
           <div class="row"><button class="g-link" id="gExemplo" type="button" aria-pressed="false">Ver exemplo</button></div>
           <p class="hint" id="gDicaFoto">Para fotografar a tela: celular paralelo a ela, ombro enchendo a foto, brilho no máximo, janela de osso e sem flash.</p>
           <p class="hint" id="gPriv"></p>
@@ -1033,6 +1050,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
             <div class="g-onde"><canvas id="gMini" width="96" height="96" role="img" aria-label="AP com as caixas da fratura" hidden></canvas>
               <div class="g-onde-t"><p id="gOnde"></p><p class="g-neer" id="gNeer"></p><p class="g-apoio" id="gApoio" hidden></p><button class="g-link" id="gIrConf" type="button" hidden></button><small class="hint" id="gOndeNota" hidden></small>
                 <button class="btn toque" id="gNeerIr" type="button">Mudar a leitura</button></div></div>
+            <p class="g-neerco" id="gNeerCo" hidden></p>
           </section>
           <section aria-labelledby="gLeitT" id="gLeitBox" aria-live="polite" hidden>
             <h3 id="gLeitT">Leitura do app</h3>
@@ -1189,7 +1207,6 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
         </div>
       </div>
 
-      <p class="g-pula g-so" id="gPulaRow" hidden><button class="g-link" id="gPula" type="button">Ver a leitura do app sem responder</button></p>
       <div class="g-falta g-so"><p id="gFalta" role="status" aria-live="polite"></p><button class="g-link" id="gFaltaIr" type="button" hidden>Conferir</button></div>
       <nav class="g-nav g-so" id="gNav" aria-label="Passos">
         <button class="btn g-grande" type="button" id="gVoltar">Voltar</button>
@@ -1205,6 +1222,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
           <p class="hint" id="pnResumo">Abrindo o painel…</p>
           <p class="hint pn-aviso" id="pnAviso" role="status" hidden></p>
           <div class="row">
+            <button class="btn toque" type="button" id="pnIrTreino">Ir para o Treino dos residentes</button>
             <button class="btn toque" type="button" id="pnAtualiza">Atualizar</button>
             <button class="btn toque" type="button" id="pnCsv" disabled>Baixar a planilha (CSV)</button>
             <button class="btn toque" type="button" id="pnCmp" disabled>Baixar a comparação (CSV)</button>
@@ -1212,6 +1230,19 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
           <p class="hint" id="pnMsg" role="status" aria-live="polite"></p>
           <div id="pnLista"></div>
           <div id="pnGeral"></div>
+        </div>
+        <div class="card" id="pnTreino" hidden>
+          <h2>Treino dos residentes</h2>
+          <p class="hint" id="ptResumo">Abrindo…</p>
+          <div id="ptCodigo"></div>
+          <p class="hint" id="ptMsg" role="status" aria-live="polite"></p>
+          <div id="ptLista"></div>
+          <div class="row">
+            <button class="btn toque" type="button" id="ptLer">Ler as radiografias</button>
+            <button class="btn toque" type="button" id="ptCsv" disabled>Baixar as respostas (CSV)</button>
+            <button class="btn toque" type="button" id="ptJson" disabled>Baixar para treinar a IA (JSON)</button>
+          </div>
+          <p class="hint" id="ptMsg2" role="status" aria-live="polite"></p>
         </div>
         <div class="card">
           <h2 id="casosTitulo">Casos salvos neste aparelho</h2>
@@ -1230,9 +1261,22 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 
       <div id="p-treino" hidden>
         <div class="card">
-          <h2>Treino: classificar casos para ensinar a máquina</h2>
-          <p class="hint">Casos de bases externas (códigos RBF e MUR), separados dos casos do serviço. Para cada um, diga se o caso entra no treino, se há fratura, quais partes estão fraturadas, a luxação e os outros achados; as partes de Neer são opcionais. Os casos vêm em ordem sorteada para cada leitor. Leia sozinho, sem consultar colegas: cada especialista responde os mesmos casos, e o voto de cada um fica guardado.</p>
+          <h2 id="tnCabec">Treino: classificar casos para ensinar a máquina</h2>
+          <p class="hint" id="tnIntroRes" hidden>Radiografias de bases públicas, sem identificação. Em cada uma, diga se há fratura, onde e quantas partes, como no caso de verdade. Leia sozinho: a tela não corrige. As respostas ficam no seu nome, e o responsável pelo projeto usa no treino da IA.</p>
+          <p class="hint" id="tnIntro">Casos de bases externas (códigos RBF e MUR), separados dos casos do serviço. Para cada um, diga se o caso entra no treino, se há fratura, quais partes estão fraturadas, a luxação e os outros achados; as partes de Neer são opcionais. Os casos vêm em ordem sorteada para cada leitor. Leia sozinho, sem consultar colegas: cada especialista responde os mesmos casos, e o voto de cada um fica guardado.</p>
           <p class="hint" id="tnModoMsg"></p>
+          <div id="tnSemConta" hidden>
+            <p class="lbl">Residente</p>
+            <div class="row"><button class="btn primary toque" type="button" id="tnIrEntrar">Entrar com nome e senha</button></div>
+            <p class="lbl" style="margin-top:14px">Especialista ou responsável</p>
+          </div>
+          <form class="field" id="tnResCodBox" hidden>
+            <label class="lbl" for="tnResCod">Código do treino</label>
+            <input type="text" id="tnResCod" class="toque" maxlength="12" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="ABCD-2345">
+            <button class="btn primary toque" type="submit" id="tnResCodBtn">Abrir o treino</button>
+            <small>Quem passa o código é o responsável pelo projeto. O app pede uma vez só.</small>
+          </form>
+          <div class="row" id="tnIrPainelRow" hidden><button class="btn toque" type="button" id="tnIrPainel">Ver as respostas dos residentes</button></div>
           <div class="row" id="tnEntrar" hidden>
             <input type="text" id="tnCod" maxlength="64" autocomplete="off" spellcheck="false" placeholder="código de acesso" aria-label="Código de acesso">
             <button class="btn primary" id="tnCodBtn" type="button">Entrar</button>
@@ -1247,6 +1291,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
             <button class="btn" type="button" id="tnExportar" disabled>Exportar a classificação</button>
             <input type="file" id="tnFile" accept=".json,application/json" hidden>
           </div>
+          <div class="row" id="tnArqRow" hidden><button class="btn small toque" type="button" id="tnArq">Tenho um arquivo de treino</button></div>
           <p class="hint" id="tnMsg" aria-live="polite"></p>
         </div>
         <div class="card" id="tnCaso" hidden>
@@ -1256,54 +1301,58 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
           <div class="tnvisor" id="tnVisor"><img id="tnImg" alt="Radiografia do caso de treino"></div>
           <p class="hint" id="tnAntigo" hidden></p>
           <form id="tnForm">
-            <fieldset class="field" id="tnIncBox"><legend>Incidência desta imagem (opcional)</legend>
-              <div class="seg toque" id="tnIncs"></div>
-            </fieldset>
-            <fieldset class="field"><legend>Este caso entra no treino?</legend>
-              <div class="seg toque" id="tnMotivos">
-                <input type="radio" name="tnMotivo" id="tnm_serve" value="serve" checked><label for="tnm_serve">Entra</label>
-              </div>
-              <small>As opções que começam com "Não" tiram o caso do treino, e o que você já marcou continua guardado. "Outra doença, sem fratura" entra como caso sem fratura.</small>
-            </fieldset>
-            <fieldset class="field"><legend>Fratura do úmero proximal?</legend>
+            <p class="msg" id="tnFalta" role="alert" data-l="erro" hidden></p>
+            <fieldset class="field"><legend id="tnFxLeg">Fratura do úmero proximal?</legend>
               <div class="seg toque">
                 <input type="radio" name="tnFx" id="tnfx_s" value="sim"><label for="tnfx_s">Sim</label>
                 <input type="radio" name="tnFx" id="tnfx_n" value="nao"><label for="tnfx_n">Não</label>
-                <input type="radio" name="tnFx" id="tnfx_d" value="duvida"><label for="tnfx_d">Dúvida</label>
+                <input type="radio" name="tnFx" id="tnfx_d" value="duvida"><label for="tnfx_d" id="tnfx_dT">Dúvida</label>
               </div>
             </fieldset>
-            <fieldset class="field" id="tnTracosBox"><legend>Quais partes estão fraturadas</legend>
+            <fieldset class="field" id="tnTracosBox"><legend id="tnOndeLeg">Quais partes estão fraturadas</legend>
               <div class="checks toque" id="tnTracos"></div>
             </fieldset>
-            <fieldset class="field" id="tnPartesBox"><legend>Partes de Neer (opcional)</legend>
+            <fieldset class="field" id="tnPartesBox"><legend id="tnPartesLeg">Partes de Neer (opcional)</legend>
               <div class="seg toque">
                 <input type="radio" name="tnPartes" id="tnp_1" value="1"><label for="tnp_1">Uma</label>
                 <input type="radio" name="tnPartes" id="tnp_2" value="2"><label for="tnp_2">Duas</label>
                 <input type="radio" name="tnPartes" id="tnp_3" value="3"><label for="tnp_3">Três</label>
                 <input type="radio" name="tnPartes" id="tnp_4" value="4"><label for="tnp_4">Quatro</label>
-                <input type="radio" name="tnPartes" id="tnp_0" value=""><label for="tnp_0">Sem classificar</label>
+                <input type="radio" name="tnPartes" id="tnp_0" value=""><label for="tnp_0" id="tnp_0T">Sem classificar</label>
+                <input type="radio" name="tnPartes" id="tnp_x" value="x"><label for="tnp_x" id="tnp_xT" hidden>Não sei</label>
               </div>
               <small>Uma parte: nenhum segmento desviado mais de 1 cm ou 45°.</small>
             </fieldset>
-            <fieldset class="field"><legend>Luxação</legend>
+            <fieldset class="field"><legend id="tnLuxLeg">Luxação</legend>
               <div class="seg toque" id="tnLuxs"></div>
             </fieldset>
-            <fieldset class="field"><legend>Outros achados</legend>
+            <details id="tnMais"><summary id="tnMaisT">Mais: caso que não serve, prótese, fratura antiga, incidência</summary>
+            <fieldset class="field" id="tnIncBox"><legend>Incidência desta imagem (opcional)</legend>
+              <div class="seg toque" id="tnIncs"></div>
+            </fieldset>
+            <fieldset class="field" id="tnMotivosBox"><legend>Este caso entra no treino?</legend>
+              <div class="seg toque" id="tnMotivos">
+                <input type="radio" name="tnMotivo" id="tnm_serve" value="serve" checked><label for="tnm_serve">Entra</label>
+              </div>
+              <small>As opções que começam com "Não" tiram o caso do treino, e o que você já marcou continua guardado. "Outra doença, sem fratura" entra como caso sem fratura.</small>
+            </fieldset>
+            <fieldset class="field" id="tnOutrosBox"><legend>Outros achados</legend>
               <div class="checks toque">
                 <label for="tnSintese"><input type="checkbox" id="tnSintese"> Material de síntese ou prótese</label>
                 <label for="tnAntiga"><input type="checkbox" id="tnAntiga"> Fratura antiga ou consolidada</label>
                 <label for="tnFora"><input type="checkbox" id="tnFora"> Fratura fora do úmero proximal (clavícula, escápula, diáfise)</label>
               </div>
             </fieldset>
+            </details>
           </form>
           <div class="row">
-            <button class="btn" type="button" id="tnAnt">Anterior</button>
+            <button class="btn" type="button" id="tnAnt">Voltar uma</button>
             <button class="btn primary" type="button" id="tnProx">Salvar e próximo</button>
           </div>
           <p class="hint" id="tnEstado" aria-live="polite"></p>
         </div>
         <div class="card" id="tnListaBox" hidden>
-          <h2>Casos de treino neste aparelho</h2>
+          <h2 id="tnListaTit">Casos de treino neste aparelho</h2>
           <p class="hint" id="tnConta"></p>
           <div class="chips" id="tnLista"></div>
         </div>
@@ -1315,7 +1364,7 @@ input[type="password"]{font:inherit;color:var(--fg);background:var(--surface);bo
 <script id="core">
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.31';
+  var VERSAO = '0.32';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -1466,7 +1515,7 @@ var Core = (function () {
   function tracosLimpos(l) { return Array.isArray(l) ? REGIOES.map(function (d) { return d.id; }).filter(function (id) { return l.indexOf(id) >= 0; }) : null; }
   function iaResumo(ia) {
     var L = iaLeitura(ia); if (!L.vistas.length) return null;
-    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota, modelo: iaModelo(ia) };
+    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota, modelo: iaModelo(ia), partesFaixa: L.partesFaixa || undefined };
   }
   /* 0.31: a leitura do app que estava na tela quando a pessoa seguiu: a incidência lida depois da trava fica de fora. Quem não viu nenhuma fica com todas. */
   function iaAteTrava(ia, depois) {
@@ -1502,7 +1551,8 @@ var Core = (function () {
   function estudoCompacto(d) {
     var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
     d = ob(d) || {};
-    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla);
+    var e = ob(d.estudo) || {}, a = ob(e.leituraAntes), f = ob(d.achados) || {}, b = ob(d.banco) || {}, p = ob(d.paciente) || {}, md = ob(e.marcacaoDupla), ia = iaResumo(iaAteTrava(d.sugestaoIA, e.leituraDepois));
+    if (ia && a && versaoAntes(a.versao, '0.32')) ia.partesFaixa = null;   /* caso respondido antes da 0.32: a tela não mostrava a sugestão de Neer, e ela não entra na conta */
     return { v: 1,
       antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
         headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true, iaOculta: a.iaOculta === true, condutaAposLeitura: a.condutaAposLeitura === true, horaLeitura: isoOuNada(a.horaLeitura),
@@ -1519,7 +1569,7 @@ var Core = (function () {
       /* 0.27: o estrato congelado quando o resultado abriu, a TC e a redução no PS */
       estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']), semColo: umDe(f.semColo, SEM_COLO), fise: umDe(p.fise, FISE),
       /* 0.29: a resposta final sobre haver fratura e a leitura automática do caso (null quando ela não rodou), para medir as duas contra o resultado */
-      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: iaResumo(iaAteTrava(d.sugestaoIA, e.leituraDepois)) };
+      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: ia };
   }
   /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
      'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
@@ -1561,7 +1611,7 @@ var Core = (function () {
       if (des.fratura) r.fratura = ia.fratura === 'duvida' ? 'suspeita' : ia.fratura === des.fratura;
       /* a mesma conta do residente: parte das regiões, sem nenhuma a mais, é "em parte". O leitor do aparelho só procura duas: calado diante de outra, "não lê" */
       if (des.tracos) r.onde = on.length ? acertoOnde(on, des.tracos) : (!apar || des.tracos.some(function (t) { return APP_REGIOES.indexOf(t) >= 0; }) ? false : 'nao_le');
-      if (des.partes) r.partes = ia.partes ? ia.partes === des.partes : (!apar && ia.fratura === 'nao' ? false : 'nao_le');
+      if (des.partes) r.partes = ia.partes ? ia.partes === des.partes : (ia.partesFaixa ? (ia.partesFaixa.indexOf(des.partes) >= 0 ? 'sugestao_certa' : 'sugestao_errada') : (!apar && ia.fratura === 'nao' ? false : 'nao_le'));
       if (des.luxacao) r.luxacao = apar ? 'nao_le' : (LUX_CONF.indexOf(ia.luxacao) >= 0 ? ia.luxacao === des.luxacao : 'nao_avaliavel');
     }
     if (des.conduta && cApp) { var g = grupoConduta(des.conduta); if (g) { var ms = cApp.topo.map(function (t) { return mesmaConduta(t, des.conduta); }); r.conduta = !ms.length ? 'sem_proposta' : (ms.indexOf(true) >= 0 ? (cApp.topo.length > 1 ? 'entre_apoiadas' : true) : (ms.indexOf('parcial') >= 0 ? 'parcial' : false)); } }
@@ -1569,7 +1619,7 @@ var Core = (function () {
   }
   /* 0.31: a resposta travada de quem leu contra a leitura do app, item por item. O silêncio do app não é erro de ninguém: ele deixa passar região
      (acha o colo em 68 e a tuberosidade maior em 44 de cada 100, em foto de tela simulada). Só pede decisão ("pede") o que o app afirma e a pessoa não respondeu igual.
-     L: iaLeitura(ia) ou o resumo guardado (iaResumo). Selos: igual, diferente, app_duvida, app_nao_viu, app_nao_le, nao_bate, nao_sabia, em_branco. */
+     L: iaLeitura(ia) ou o resumo guardado (iaResumo). Selos: igual, diferente, app_duvida, app_nao_viu, app_nao_le, nao_bate, nao_sabia, em_branco; 0.32, nas partes: na_faixa e fora_da_faixa (a sugestão do app). */
   function comparaLeitura(P, L) {
     P = previaLimpa(P); if (!P || !L || !L.fratura) return null;
     var ap = (L.tracos || []).filter(function (t) { return t !== 'hs'; }), apar = L.motor === 'aparelho', lx = L.luxacao !== undefined ? L.luxacao : L.lux, it = [], eu = P.tracos.filter(function (t) { return t !== 'hs'; });
@@ -1584,9 +1634,9 @@ var Core = (function () {
       else if (faltam.length) poe('onde', 'diferente', true, naoLe.length ? 'nao_le' : '');
       else if (sobram.length > naoLe.length) poe('onde', 'app_nao_viu', false, naoLe.length ? 'nao_le' : '');
       else poe('onde', ap.length ? (naoLe.length ? 'igual_no_que_le' : 'igual') : 'app_nao_le', false, naoLe.length ? 'nao_le' : '');
-      if (P.fratura === 'sim' || P.partes || (L.partes && L.fratura !== 'nao')) {
+      if (P.fratura === 'sim' || P.partes || (L.partes && L.fratura !== 'nao') || (L.partesFaixa && L.fratura === 'sim')) {   /* a sugestão de Neer aparece também para quem não viu ou não sabia da fratura */
         var co = coerencia({ partes: P.partes, fx_cc: eu.indexOf('cc') >= 0, fx_tm: eu.indexOf('tm') >= 0, fx_tme: eu.indexOf('tme') >= 0, fx_ca: eu.indexOf('ca') >= 0 }, null);
-        poe('partes', co ? 'nao_bate' : (L.partes ? (!P.partes ? (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco')) : (P.partes === L.partes ? 'igual' : 'diferente')) : 'app_nao_le'), !co && !!L.partes && !!P.partes && P.partes !== L.partes, co);
+        poe('partes', co ? 'nao_bate' : (L.partes ? (!P.partes ? (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco')) : (P.partes === L.partes ? 'igual' : 'diferente')) : (L.partesFaixa ? (P.partes ? (L.partesFaixa.indexOf(P.partes) >= 0 ? 'na_faixa' : 'fora_da_faixa') : (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco'))) : 'app_nao_le')), !co && !!L.partes && !!P.partes && P.partes !== L.partes, co);
       }
     }
     var luxApp = lx === 'anterior' || lx === 'posterior';
@@ -1595,6 +1645,14 @@ var Core = (function () {
     else if (P.luxacao) poe('luxacao', 'app_nao_le', false);
     return { itens: it, pede: it.some(function (x) { return x.pede; }) };
   }
+  /* 0.32: a sugestão de Neer do app. Ele não mede o desvio, que é o que decide a parte; pelas regiões que viu, diz entre quais números ela fica:
+     um traço só, 1 ou 2; colo e uma tuberosidade, 2 ou 3; colo e as duas, 3 ou 4. É sugestão: não pede decisão nem preenche o caso. */
+  function neerSugerido(L) {
+    if (!L || L.fratura !== 'sim' || L.partes) return null;
+    var t = L.tracos || [], colo = t.indexOf('cc') >= 0 || t.indexOf('ca') >= 0, tubs = (t.indexOf('tm') >= 0 ? 1 : 0) + (t.indexOf('tme') >= 0 ? 1 : 0);
+    return colo && tubs === 2 ? ['3', '4'] : (colo && tubs ? ['2', '3'] : (colo || tubs ? ['1', '2'] : null));
+  }
+  function txFaixa(l) { return l && l.length === 2 ? l[0] + ' ou ' + l[1] + ' partes' : ''; }
   /* as frases embaixo da comparação: o limite do app no ponto em que os dois diferem. ac: o acerto medido do leitor (info.json) */
   function notasComparacao(c, P, L, ac) {
     var o = [], s = {}, n = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 1; }, de100 = function (x) { return Math.round(100 * x) + ' de cada 100'; }; if (!c) return o; ac = ac && L.motor === 'aparelho' ? ac : {};
@@ -1603,16 +1661,17 @@ var Core = (function () {
     var lux = P.luxacao === 'anterior' || P.luxacao === 'posterior', naoLe = eu.filter(function (t) { return L.motor === 'aparelho' && t !== 'hs' && APP_REGIOES.indexOf(t) < 0; });
     if (lux && app.indexOf('cc') >= 0 && eu.indexOf('cc') < 0) o.push('O app aponta traço no colo. Com luxação, isso muda a conduta: TC antes de reduzir. Se já reduziu, procure o traço no raio-X de depois e, na dúvida, peça TC.');
     if (app.indexOf('hs') >= 0 && P.headSplit !== 'suspeita') o.push('O app suspeita de head-split: procure o duplo contorno da cabeça e, na dúvida, peça TC. Quem responde é você.');
-    if (P.fratura === 'sim' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Se você vê o traço, a fratura fica; na dúvida, nova incidência ou TC.');
-    else if (P.fratura === 'duvida' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Isso não exclui: a dúvida fica. Peça nova incidência ou TC.');
+    if (P.fratura === 'sim' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Se você vê o traço, a fratura fica; na dúvida, nova incidência ou TC.');
+    else if (P.fratura === 'duvida' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Isso não exclui: a dúvida fica. Peça nova incidência ou TC.');
     else if (P.fratura === 'duvida' && L.fratura === 'duvida') o.push('Os dois ficaram em dúvida: peça nova incidência ou TC.');
+    else if (P.fratura === 'nao' && L.fratura === 'nao') o.push('Os dois não viram fratura, e isso não a exclui' + (n(ac.sens) ? ': o app deixa passar ' + de100(1 - ac.sens) + ' fraturas' : '') + '. Com dor forte ou exame suspeito, peça nova incidência ou TC.');
     else if (P.fratura !== 'sim' && L.fratura !== 'nao') o.push('Olhe a caixa na imagem antes de decidir' + (n(ac.espec) ? ': o app também dá alerta em ' + de100(1 - ac.espec) + ' ombros sem fratura' : '') + '.');
     else if (s.onde && s.onde.pede) o.push(soApp.indexOf('tm') >= 0 ? 'A tuberosidade maior é a região que o app mais erra: olhe a caixa antes de decidir.' : 'Olhe a caixa na imagem e procure o traço antes de decidir.');
     if (naoLe.length) o.push('O app só procura o colo cirúrgico e a tuberosidade maior: ' + naoLe.map(function (t) { return { tme: 'a tuberosidade menor', ca: 'o colo anatômico' }[t]; }).join(' e ') + (naoLe.length > 1 ? ' são só leitura sua.' : ' é só leitura sua.'));
     if (L.fratura !== 'nao' && s.onde && P.fratura === 'sim' && falta.length) o.push('O app não apontou ' + (falta.length > 1 ? 'duas das suas regiões' : { cc: 'o colo cirúrgico', tm: 'a tuberosidade maior' }[falta[0]]) + ', e isso não quer dizer que não haja' + (falta.length === 1 && n(ac[falta[0]]) ? ': ele deixa passar ' + de100(1 - ac[falta[0]]) : '') + '. A sua resposta fica.');
     if (s.partes && s.partes.selo === 'nao_bate') o.push(s.partes.nota + ' Parte é o segmento desviado mais de 1 cm ou 45°.');
-    if (s.partes && !L.partes) o.push('O app não conta as partes: quem confirma é a TC, a cirurgia ou o staff.');
-    if (!o.length || (P.fratura === L.fratura && P.fratura !== 'duvida' && !c.pede && !falta.length && !naoLe.length)) o.unshift('Igual não é confirmação: os dois podem errar juntos.');
+    if (s.partes && !L.partes) o.push(L.partesFaixa ? 'Neer: o app só sugere, pelas regiões que viu' + (n(ac.neer) ? ' (a resposta estava na sugestão em ' + de100(ac.neer) + ' fraturas medidas)' : '') + '. Quem decide é o desvio, mais de 1 cm ou 45°: sem desvio, é uma parte.' : (L.motor === 'aparelho' && L.fratura !== 'nao' ? 'O app não apontou a região, e sem ela não sugere o número de partes. Quem decide é o desvio, mais de 1 cm ou 45°.' : 'O app não conta as partes: quem confirma é a TC, a cirurgia ou o staff.'));
+    if (!o.length || (P.fratura === L.fratura && P.fratura === 'sim' && !c.pede && !falta.length && !naoLe.length)) o.unshift('Igual não é confirmação: os dois podem errar juntos.');
     return o.slice(0, 3);
   }
   /* o que a pessoa fez com a leitura do app: nada_a_decidir, manteve, mudou_para_app, mudou_outra, sem_decisao (não tocou em nenhum botão) ou sem_leitura */
@@ -1647,13 +1706,13 @@ var Core = (function () {
   function efeitoDe(antes, depois, app, foi) {
     var peso = function (v) { return v === true ? 3 : (v === 'parcial' ? 2 : (v === false ? 0 : 1)); }, a, b;
     if (antes === null || antes === undefined || depois === null || depois === undefined || antes === 'em_branco' || (depois === 'em_branco' && antes !== true)) return null;
-    a = peso(antes); b = peso(depois); foi = foi !== false && (app === true || app === false || app === 'parcial' || app === 'suspeita' || app === 'entre_apoiadas');
+    a = peso(antes); b = peso(depois); foi = foi !== false && (app === true || app === false || app === 'parcial' || app === 'suspeita' || app === 'entre_apoiadas' || app === 'sugestao_certa' || app === 'sugestao_errada');
     if (b === 1 && a !== 1) return !foi ? 'duvidou_sozinho' : (a === 0 ? 'errado_para_duvida' : 'certo_para_duvida');
     if (b === 3 && a !== 3) return foi ? 'ajudou' : 'acertou_sozinho';
     if (b === 2 && a < 2) return foi ? 'chegou_perto' : 'chegou_perto_sozinho';
     if (a === 3 && b !== 3) return foi ? 'atrapalhou' : 'errou_sozinho';
     if (a === 2 && b < 2) return foi ? 'ficou_mais_longe' : 'ficou_mais_longe_sozinho';
-    if (a === 1 && b === 0) return foi ? 'induziu_ao_erro' : 'errou_sozinho';
+    if (a === 1 && b === 0) return foi && app !== 'sugestao_certa' ? 'induziu_ao_erro' : 'errou_sozinho';   /* a certa estava na sugestão: quem escolheu a outra foi a pessoa */
     return a === 3 ? 'certo_antes_e_depois' : 'errado_antes_e_depois';
   }
   /* a pessoa mudou este item na direção da resposta do app? null quando não mudou */
@@ -1663,7 +1722,7 @@ var Core = (function () {
     if (q === 'onde') { if (j(P.tracos) === j(D.tracos) && P.fratura === D.fratura) return null;
       var novas = (D.tracos || []).filter(function (t) { return t !== 'hs' && P.tracos.indexOf(t) < 0; }), ap = L.tracos || [];
       return novas.length ? novas.every(function (t) { return ap.indexOf(t) >= 0; }) : (!j(D.tracos) && L.fratura === 'nao') || j(D.tracos) === j(ap); }
-    if (q === 'partes') return P.partes === D.partes && P.fratura === D.fratura ? null : !!L.partes && D.partes === L.partes;
+    if (q === 'partes') return P.partes === D.partes && P.fratura === D.fratura ? null : (L.partes ? D.partes === L.partes : !!L.partesFaixa && L.partesFaixa.indexOf(D.partes) >= 0 && L.partesFaixa.indexOf(P.partes) < 0);
     return P.luxacao === D.luxacao ? null : !!lx && D.luxacao === lx;
   }
   var ITENS_COMPARA = ['fratura', 'onde', 'partes', 'luxacao', 'conduta'];
@@ -1701,7 +1760,7 @@ var Core = (function () {
   /* Só entra o resultado marcado pelo responsável: o que o próprio residente marcou, já tendo visto o app, não serve de referência. */
   /* Fora da conta também: a foto trocada depois da resposta travada, a mesma imagem refeita em outro caso, e quem seguiu sem ver a leitura do app. */
   function resumoEfeito(casos) {
-    var r = { fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, semVer: 0, pararam: 0 }; ITENS_COMPARA.forEach(function (q) { r[q] = { pares: 0, antes: 0, depois: 0, ajudou: 0, atrapalhou: 0, induziu: 0, sozinho: 0, perto: 0, longe: 0, certoDuvida: 0, erradoDuvida: 0, app: 0, appN: 0, naoLe: 0, appEntre: 0, appCerto: { n: 0, antes: 0, depois: 0 }, appEmpate: { n: 0, antes: 0, depois: 0 }, appErrado: { n: 0, antes: 0, depois: 0 } }; });
+    var r = { fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, semVer: 0, pararam: 0 }; ITENS_COMPARA.forEach(function (q) { r[q] = { pares: 0, antes: 0, depois: 0, ajudou: 0, atrapalhou: 0, induziu: 0, sozinho: 0, perto: 0, longe: 0, certoDuvida: 0, erradoDuvida: 0, app: 0, appN: 0, naoLe: 0, sug: 0, sugN: 0, appEntre: 0, appCerto: { n: 0, antes: 0, depois: 0 }, appEmpate: { n: 0, antes: 0, depois: 0 }, appErrado: { n: 0, antes: 0, depois: 0 } }; });
     (casos || []).forEach(function (c) {
       if (!c || !desfechoLimpo(c.desfecho)) return;
       var e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, dp = depoisLimpo(e.depois), fr = foraDaConta(c);
@@ -1716,7 +1775,7 @@ var Core = (function () {
           if (/_sozinho$/.test(x.efeito)) s.sozinho++; if (x.efeito === 'certo_para_duvida') s.certoDuvida++; if (x.efeito === 'errado_para_duvida') s.erradoDuvida++;
           if (par) { par.n++; if (x.acertoAntes === true) par.antes++; if (x.acertoDepois === true) par.depois++; }
         }
-        if (x.acertoApp === 'nao_le') s.naoLe++;
+        if (x.acertoApp === 'nao_le') s.naoLe++; if (x.acertoApp === 'sugestao_certa' || x.acertoApp === 'sugestao_errada') { s.sugN++; if (x.acertoApp === 'sugestao_certa') s.sug++; }
         if (x.acertoApp === true || x.acertoApp === false || x.acertoApp === 'parcial' || x.acertoApp === 'entre_apoiadas') { s.appN++; if (x.acertoApp === true) s.app++; if (x.acertoApp === 'entre_apoiadas') s.appEntre++; }
       });
     });
@@ -1737,6 +1796,7 @@ var Core = (function () {
       if (s.certoDuvida) x.push('acertava e passou a "não sei" ' + v(s.certoDuvida));
       if (s.erradoDuvida) x.push('errava e passou a "não sei" ' + v(s.erradoDuvida));
       if (s.sozinho) x.push('mudou por conta própria ' + v(s.sozinho));
+      if (s.sugN) x.push('a do especialista estava na sugestão do app em ' + s.sug + ' de ' + s.sugN);
       if (x.length) out.push(ITEM_NOME[q] + ': ' + x.join('; ') + '.'); });
     return out;
   }
@@ -1874,7 +1934,7 @@ var Core = (function () {
   }
   /* 0.31: a planilha para ler: uma linha por item de cada caso, com as quatro respostas lado a lado, por extenso */
   var COMPARACAO_COLUNAS = ['caso', 'criado', 'residente', 'ano', 'item', 'residente_antes', 'app', 'residente_x_app', 'decisao_do_residente', 'residente_depois', 'especialista', 'confirmado_por', 'residente_antes_acertou', 'app_acertou', 'residente_depois_acertou', 'efeito_do_app', 'especialista_viu_as_respostas', 'foto_trocada', 'foto_repetida', 'residente_id', 'caso_id'];
-  var CMP_TX = { sim: 'há fratura', nao: 'não há fratura', duvida: 'não sabe', igual: 'igual', diferente: 'diferente', app_duvida: 'app em dúvida', app_nao_viu: 'app não apontou', app_nao_le: 'app não lê', igual_no_que_le: 'igual no que o app lê', nao_bate: 'partes não batem com o local', nao_sabia: 'não sabia', em_branco: 'em branco', sem_proposta: 'app sem proposta única',
+  var CMP_TX = { sim: 'há fratura', nao: 'não há fratura', duvida: 'não sabe', igual: 'igual', diferente: 'diferente', app_duvida: 'app em dúvida', app_nao_viu: 'app não apontou', app_nao_le: 'app não lê', na_faixa: 'dentro da sugestão do app', fora_da_faixa: 'fora da sugestão do app', sugestao_certa: 'na sugestão', sugestao_errada: 'fora da sugestão', igual_no_que_le: 'igual no que o app lê', nao_bate: 'partes não batem com o local', nao_sabia: 'não sabia', em_branco: 'em branco', sem_proposta: 'app sem proposta única',
     nada_a_decidir: 'nada a decidir', manteve: 'manteve a sua', mudou_para_app: 'mudou para a do app', mudou_entre_apoiadas: 'trocou entre as empatadas do app', mudou_outra: 'mudou para outra', ficou_em_duvida: 'ficou em dúvida', sem_decisao: 'não decidiu', sem_leitura: 'não viu a leitura do app antes', sem_resposta_antes: 'pulou a sua leitura',
     ajudou: 'ajudou', atrapalhou: 'atrapalhou', induziu_ao_erro: 'induziu ao erro', chegou_perto: 'chegou mais perto', ficou_mais_longe: 'ficou mais longe', chegou_perto_sozinho: 'chegou mais perto por conta própria', ficou_mais_longe_sozinho: 'ficou mais longe por conta própria', entre_apoiadas: 'entre as mais apoiadas', acertou_sozinho: 'passou a acertar por conta própria', errou_sozinho: 'passou a errar por conta própria', duvidou_sozinho: 'passou a não saber por conta própria', errado_para_duvida: 'errava e passou a não saber', certo_para_duvida: 'acertava e passou a não saber', parcial: 'em parte', certo_antes_e_depois: 'já acertava', errado_antes_e_depois: 'continuou sem acertar', nao_avaliavel: 'não avaliável', nao_le: 'app não lê', suspeita: 'só suspeitou' };
   var REG_TX = { cc: 'colo cirúrgico', tm: 'tuberosidade maior', tme: 'tuberosidade menor', ca: 'colo anatômico', hs: 'head-split' }, LUX_TX = { nao: 'sem luxação', anterior: 'luxação anterior', posterior: 'luxação posterior', nao_avaliavel: 'não sabe' };
@@ -1883,7 +1943,7 @@ var Core = (function () {
     if (!r) return '';
     if (q === 'fratura') return r.fratura ? (app && r.fratura === 'duvida' ? 'suspeita de fratura' : CMP_TX[r.fratura]) : '';
     if (q === 'onde') { var on = (r.tracos || []).filter(function (t) { return t !== 'hs'; }); return on.length ? on.map(function (t) { return REG_TX[t]; }).join(' + ') : (r.ondeNaoSabe ? 'não sabe' : (app && r.fratura && r.fratura !== 'nao' ? 'não definiu' : '')); }
-    if (q === 'partes') return r.partes ? (r.partes === '1' ? '1 parte' : r.partes + ' partes') : (r.partesNaoSabe ? 'não sabe' : (app && r.fratura ? 'não lê' : ''));
+    if (q === 'partes') return r.partes ? (r.partes === '1' ? '1 parte' : r.partes + ' partes') : (r.partesNaoSabe ? 'não sabe' : (app && r.partesFaixa ? 'sugere ' + txFaixa(r.partesFaixa) : (app && r.fratura ? (r.motor === 'aparelho' ? 'sem sugestão' : 'não lê') : '')));
     if (q === 'luxacao') return r.luxacao ? LUX_TX[r.luxacao] : (app && r.motor === 'aparelho' ? 'não lê' : '');
     return '';
   }
@@ -1894,7 +1954,7 @@ var Core = (function () {
       var x = k.itens[q], c = q === 'conduta', batida = x.concorda === 'nao_bate' && a && a.partes && i && i.partes ? (a.partes === i.partes ? 1 : 2) : 0, l = { item: q, nome: ITEM_NOME[q], antes: c ? (a && a.conduta ? COND_TX[a.conduta] : '') : respostaTx(q, a), app: c ? (cA ? (cA.topo.length ? cA.topo.map(function (t) { return COND_TX[t]; }).join(' ou ') : (cA.base === 'por_partes' ? 'depende das partes' : 'sem proposta única')) : '') : respostaTx(q, i, true),
         depois: c ? (cD ? COND_TX[cD.conduta] : '') : respostaTx(q, dp), especialista: c ? (d && d.conduta ? COND_TX[d.conduta] : '') : respostaTx(q, d), concorda: batida ? (batida === 1 ? 'igual' : 'diferente') + ' (partes não batem com o local)' : CMP_TX[x.concorda] || '', acertoAntes: ac(x.acertoAntes), acertoApp: ac(x.acertoApp), acertoDepois: ac(x.acertoDepois), efeito: CMP_TX[x.efeito] || '', bruto: x };
       /* a decisão é uma só para a leitura; na linha do item ela diz se aquele item mudou */
-      var mexeu = c ? k.decisaoConduta : (!k.decisaoLeitura || !dp || !a ? null : (respostaTx(q, a) === l.depois ? (dp.viu && (batida === 2 || x.pede || ['diferente', 'nao_sabia', 'app_nao_viu'].indexOf(x.concorda) >= 0) && k.decisaoLeitura !== 'sem_resposta_antes' ? 'manteve' : (['sem_leitura', 'sem_resposta_antes'].indexOf(k.decisaoLeitura) >= 0 ? k.decisaoLeitura : ((q === 'onde' || q === 'partes') && a.fratura !== dp.fratura ? null : 'nada_a_decidir'))) : (k.decisaoLeitura === 'ficou_em_duvida' ? k.decisaoLeitura : (x.foi === true || (x.foi === null && l.depois === l.app) ? 'mudou_para_app' : 'mudou_outra'))));
+      var mexeu = c ? k.decisaoConduta : (!k.decisaoLeitura || !dp || !a ? null : (respostaTx(q, a) === l.depois ? (dp.viu && (batida === 2 || x.pede || (['diferente', 'nao_sabia', 'app_nao_viu'].indexOf(x.concorda) >= 0 && !(q === 'partes' && !(i && i.partes)))) && k.decisaoLeitura !== 'sem_resposta_antes' ? 'manteve' : (['sem_leitura', 'sem_resposta_antes'].indexOf(k.decisaoLeitura) >= 0 ? k.decisaoLeitura : ((q === 'onde' || q === 'partes') && a.fratura !== dp.fratura ? null : 'nada_a_decidir'))) : (k.decisaoLeitura === 'ficou_em_duvida' ? k.decisaoLeitura : (x.foi === true || (x.foi === null && l.depois === l.app) ? 'mudou_para_app' : 'mudou_outra'))));
       l.decisao = CMP_TX[mexeu] || ''; if (l.antes || l.app || l.depois || l.especialista) out.push(l);
     });
     return out;
@@ -3560,6 +3620,7 @@ var Core = (function () {
     if (out.motor === 'aparelho' && out.fratura === 'sim' && !(ia.ap && iaL1Guardado(ia.ap).fratura === 'sim')) out.fratura = 'duvida';
     if (dirs.length === 1) out.lux = dirs[0]; else if (dirs.length > 1) out.luxConflito = true; else out.lux = nao ? 'nao' : (nav ? 'nao_avaliavel' : null);
     out.headsplit = hs ? 'suspeita' : (out.leLux ? 'nao' : null);
+    out.partesFaixa = neerSugerido(out);
     return out;
   }
   /* a ressalva de quando o leitor do aparelho só vê fratura fora do AP; '' nos outros casos. Sai na leitura e de novo no resultado */
@@ -3688,6 +3749,60 @@ var Core = (function () {
     }).sort(function (a, b) { return a.fila < b.fila ? -1 : (a.fila > b.fila ? 1 : ((a.h - b.h) || (a.cod < b.cod ? -1 : (a.cod > b.cod ? 1 : 0)))); })
       .map(function (x) { return x.it; });
   }
+  /* 0.32: a ordem dos residentes. Os casos vão em blocos de 20, os mesmos para todos (assim quem para no primeiro bloco já pode ser comparado com os outros);
+     dentro do bloco, a ordem é sorteada para cada um. Um lote novo ("criado" mais tarde) entra depois dos antigos: o bloco já respondido não muda. */
+  var TREINO_BLOCO = 20;
+  function treinoBlocos(itens, leitor) {
+    var ord = function (k) { return function (a, b) { return (a[k] - b[k]) || (a.cod < b.cod ? -1 : (a.cod > b.cod ? 1 : 0)); }; }, h = ord('h');
+    var l = (Array.isArray(itens) ? itens : []).map(function (it) { var cod = String((it && it.codigo) || '').toUpperCase(); return { it: it, cod: cod, d: String((it && it.criado) || ''), g: treinoHash('bloco|' + cod), h: treinoHash(String(leitor || '') + '|bloco|' + cod) }; })
+      .sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : ord('g')(a, b)); });
+    l.forEach(function (x, i) { x.b = Math.floor(i / TREINO_BLOCO); });
+    return l.sort(function (a, b) { return (a.b - b.b) || h(a, b); }).map(function (x) { return x.it; });
+  }
+  /* 0.32: o treino visto pelo responsável. itens: o que /api/treino/respostas devolve; chefe: o nome do código dele. A referência é a leitura dele;
+     radiografia que ele ainda não leu conta como respondida, e fica fora do acerto. "Não sei" entra no total, sem contar como certo. */
+  function treinoResumo(itens, chefe) {
+    var ref = {}, abertas = 0, por = {}, lidos = {}, fxDe = function (l) { return l.motivo === 'outra_doenca' && !l.fratura ? 'nao' : l.fratura; }, zero = function () { return { certo: 0, parcial: 0, naoSabe: 0, total: 0 }; };
+    /* v: true, false, 'parcial' ou 'nao_sabe' */
+    var conta = function (q, v) { q.total++; if (v === true) q.certo++; else if (v === 'parcial') q.parcial++; else if (v === 'nao_sabe') q.naoSabe++; return v; };
+    itens = (Array.isArray(itens) ? itens : []).filter(function (i) { return i && i.conferido === true && typeof i.codigo === 'string' && typeof i.leitor === 'string'; })
+      .map(function (i) { return { cod: i.codigo, leitor: i.leitor, nome: i.nome, ano: i.ano, alterado: i.alterado, restrito: i.restrito === true, l: treinoLeitura(i.leitura) }; });
+    itens.forEach(function (i) { if (i.leitor === chefe && !i.l.descartar) { ref[i.cod] = i.l; if (!i.restrito) abertas++; } });   /* a restrita (só o responsável a vê) não é referência de ninguém */
+    itens.forEach(function (i) {
+      if (!/^r:\d+$/.test(i.leitor)) return;
+      var p = por[i.leitor] = por[i.leitor] || { leitor: i.leitor, id: +i.leitor.slice(2), nome: i.nome || '', ano: i.ano || '', n: 0, comRef: 0, ultima: '', fratura: zero(), onde: zero(), partes: zero(), luxacao: zero(), lista: [] }, R = ref[i.cod], l = i.l, e, v = {};
+      p.n++; lidos[i.cod] = (lidos[i.cod] || 0) + 1; if (String(i.alterado || '') > p.ultima) p.ultima = String(i.alterado || '');
+      if (!R || l.descartar || !fxDe(R) || fxDe(R) === 'duvida') return;
+      p.comRef++; v.fratura = conta(p.fratura, fxDe(l) === fxDe(R) ? true : (fxDe(l) === 'duvida' ? 'nao_sabe' : false));
+      if (fxDe(R) === 'sim') {
+        if (R.tracos.length) { e = acertoOnde(l.tracos, R.tracos); v.onde = conta(p.onde, l.tracos.length ? e : (l.ondeNaoSabe || fxDe(l) === 'duvida' ? 'nao_sabe' : false)); }
+        if (R.partes) v.partes = conta(p.partes, l.partes === R.partes ? true : (!l.partes && (l.partesNaoSabe || fxDe(l) === 'duvida') ? 'nao_sabe' : false));
+      }
+      if (R.lux && R.lux !== 'nao_avaliavel') v.luxacao = conta(p.luxacao, l.lux === R.lux ? true : (l.lux === 'nao_avaliavel' ? 'nao_sabe' : false));
+      p.lista.push({ cod: i.cod, dele: l, sua: R, v: v, difere: Object.keys(v).filter(function (k) { return v[k] !== true; }) });
+    });
+    return { residentes: Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) { return (b.n - a.n) || (a.nome < b.nome ? -1 : 1); }), minhas: abertas, lidas: Object.keys(lidos).length, comDois: Object.keys(lidos).filter(function (c) { return lidos[c] >= 2; }).length };
+  }
+  /* a leitura do treino em uma linha, para o painel */
+  function treinoTexto(l) {
+    l = treinoLeitura(l); var fx = l.motivo === 'outra_doenca' && !l.fratura ? 'nao' : l.fratura, o = [{ sim: 'há fratura', nao: 'sem fratura', duvida: 'não sabe se há fratura' }[fx] || ''];
+    if (fx === 'sim') { o.push(l.tracos.map(function (t) { return REG_TX[t]; }).join(' + ') || (l.ondeNaoSabe ? 'não sabe onde' : '')); o.push(l.partes ? (l.partes === '1' ? '1 parte' : l.partes + ' partes') : (l.partesNaoSabe ? 'não sabe as partes' : '')); }
+    o.push(l.lux === 'nao_avaliavel' ? 'luxação não avaliável' : (LUX_TX[l.lux] || '')); return o.filter(Boolean).join(', ');
+  }
+  /* a planilha do treino: uma linha por radiografia e leitor, com a leitura do responsável ao lado e, quando a pessoa mudou, a primeira resposta dela */
+  function planilhaTreino(itens, chefe) {
+    var ref = {}, NOM = { cc: 'colo cirúrgico', tm: 'tuberosidade maior', tme: 'tuberosidade menor', ca: 'colo anatômico' }, FX = { sim: 'sim', nao: 'não', duvida: 'não sei' }, LX = { nao: 'não', anterior: 'anterior', posterior: 'posterior', nao_avaliavel: 'não avaliável ou não sei' };
+    var onde = function (l) { return l.tracos.map(function (t) { return NOM[t]; }).join(' + ') || (l.ondeNaoSabe ? 'não sei' : ''); }, partes = function (l) { return l.partes || (l.partesNaoSabe ? 'não sei' : ''); }, linhas;
+    itens = (Array.isArray(itens) ? itens : []).filter(function (i) { return i && i.conferido === true && typeof i.codigo === 'string'; }).map(function (i) { return Object.assign({}, i, { l: treinoLeitura(i.leitura) }); });
+    itens.forEach(function (i) { if (i.leitor === chefe && !i.l.descartar) ref[i.codigo] = i.l; });
+    linhas = itens.map(function (i) {
+      var l = i.l, R = i.leitor === chefe ? null : ref[i.codigo], h0 = Array.isArray(i.historico) && i.historico[0] && i.historico[0].leitura ? treinoLeitura(i.historico[0].leitura) : null, m = TREINO_MOTIVOS.filter(function (x) { return x.id === l.motivo; })[0];
+      return [i.codigo, /^r:\d+$/.test(i.leitor) ? 'residente' : (i.leitor === chefe ? 'responsável' : 'especialista'), i.nome || i.leitor, i.ano || '', i.alterado ? horaLocal(i.alterado) || '' : '', l.segundos === null || l.segundos === undefined ? '' : l.segundos, m ? m.nome : '',
+        FX[l.fratura] || '', onde(l), partes(l), LX[l.lux] || '', R ? FX[R.fratura] || '' : '', R ? onde(R) : '', R ? partes(R) : '', R ? LX[R.lux] || '' : '',
+        h0 ? 'sim' : 'não', h0 ? FX[h0.fratura] || '' : '', h0 ? onde(h0) : '', h0 ? partes(h0) : '', h0 ? LX[h0.lux] || '' : ''];
+    });
+    return [['radiografia', 'quem', 'nome', 'ano', 'hora', 'segundos', 'fora do treino', 'fratura', 'onde', 'partes de Neer', 'luxacao', 'fratura (responsavel)', 'onde (responsavel)', 'partes (responsavel)', 'luxacao (responsavel)', 'mudou a resposta', 'primeira: fratura', 'primeira: onde', 'primeira: partes', 'primeira: luxacao']].concat(linhas).map(function (l) { return l.map(celula).join(';'); }).join('\r\n') + '\r\n';
+  }
   /* caso de base externa: nunca entra no banco de casos do serviço */
   function ehTreino(c) {
     if (!c || typeof c !== 'object') return false;
@@ -3724,20 +3839,31 @@ var Core = (function () {
     }
     fx = iaUm(r.fratura, ['sim', 'nao', 'duvida']); mot = iaUm(r.motivo, treinoIds(TREINO_MOTIVOS)); comFx = fx === 'sim' || fx === 'duvida';
     if (Array.isArray(r.incid)) for (i = 0; i < Math.min(r.incid.length, 20); i++) inc.push(iaUm(r.incid[i], treinoIds(TREINO_INCID)));
-    return { esquema: TREINO_ESQUEMA, motivo: mot, fratura: fx, tracos: comFx ? tracos : [], cominuicao: comFx && r.cominuicao === true,
+    var o = { esquema: TREINO_ESQUEMA, motivo: mot, fratura: fx, tracos: comFx ? tracos : [], cominuicao: comFx && r.cominuicao === true,
       partes: fx === 'sim' ? iaUm(r.partes, ['1', '2', '3', '4']) : null, lux: iaUm(r.lux, treinoIds(TREINO_LUX)),
       sintese: r.sintese === true || mot === 'sintese', antiga: r.antiga === true, foraUP: r.foraUP === true, incid: inc,
       rodada: (typeof r.rodada === 'number' && r.rodada >= 1 && r.rodada <= 9) ? Math.floor(r.rodada) : 1,
       segundos: (typeof r.segundos === 'number' && isFinite(r.segundos) && r.segundos >= 0) ? Math.min(7200, Math.round(r.segundos)) : null,
       descartar: treinoExclui(mot) };
+    /* 0.32: "Não sei" é resposta (o residente responde as mesmas perguntas do app); só entra quando verdadeiro, e as respostas antigas ficam iguais */
+    if (fx === 'sim' && !tracos.length && r.ondeNaoSabe === true) o.ondeNaoSabe = true;
+    if (fx === 'sim' && !o.partes && r.partesNaoSabe === true) o.partesNaoSabe = true;
+    return o;
   }
-  /* o que falta para a classificação valer; lista vazia = completa. No esquema 2 as partes de Neer são opcionais e o caso que não entra no treino só precisa do motivo. */
-  function treinoFalta(r) {
+  /* o que falta para a classificação valer; lista vazia = completa. No esquema 2 as partes de Neer são opcionais e o caso que não entra no treino só precisa do motivo.
+     0.32: para o residente, onde e quantas partes são pedidos sempre, e "Não sei" vale. */
+  function treinoFalta(r, residente) {
     var l = treinoLeitura(r), f = [];
     if (l.descartar) return f;
     if (!l.fratura) f.push('se há fratura');
-    if (l.fratura === 'sim' && !l.tracos.length) f.push('quais partes estão fraturadas');
-    if (l.esquema === 1 && l.fratura === 'sim' && !l.partes) f.push('as partes de Neer');
+    if (residente === true) {
+      if (l.fratura === 'sim' && !l.tracos.length && !l.ondeNaoSabe) f.push('onde está o traço');
+      if (l.fratura === 'sim' && !l.partes && !l.partesNaoSabe) f.push('quantas partes');
+      if (!l.lux) f.push('se há luxação');
+      return f;
+    }
+    if (l.fratura === 'sim' && !l.tracos.length && !l.ondeNaoSabe) f.push('quais partes estão fraturadas');
+    if ((l.esquema === 1 || residente === 'chefe') && l.fratura === 'sim' && !l.partes && !l.partesNaoSabe) f.push('as partes de Neer');   /* 0.32: a leitura do responsável é a referência: sem as partes, a do residente não teria com que comparar */
     if (l.esquema !== 1 && l.motivo === 'outra_doenca' && l.fratura && l.fratura !== 'nao') f.push('rever "outra doença, sem fratura" (a fratura não está marcada como não)');
     if (!l.lux) f.push('a luxação');
     return f;
@@ -3949,7 +4075,7 @@ var Core = (function () {
     versaoAntes: versaoAntes, iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaL1Guardado: iaL1Guardado, iaLeitura: iaLeitura, iaVistas: iaVistas, iaSoForaDoAP: iaSoForaDoAP, coerencia: coerencia, medidasDaConduta: medidasDaConduta, gtForaTexto: gtForaTexto, IA_NOTA: IA_NOTA, LEAD_SEM_FX: LEAD_SEM_FX, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
-    treinoExclui: treinoExclui, treinoHash: treinoHash, treinoOrdem: treinoOrdem, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
+    treinoExclui: treinoExclui, treinoHash: treinoHash, neerSugerido: neerSugerido, txFaixa: txFaixa, acertoApp: acertoApp, treinoOrdem: treinoOrdem, treinoBlocos: treinoBlocos, TREINO_BLOCO: TREINO_BLOCO, treinoResumo: treinoResumo, treinoTexto: treinoTexto, planilhaTreino: planilhaTreino, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
     RE_MODELO: RE_MODELO, leitorValido: leitorValido, encaixe: encaixe, caixaDoMapa: caixaDoMapa, voltaCaixa: voltaCaixa, leitorRecorte: leitorRecorte, leitorCorteFora: leitorCorteFora, leitorLe: leitorLe, leitorNota: leitorNota, propostaSe: propostaSe, propostaCompacta: propostaCompacta, PARTES_SE: PARTES_SE, TIT_DUV_FX: TIT_DUV_FX, LEAD_DUV_FX: LEAD_DUV_FX,
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, iaJunta: iaJunta, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
@@ -4247,9 +4373,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     alturaVisor();
     var r = wrap.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     S.dpr = window.devicePixelRatio || 1; S.cw = r.width; S.ch = r.height;
-    cv.width = Math.round(r.width * S.dpr); cv.height = Math.round(r.height * S.dpr);
+    var lw = Math.round(r.width * S.dpr), lh = Math.round(r.height * S.dpr), mudou = cv.width !== lw || cv.height !== lh; if (mudou) { cv.width = lw; cv.height = lh; }
     ['ap', 'pf', 'ax'].forEach(function (v) { var im = S.im[v]; if (im && im.auto) im.vt = vtDe(v); });
-    draw();
+    if (mudou) { cvRola(); paint(); } else draw();   /* mudar o tamanho apaga a tela: desenha no mesmo quadro, sem piscar preto */
   }
   function toImg(p) { var v = I().vt; return { x: (p.x - v.x) / v.k, y: (p.y - v.y) / v.k }; }
   function toScr(p) { var v = I().vt; return { x: p.x * v.k + v.x, y: p.y * v.k + v.y }; }
@@ -4653,15 +4779,19 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* 0.30: a proposta com a condição escrita (C.propostaSe): o que o app proporia se o que falta for excluído, e por número de partes quando ele não foi respondido */
   function poeSe(box, p) {
     box.textContent = ''; box.hidden = !p; if (!p) return;
+    var LS = Object.keys(S.ia).length && !IA.rodando && !iaCalada() && !S.sample ? C.iaLeitura(S.ia) : null, fxS = p.semPartes && LS ? LS.partesFaixa || null : null;
     var cond = p.se.length ? 'não houver ' + p.se.join(' nem ') : '', lux = p.se.some(function (t) { return t.indexOf('luxação') === 0; }), f = readF(), colo = !!(f.fx_cc || f.fx_ca);
-    if (lux) box.appendChild(el('p', { 'class': 'g-se-lux' }, el('b', { text: 'Antes: a cabeça está no lugar?' }), document.createTextNode('A luxação não foi excluída. Peça o perfil escapular, a axilar ou o Velpeau. Se estiver luxada, a avaliação é urgente' + (colo ? ', e com traço no colo não se reduz no PS sem TC e ombrista.' : ': com traço no colo, ou na dúvida, não reduza no PS sem TC e ombrista.'))));
+    var temPf = fotoReal('pf'), temAx = fotoReal('ax');
+    if (lux) box.appendChild(el('p', { 'class': 'g-se-lux' }, el('b', { text: 'Antes: a cabeça está no lugar?' }), document.createTextNode('A luxação não foi excluída. ' + (temPf || temAx ? 'Olhe ' + (temPf && temAx ? 'o perfil e a axilar deste caso' : temPf ? 'o perfil deste caso' : 'a axilar deste caso') + ': a cabeça está centrada na glenoide? Se não der para avaliar, peça ' + (temAx ? 'TC' : 'axilar, Velpeau ou TC') + '. ' : 'Peça o perfil escapular, a axilar ou o Velpeau. ') + 'Se estiver luxada, a avaliação é urgente' + (colo ? ', e com traço no colo não se reduz no PS sem TC e ombrista.' : ': com traço no colo, ou na dúvida, não reduza no PS sem TC e ombrista.'))));
+    if (lux && !S.sample && !S.estudoAlheio) { var bl = el('button', { 'class': 'btn toque', type: 'button', id: 'gLuxIr', text: 'Responder se há luxação' }); bl.addEventListener('click', vaiLux); box.appendChild(el('div', { 'class': 'row' }, bl)); }
     box.appendChild(el('p', { 'class': 'e-cab', text: cond ? 'Se ' + cond : 'Por número de partes' }));
-    if (p.semPartes) box.appendChild(el('p', { 'class': 'hint', text: 'As partes de Neer não foram respondidas: toque na linha que corresponde ao caso.' }));
+    if (p.semPartes) box.appendChild(el('p', { 'class': 'hint', text: 'As partes de Neer não foram respondidas: toque na linha que corresponde ao caso.' + (fxS ? ' O app sugere ' + C.txFaixa(fxS) + '; quem decide é o desvio, mais de 1 cm ou 45°.' : '') }));
     if (p.nota) box.appendChild(el('p', { 'class': 'hint', text: p.nota }));
     if (p.linhas.length === 1) { var d = el('div', { 'class': 'g-estrato' }); if (p.linhas[0].est) poeEstrato(d, p.linhas[0].est); else { d.appendChild(el('p', {}, el('b', { text: p.linhas[0].res.title }))); d.appendChild(el('p', { text: p.linhas[0].res.lead })); } box.appendChild(d); return; }
     p.linhas.forEach(function (l) {
       var topo = '', G, pr = false; if (l.est) { G = C.degrausDe(l.est.opcoes); pr = G.some(function (g) { return /^Primeira opção/.test(g); }); topo = l.est.opcoes.filter(function (o, i) { return /^(Mais apoiada|Primeira opção)/.test(G[i]); }).map(function (o) { return o.nome.replace(/^./, function (c) { return c.toLowerCase(); }); }).join(' ou '); }
-      var det = el('details', {}, el('summary', {}, el('b', { text: l.nome }), el('span', { text: l.est ? (topo ? (pr ? 'Primeira opção, sem ensaio: ' : 'Mais apoiado: ') + topo : (l.est.semPapeis ? l.est.opcoes.map(function (o) { return o.nome; }).join(', ') : 'Sem preferida: discutir')) : l.res.title })));
+      var sugL = !!fxS && String(l.partes).split('+').some(function (q) { return fxS.indexOf(q) >= 0; });
+      var det = el('details', sugL ? { 'data-sug': '1' } : {}, el('summary', {}, el('b', {}, document.createTextNode(l.nome + ' '), sugL ? el('span', { 'class': 'g-sugapp', text: 'sugestão do app' }) : null), el('span', { text: l.est ? (topo ? (pr ? 'Primeira opção, sem ensaio: ' : 'Mais apoiado: ') + topo : (l.est.semPapeis ? l.est.opcoes.map(function (o) { return o.nome; }).join(', ') : 'Sem preferida: discutir')) : l.res.title })));
       if (l.est) { var g = el('div', { 'class': 'g-estrato' }); if (l.est.intro) g.appendChild(el('p', { 'class': 'e-intro', text: l.est.intro })); g.appendChild(listaOpcoes(l.est)); if (l.est.nota) g.appendChild(el('p', { 'class': 'hint e-nota', text: l.est.nota })); det.appendChild(g); } else det.appendChild(el('p', { text: l.res.lead }));
       box.appendChild(det);
     });
@@ -4798,7 +4928,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       S.estudo.antes = { conduta: radio('antesCond'), certeza: c ? parseInt(c, 10) : null, partes: P.partes, luxacao: P.luxacao, headSplit: P.headSplit, fratura: P.fratura, tracos: P.tracos, partesNaoSabe: P.partesNaoSabe === true, ondeNaoSabe: P.ondeNaoSabe === true, pulou: P.pulou === true || undefined,
         iaUsada: temIA && P.pulou === true, iaOculta: temIA && P.pulou !== true, condutaAposLeitura: !!vL && (!hC || hC > vL), condutaHora: hC, semLeitura: !temIA, horaLeitura: P.hora, hora: new Date().toISOString(), versao: C.VERSAO, partesSugeridas: null };
       /* 0.31: a resposta do caso depois da comparação com o app e antes da proposta de tratamento */
-      var fd = readF(); S.estudo.depois = { fratura: fd.fratura || null, tracos: tracosDo(fd), partes: fd.partes || null, luxacao: S.estudo.luxPadrao ? null : (fd.lux || null), headSplit: fd.headsplit || null, partesNaoSabe: !fd.partes && (P.partesNaoSabe === true || GUIA.semPartes === true || !!(S.estudo.escolha && S.estudo.escolha.partesNS)), ondeNaoSabe: P.ondeNaoSabe === true && !tracosDo(fd).length,
+      var fd = readF(); S.estudo.depois = { fratura: fd.fratura || null, tracos: tracosDo(fd), partes: fd.partes || null, luxacao: S.estudo.luxPadrao ? null : (fd.lux || null), headSplit: fd.headsplit || null, partesNaoSabe: !fd.partes && fd.fratura !== 'nao' && (P.partesNaoSabe === true || GUIA.semPartes === true || !!(S.estudo.escolha && S.estudo.escolha.partesNS)), ondeNaoSabe: P.ondeNaoSabe === true && fd.fratura !== 'nao' && !tracosDo(fd).length,
         viu: temIA && !!S.estudo.viuLeitura, escolha: (S.estudo.escolha && S.estudo.escolha.v) || null, hora: S.estudo.antes.hora };
       S.estudo.estrato = undefined; return;
     }
@@ -5070,6 +5200,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   Array.prototype.forEach.call(document.querySelectorAll('input[name="fxr"]'), function (r) {
     r.addEventListener('change', function () {
       if (!r.checked || r.value === 'sim') return;
+      if (typeof GUIA !== 'undefined') GUIA.semOnde = GUIA.semPartes = false;   /* 0.32: "Não sei" onde só vale para quem vê a fratura */
       ['fx_cc', 'fx_tm', 'fx_tme', 'fx_ca'].forEach(function (k) { $(k).checked = false; delete S.iaCampos[k]; }); setRadio('partes', null); delete S.iaCampos.partes; setRadio('hs', null);
     });
   });
@@ -5122,7 +5253,6 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var abaPronta = false;   /* depois do arranque, cada troca de aba entra no histórico e o botão voltar retorna à aba anterior */
   function go(tab, daHistoria) {
-    if (tab === 'treino' && resAcesso()) tab = 'pontos';   /* o residente não usa o Treino, nem pelo botão nem pelo endereço */
     var antes = $('work').getAttribute('data-tab');
     $('work').setAttribute('data-tab', tab);
     ['pontos', 'achados', 'paciente', 'resultado', 'casos'].forEach(function (t) { $('p-' + t).hidden = (t !== tab); $('t-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
@@ -5132,6 +5262,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (tn) { $('mdTreino').hidden = false; $('avisoFratura').hidden = true; }
     $('soAqui').hidden = tn || !$('soAqui').textContent;
     if (daHistoria !== 'quieto') histPoe(daHistoria === true ? 'acerta' : 'poe');
+    if (antes === 'treino' && !tn && TN && TN.t0) { TN.acum += Date.now() - TN.t0; TN.t0 = 0; }   /* fora do Treino o tempo de leitura não corre */
     if (tn) tnCarrega(false);
     if (tab === 'casos') renderCasos();
     /* 0.26: a trava da leitura (e a hora de cada passo) é gravada na hora; antes só ia junto da mudança seguinte, e se perdia se o app fechasse logo depois */
@@ -5361,7 +5492,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       : (RES.volta ? 'A internet voltou: os casos deste aparelho vão ao banco sozinhos em instantes. Para mandar já, toque em Enviar.' : (RES.token ? 'Residente sem conexão agora: os casos ficam neste aparelho e sobem quando a internet voltar.' : ''));
     q.setAttribute('data-longo', RES.on ? '0' : '1'); q.title = RES.on ? q.textContent : '';
     $('gCompleto').hidden = dentro;
-    if (resAcesso()) $('mdTreino').hidden = true;   /* 0.26b: o residente fica no passo a passo (no modo completo, a aba Resultado travava a leitura em branco) */
+    if ((IA.modo === 'servidor' && IA.banco) || dentro) $('mdTreino').hidden = false;   /* 0.32: o Treino aparece para todos; o residente entra com o código que o responsável passa */
   }
   /* criar: primeiro acesso (repete a senha e escolhe o ano); troca: a senha foi zerada (repete a senha e digita o código de troca) */
   function resModo(criar, troca) {
@@ -5461,7 +5592,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     /* o Sair não fica mudo esperando um envio lento: avisa na barra e, depois de 20 s, pergunta o que fazer com o que falta */
     var limite = function (pr, ms) { return Promise.race([pr, new Promise(function (ok) { setTimeout(ok, ms); })]); };
     b.disabled = true; $('resQuem').textContent = 'Enviando os seus casos antes de sair\u2026';
-    saveNow().then(null, nada).then(function () { return (remoto() && !direto()) ? limite(filaRoda().then(null, nada), 20000) : null; })
+    tnAntesDeSair(limite).then(function (vai) { if (!vai) throw new Error('voltar'); return saveNow().then(null, nada); }).then(function () { return (remoto() && !direto()) ? limite(filaRoda().then(null, nada), 20000) : null; })
       .then(function () { return (DB && dono) ? idbList().then(null, function () { return []; }) : []; })
       .then(function (l) {
         var meus = l.filter(function (r) { return r && r.fila && r.fila.dono === dono; }), pend = meus.filter(function (r) { return r.fila.pendente === true; }), seq = Promise.resolve();
@@ -5579,16 +5710,15 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* 0.31: vale para todos no passo a passo, e não só para o residente com conta: primeiro a pessoa responde, depois o app mostra a dele */
   function iaCalada() { return (RES.on || !!RES.token || (typeof GUIA !== 'undefined' && GUIA.on)) && !!S.estudo && !S.estudo.antes && !S.estudo.previa && S.estudo.iaVista !== true && !S.estudo.legado && !S.estudoAlheio && !S.sample; }   /* iaVista: já viu a leitura do app neste caso (começou sem conta): a resposta não sai como cega */
   function temLeitura() { return iaDisponivel() || !!IA.rodando || Object.keys(S.ia).length > 0; }
-  /* pulou: quem não tem conta pode ver a leitura do app sem responder; aí ela preenche o caso, como na 0.30 */
-  function travaPrevia(pulou) {
+  /* 0.32: todos respondem antes. Na 0.31, quem não tinha conta podia pular: o caso com "pulou" continua sendo lido, mas nenhum novo sai assim */
+  function travaPrevia() {
     if (!iaCalada()) return;
-    var f = readF(), on = tracosDo(f); pulou = pulou === true;
-    S.estudo.previa = pulou ? { fratura: null, tracos: [], partes: null, luxacao: null, headSplit: null, pulou: true, vistas: ['ap', 'pf', 'ax'].filter(fotoReal), hora: new Date().toISOString() }
-      : { fratura: f.fratura, tracos: on, partes: f.partes || null, luxacao: f.lux || null, headSplit: f.headsplit || null, partesNaoSabe: GUIA.semPartes === true && !f.partes, ondeNaoSabe: GUIA.semOnde === true && !on.length,
+    var f = readF(), on = tracosDo(f);
+    S.estudo.previa = { fratura: f.fratura, tracos: on, partes: f.partes || null, luxacao: f.lux || null, headSplit: f.headsplit || null, partesNaoSabe: f.fratura === 'sim' && GUIA.semPartes === true && !f.partes, ondeNaoSabe: f.fratura === 'sim' && GUIA.semOnde === true && !on.length,
       vistas: ['ap', 'pf', 'ax'].filter(fotoReal), hora: new Date().toISOString() };
-    S.estudo.escolha = null; GUIA.muda = false; GUIA.mais = false; GUIA.semPartes = false; GUIA.semOnde = false; GUIA.travouEm = pulou ? 0 : Date.now();
+    S.estudo.escolha = null; GUIA.muda = false; GUIA.mais = false; GUIA.semPartes = false; GUIA.semOnde = false; GUIA.travouEm = Date.now();
     var vs = VS.filter(function (v) { return !!S.ia[v]; });
-    if (vs.length) { S.estudo.iaVista = true; vs.forEach(function (v) { poeMarcasIA(v); preencheIA(C.iaL1Guardado(S.ia[v]), !pulou); }); mostraCamadas(); }
+    if (vs.length) { S.estudo.iaVista = true; vs.forEach(function (v) { poeMarcasIA(v); preencheIA(C.iaL1Guardado(S.ia[v]), true); }); mostraCamadas(); }
     refresh(); scheduleSave(); requestAnimationFrame(resize); window.scrollTo({ top: 0 });
     try { $('gTitulo').focus({ preventScroll: true }); } catch (e) {}
   }
@@ -5638,15 +5768,16 @@ if (typeof module !== 'undefined') module.exports = Core;
       t = 'O app ' + listaE(p);
     }
     return { mantem: P.fratura === 'duvida' ? 'Continuo sem saber' : (P.fratura === 'nao' ? 'Manter: não vejo' : (L.fratura === 'nao' ? 'Manter: há fratura' : 'Manter a minha')),
-      aceita: a.fx === 'duvida' && P.fratura !== 'duvida' ? 'Fiquei em dúvida' : (P.fratura === 'sim' && a.novas.length && !q.luxacao ? 'Somar a do app' : (P.fratura === 'sim' && q.partes && !q.luxacao ? 'Rever as partes' : 'Mudar para a do app')),
-      nota: t + '. Ele também erra: ' + (L.fratura !== 'nao' && VS.some(function (v) { return caixasDe(v).some(function (r) { return r.sug; }); }) ? 'olhe a caixa' : 'olhe de novo') + ' e decida.' };
+      aceita: a.fx === 'duvida' && P.fratura !== 'duvida' ? 'Fiquei em dúvida' : (P.fratura === 'sim' && a.novas.length && !q.luxacao ? (P.tracos.length ? 'Somar a do app' : 'Usar a do app') : (P.fratura === 'sim' && q.partes && !q.luxacao ? 'Rever as partes' : 'Mudar para a do app')),
+      nota: t + (L.partesFaixa && L.partesFaixa.indexOf(P.partes) < 0 ? '; sugere ' + C.txFaixa(L.partesFaixa) : '') + '. Ele também erra: ' + (L.fratura !== 'nao' && VS.some(function (v) { return caixasDe(v).some(function (r) { return r.sug; }); }) ? 'olhe a caixa' : 'olhe de novo') + ' e decida.' };
   }
   /* aceitou a do app e o local (ou a contagem) mudou: falta dizer quantas partes são agora */
   /* o local mudou com a leitura do app: as partes são perguntadas de novo, também com o resultado já aberto (a resposta travada não muda). A pendência fica gravada no caso. */
   function refazPartes() { var E = S.estudo; return !!(E && !S.estudoAlheio && previaViva() && readF().fratura === 'sim' && E.escolha && E.escolha.v === 'muda' && E.escolha.partes === 'falta'); }
   function textoRefaz() {
     var P = previaViva(), L = C.iaLeitura(S.ia), f = readF();
-    return 'No caso ficou: ' + textoLeitura({ fratura: f.fratura, tracos: tracosDo(f) }) + '.' + (P.partes ? ' Você tinha contado ' + txPartes(P.partes) + (L.partes && L.partes !== P.partes ? '; o app conta ' + L.partes : '') + '.' : (L.partes ? ' O app conta ' + txPartes(L.partes) + ', e é o que ele mais erra.' : ''));
+    return 'No caso ficou: ' + textoLeitura({ fratura: f.fratura, tracos: tracosDo(f) }) + '.' + (P.partes ? ' Você tinha contado ' + txPartes(P.partes) + (L.partes && L.partes !== P.partes ? '; o app conta ' + L.partes : '') + '.' : (L.partes ? ' O app conta ' + txPartes(L.partes) + ', e é o que ele mais erra.' : ''))
+      + (!L.partes && L.partesFaixa ? ' O app sugere ' + C.txFaixa(L.partesFaixa) + '. Quem decide é o desvio: sem desvio, é uma parte.' : '');
   }
   function poeAPrevia() {
     var P = previaViva(); if (!P) return; var sim = P.fratura === 'sim';
@@ -5792,8 +5923,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     LT.pedindo = pedeJson(base + '/api/modelo/info', null, 15000).then(function (j) {
       LT.pedindo = null;
       if (!j || j.ok !== true || !C.RE_MODELO.test(j.nome || '') || !C.leitorValido(j.info)) { if (j && j.erro === 'nao_encontrado') LT.retirado = true; return; }
-      if (LT.info && (LT.info.sha256 !== j.info.sha256 || LT.nome !== j.nome)) LT.novo = { nome: j.nome, info: j.info };
-      else ltVira({ nome: j.nome, info: j.info });
+      if (LT.info && LT.info.sha256 !== j.info.sha256) LT.novo = { nome: j.nome, info: j.info };
+      else ltVira({ nome: j.nome, info: j.info });   /* 0.32: o mesmo arquivo com outro nome (só os cortes mudaram) vale já, sem baixar de novo */
     }, function () { LT.pedindo = null; });
     return LT.pedindo;
   }
@@ -5806,11 +5937,12 @@ if (typeof module !== 'undefined') module.exports = Core;
     LT.nome = q.nome; LT.info = q.info; LT.novo = null; LT.erro = '';
     try { localStorage.setItem('uprx-leitor-modelo', JSON.stringify({ nome: q.nome, info: q.info })); } catch (e) {}
   }
-  function ltTem(chave) { return ltDb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('arquivos').objectStore('arquivos').count(chave); q.onsuccess = function () { ok(q.result > 0); }; q.onerror = function () { ok(false); }; }); }).then(null, function () { return false; }); }
+  /* o arquivo guardado é achado pelo resumo (sha), com qualquer nome */
+  function ltChave(sha) { return ltDb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('arquivos').objectStore('arquivos').getAllKeys(); q.onsuccess = function () { ok((q.result || []).filter(function (k) { return typeof k === 'string' && k.indexOf('pedaco:') !== 0 && k.slice(-sha.length - 1) === ':' + sha; })[0] || null); }; q.onerror = function () { ok(null); }; }); }).then(null, function () { return null; }); }
   /* antes de abrir o leitor: a versão nova entra se a antiga não está inteira aqui */
   function ltAdota() {
     if (!LT.novo) return Promise.resolve();
-    return ltTem(LT.nome + ':' + LT.info.sha256).then(function (tem) { if (!tem && LT.novo) ltVira(LT.novo); });
+    return ltChave(LT.info.sha256).then(function (tem) { if (!tem && LT.novo) ltVira(LT.novo); });
   }
   /* depois de uma leitura com a versão antiga: traz a nova em segundo plano; ela passa a valer na próxima abertura do leitor */
   function ltTrazNovo() {
@@ -5867,7 +5999,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function ltArquivo(nome, info, quieto) {
     var sha = info.sha256, base = baseServidor();
-    return ltLe(nome + ':' + sha).then(function (buf) {
+    return ltChave(sha).then(function (k) { return k ? ltLe(k) : null; }).then(function (buf) {
       if (buf) { if (!quieto) LT.prog.arq = info.bytes; return buf; }
       var B = LT.baixado && LT.baixado.sha === sha ? LT.baixado : (LT.baixado = { sha: sha, partes: {}, leu: false });
       var parteDe = function (k) { return B.partes[k] || (B.partes[k] = { n: 0, lista: [], fim: false, novo: [], novoN: 0 }); };
@@ -6537,7 +6669,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     persistConfere();
   });
   window.addEventListener('pagehide', aoOcultar);
-  window.addEventListener('online', function () { leitorTenta(); if (LT.info && LT.erro === 'leitor_rede' && !LT.sess && !LT.carga) $('gBaixaDeNovo').click(); resReconfere(); if (!remoto()) return; if (direto()) { if (podeRascunho() && mudou()) saveNow(); } else filaAgenda(0); });
+  window.addEventListener('online', function () { leitorTenta(); tnReenvia(); if (LT.info && LT.erro === 'leitor_rede' && !LT.sess && !LT.carga) $('gBaixaDeNovo').click(); resReconfere(); if (!remoto()) return; if (direto()) { if (podeRascunho() && mudou()) saveNow(); } else filaAgenda(0); });
   /* trocar de caso: o caso aberto é gravado antes; se não foi possível gravar, o app pergunta em vez de descartar calado. Devolve false se o médico voltou ao caso. */
   function guardaAntes() {
     return saveNow().then(function (ok) {
@@ -6677,8 +6809,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       condutaAntesHora: e.antesRascunho && typeof e.antesRascunho.hora === 'string' && !isNaN(Date.parse(e.antesRascunho.hora)) ? e.antesRascunho.hora : null,
       condutaDepoisHora: (C.condutaDepoisLimpa(e.condutaDepois) || {}).hora || null };
   }
-  function newCase() {
-    return guardaAntes().then(function (segue) {
+  function newCase(semGuardar) {
+    return (semGuardar === true ? Promise.resolve(true) : guardaAntes()).then(function (segue) {
       if (!segue) return false;
       S.sample = false; S.im = { ap: null, pf: null, ax: null }; S.pts = {}; S.skipped = {}; S.reg = []; S.hist = []; S.active = null; S.regMode = null; S.cur = 'ap';
       zeraCaso(); fillForms(false); poeEscala('sexo');
@@ -6906,14 +7038,16 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function pnAbre(forca) {
     var pode = MODO === 'central' && IA.admin;
-    $('painel').hidden = !pode;
-    if (!pode || (PN.pedido && !forca)) return;
+    $('painel').hidden = !pode; $('pnTreino').hidden = !pode;
+    if (!pode) return;
+    if (PN.pedido && !forca) { if (!ptFresco()) ptAbre(); return; }   /* 0.32: de volta à aba: as respostas do treino são buscadas de novo */
+    ptAbre();
     $('pnMsg').textContent = forca ? 'Atualizando\u2026' : '';
     PN.pedido = pedeJson(IA.url + '/api/painel/dados', { codigo: IA.codigo }, 30000).then(function (j) {
       if (!j || j.ok !== true || !Array.isArray(j.residentes) || !Array.isArray(j.casos)) {
         PN.pedido = null; $('pnMsg').textContent = (j && j.erro === 'codigo_invalido') ? 'O código de administrador não foi aceito.' : ((j && j.erro === 'aguarde') ? textoCodigoRecusado(j) : 'Não consegui abrir o painel agora. Toque em "Atualizar" para tentar de novo.'); return;
       }
-      PN.dados = j; $('pnMsg').textContent = forca ? 'Atualizado às ' + hora(j.gerado) + '.' : ''; pnRender();
+      PN.dados = j; $('pnMsg').textContent = forca ? 'Atualizado às ' + hora(j.gerado) + '.' : ''; pnRender(); ptRender();
     }, function () { PN.pedido = null; $('pnMsg').textContent = 'Sem conexão com o servidor do projeto.'; });
   }
   function pnCodigo(x) {
@@ -6961,7 +7095,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var inf = el('div', { 'class': 'inf' },
       el('b', { text: (c.codigo || 'Caso sem código') + ' \u00b7 ' + diaHora(c.criado) + (c.ano_no_caso ? ' \u00b7 ' + c.ano_no_caso : '') }),
       resumo ? el('small', { text: resumo }) : null,
-      cego ? null : el('small', { text: !trav && e.previa ? 'Respondeu, viu a leitura do app e não abriu o resultado. Resposta dele: ' + txAntes(e.previa) : 'Leitura antes da caixa: ' + txAntes(e.antes) }),
+      cego ? null : el('small', { text: !trav && e.previa ? 'Respondeu, viu a leitura do app e não abriu o resultado. Resposta dele: ' + txAntes(e.previa) : 'Antes do app: ' + txAntes(e.antes) }),
       !cego && txEstrato(e.estrato, e.condutaApp) ? el('small', { text: txEstrato(e.estrato, e.condutaApp) }) : null,
       cego && !trav ? el('small', { text: 'O residente respondeu, viu a leitura do app e não abriu o resultado.' }) : null,
       el('small', { 'class': 'res-linha', 'data-falta': (meu || !pode) ? '0' : '1', text: 'Resultado: ' + (meu ? txDesfecho(d) + (d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '') + ', marcado por você' + (d.viuRespostas === false ? ' às cegas' : (d.viuRespostas === true ? ' depois de ver as respostas' : '')) + (c.desfecho_trocas ? ' \u00b7 trocado ' + qt(c.desfecho_trocas, 'vez', 'vezes') : '')
@@ -6972,7 +7106,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (fr === 'fotoTrocada') inf.appendChild(el('small', { 'class': 'res-linha', text: 'A radiografia foi trocada depois da resposta: fica fora da conta.' }));
     if (ret) inf.appendChild(el('small', { 'class': 'res-linha', 'data-falta': '1', text: 'Retirado da lista ' + (c.retirado_por === 'responsavel' ? 'por você' : 'pelo residente') + ' em ' + diaHora(c.retirado_em) + ': as imagens saíram; a leitura e o resultado continuam na conta.' }));
     if (meu) {
-      var ac = el('small', {});
+      var ac = el('small', {}, el('b', { text: 'Resposta dele antes do app: ' }));
       [['fratura', 'Há fratura'], ['onde', 'Onde'], ['partes', 'Partes'], ['luxacao', 'Luxação'], ['conduta', 'Conduta']].forEach(function (q, i) {
         var v = k[q[0]], cond = q[0] === 'conduta';
         if (q[0] === 'onde' && (v === null || v === undefined)) return;
@@ -7012,7 +7146,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!itens.length) box.appendChild(el('p', { 'class': 'hint', text: 'Aparece quando houver caso com a resposta de antes e a de depois do app (versão 0.31) e o resultado marcado por você.' }));
     else {
       var tb = el('tbody', {}), cab = ['Item', 'Antes', 'Depois', 'App', 'Ajudou', 'Atrapalhou'];
-      itens.forEach(function (q) { var x = r[q]; tb.appendChild(el('tr', {}, el('th', { scope: 'row', text: C.ITEM_NOME[q] }), el('td', { text: x.antes + '/' + x.pares }), el('td', { text: x.depois + '/' + x.pares }), el('td', { text: x.appN ? x.app + '/' + x.appN : (x.naoLe ? 'não lê' : '\u2013') }), el('td', { text: String(x.ajudou) }), el('td', { text: String(x.atrapalhou + x.induziu) }))); });
+      itens.forEach(function (q) { var x = r[q]; tb.appendChild(el('tr', {}, el('th', { scope: 'row', text: C.ITEM_NOME[q] }), el('td', { text: x.antes + '/' + x.pares }), el('td', { text: x.depois + '/' + x.pares }), el('td', { text: x.appN ? x.app + '/' + x.appN : (x.sugN ? x.sug + '/' + x.sugN + ' (sugestão)' : x.naoLe ? 'não lê' : '\u2013') }), el('td', { text: String(x.ajudou) }), el('td', { text: String(x.atrapalhou + x.induziu) }))); });
       var h = el('tr', {}); cab.forEach(function (c) { h.appendChild(el('th', { scope: 'col', text: c })); });
       box.appendChild(el('table', { 'class': 'pn-conta' }, el('thead', {}, h), tb));
       box.appendChild(el('p', { 'class': 'hint', text: 'Acertos do residente antes e depois de ver o app, nos mesmos casos, e acertos do app. Ajudou: passou a acertar seguindo o app. Atrapalhou: passou a errar seguindo o app. A coluna App conta também os casos sem a resposta de depois, como os feitos até a 0.30.' }));
@@ -7080,9 +7214,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       }, function () { $('pnMsg').textContent = 'Sem conexão com o servidor do projeto: a planilha não foi baixada.'; });
     });
   }
-  function pnArquivo(texto, nome, pronto) {
+  function pnArquivo(texto, nome, pronto, onde) {
     var hoje = (C.horaLocal(new Date().toISOString()) || '').slice(0, 10);   /* 0.26b: a data do aparelho, não a de Greenwich */
-    baixa(new Blob(['\ufeff' + texto], { type: 'text/csv;charset=utf-8' }), nome + '-' + hoje + '.csv', 'text/csv').then(function (r) { $('pnMsg').textContent = r === 'cancelado' ? '' : pronto; });
+    baixa(new Blob(['\ufeff' + texto], { type: 'text/csv;charset=utf-8' }), nome + '-' + hoje + '.csv', 'text/csv').then(function (r) { $(onde || 'pnMsg').textContent = r === 'cancelado' ? '' : pronto; });
   }
   $('pnCsv').addEventListener('click', function () { pnBaixa(function (casos) {
     pnArquivo(C.planilhaResidentes(PN.dados.residentes, casos), 'residentes-umero-proximal', 'Planilha pronta: uma linha por caso, separada por ponto e vírgula. Abre no Excel e no R. A coluna "criado" está na hora deste aparelho; as outras horas, em UTC.');
@@ -7118,7 +7252,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     if (act === 'apagar_res') {   /* pedido de exclusão da conta (LGPD): sai tudo do residente, com confirmação */
       var rr = PN.dados.residentes.filter(function (r) { return r.id === rid; })[0] || {}, nC = PN.dados.casos.filter(function (c) { return c.residente_id === rid; }).length;
-      pergunta('Apagar o residente?', 'Saem do banco do projeto ' + (rr.nome || 'o residente') + ', a senha, as sessões e ' + qt(nC, 'caso', 'casos') + ', com as imagens, a leitura de antes e o resultado. No registro, o nome vira só o número. Não dá para desfazer. Use quando o residente pedir para apagar a conta.',
+      pergunta('Apagar o residente?', 'Saem do banco do projeto ' + (rr.nome || 'o residente') + ', a senha, as sessões e ' + qt(nC, 'caso', 'casos') + ', com as imagens, a leitura de antes e o resultado, e as respostas dele no Treino. No registro, o nome vira só o número. Não dá para desfazer. Use quando o residente pedir para apagar a conta.',
         [{ acao: 'voltar', rotulo: 'Voltar', principal: true }, { acao: 'apagar', rotulo: 'Apagar tudo do residente' }]).then(function (o) {
         if (!o || o.acao !== 'apagar') return;
         b.disabled = true; msg.textContent = 'Apagando\u2026';
@@ -7131,7 +7265,7 @@ if (typeof module !== 'undefined') module.exports = Core;
           /* o caso aberto era dele: sai da tela; a lista de casos é desenhada de novo */
           if (S.donoBanco === 'r:' + rid) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (x) {} loadSample(); }
           renderCasos().then(null, function () {});
-          pnRender(); msg.textContent = 'Residente apagado, com ' + qt(+j.casos || 0, 'caso', 'casos') + '.';
+          ptAbre(); pnRender(); msg.textContent = 'Residente apagado, com ' + qt(+j.casos || 0, 'caso', 'casos') + '.';
           try { msg.scrollIntoView({ block: 'center' }); } catch (x) {}
         }, function () { b.disabled = false; msg.textContent = 'Sem conexão com o servidor do projeto.'; });
       });
@@ -7169,9 +7303,105 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
   });
 
+  /* 0.32: o treino dos residentes. O responsável cria o código e passa; vê quem entrou e quanto respondeu, compara com a leitura dele e baixa tudo */
+  var PT = { dados: null, itens: null, em: 0 };
+  function ptPede(rota, corpo, ms) { return pedeJson(IA.url + rota, Object.assign({ codigo: IA.codigo }, corpo || {}), ms || 20000).then(function (j) { return j && j.ok === true ? j : null; }, function () { return null; }); }
+  function ptAbre() {
+    return Promise.all([ptPede('/api/painel/treino'), ptPede('/api/treino/respostas', {}, 60000)]).then(function (r) {
+      if (!r[0] || !r[1]) { $('ptMsg').textContent = 'Não consegui abrir o treino agora. Toque em "Atualizar", no alto do painel.'; if (!PT.dados) $('ptResumo').textContent = ''; return false; }
+      $('ptMsg').textContent = ''; PT.dados = r[0]; PT.itens = r[1]; PT.em = Date.now(); TN.mudou = false; ptRender(); return true;
+    });
+  }
+  function ptFresco() { return !!PT.itens && !TN.mudou && Date.now() - PT.em < 20000; }
+  /* o arquivo sai com o que há agora no servidor; se a busca falhar, diz de quando é */
+  function ptNovo(b, faz) {
+    if (ptFresco()) { faz(''); return; }
+    b.disabled = true; $('ptMsg').textContent = 'Buscando as respostas\u2026';
+    ptAbre().then(function (ok) { b.disabled = false; faz(ok ? '' : ' Sem conexão agora: o arquivo traz as respostas até ' + diaHora(new Date(PT.em).toISOString()) + '.'); });
+  }
+  function ptQuadro(j) { PT.dados = j; ptRender(); }   /* a rota que muda o código ou o acesso já devolve o quadro novo */
+  function ptRender() {
+    var D = PT.dados, lista = PT.itens && Array.isArray(PT.itens.itens) ? PT.itens.itens : [], cx = $('ptCodigo'), box = $('ptLista'); if (!D || !PN.dados) return;
+    var R = C.treinoResumo(lista, IA.nome), por = {}, ac = {}, gente = PN.dados.residentes, n = D.casos || 0;
+    R.residentes.forEach(function (x) { por[x.id] = x; }); D.acessos.forEach(function (x) { ac[x.residente] = x; });
+    $('ptResumo').textContent = qt(n, 'radiografia', 'radiografias') + ' de bases públicas para os residentes lerem. Você leu ' + R.minhas + ': a sua leitura é a referência, e a deles só é comparada nas que você também leu.';
+    cx.textContent = '';
+    if (D.codigo) {
+      cx.appendChild(el('div', { 'class': 'verdict', 'data-l': 'ok' }, el('p', { text: 'Código do treino' }), el('p', { 'class': 'pn-codigo', id: 'ptCod', text: D.codigo }),
+        el('p', { 'class': 'hint', text: 'Passe aos residentes. Cada um entra com nome e senha, abre a aba Treino e digita o código uma vez. O mesmo código serve para todos.' })));
+      cx.appendChild(el('div', { 'class': 'row' }, el('button', { 'class': 'btn primary toque', type: 'button', 'data-pt': 'copia', text: 'Copiar o convite' }), typeof navigator.share === 'function' ? el('button', { 'class': 'btn toque', type: 'button', 'data-pt': 'envia', text: 'Enviar o convite' }) : null, el('button', { 'class': 'btn toque', type: 'button', 'data-pt': 'novo', text: 'Trocar o código' }), el('button', { 'class': 'btn toque', type: 'button', 'data-pt': 'fechar', text: 'Fechar a entrada' })));
+    } else {
+      cx.appendChild(el('p', { 'class': 'hint', text: 'A entrada está fechada: sem código, nenhum residente novo entra no treino.' + (D.acessos.length ? ' Quem já entrou continua.' : '') }));
+      cx.appendChild(el('div', { 'class': 'row' }, el('button', { 'class': 'btn primary toque', type: 'button', 'data-pt': 'novo', text: 'Criar o código do treino' })));
+    }
+    box.textContent = '';
+    var de = function (q) { var x = [q.parcial ? q.parcial + ' em parte' : '', q.naoSabe ? q.naoSabe + ' "não sei"' : ''].filter(Boolean).join(', '); return q.certo + ' de ' + q.total + (x ? ' (' + x + ')' : ''); };
+    var linha = function (r) {
+      var x = por[r.id], a = ac[r.id], inf = el('div', { 'class': 'inf' }, el('b', { text: r.nome + (r.ano && r.ano !== 'outro' ? ' \u00b7 ' + r.ano : '') }),
+        el('small', { text: (a ? (x ? x.n : a.respostas) + ' de ' + n + ' respondidas' : 'ainda não entrou no treino') + (x && x.ultima ? ' \u00b7 última em ' + diaHora(x.ultima) : '') + (a && !a.ativo ? ' \u00b7 acesso retirado' : '') }));
+      if (x && x.comRef) inf.appendChild(el('small', { text: 'Igual à sua leitura em: fratura ' + de(x.fratura) + (x.onde.total ? ', onde ' + de(x.onde) : '') + (x.partes.total ? ', partes ' + de(x.partes) : '') + (x.luxacao.total ? ', luxação ' + de(x.luxacao) : '') + '.' }));
+      if (x && x.n > x.comRef) inf.appendChild(el('small', { text: (x.comRef ? 'Outras ' + (x.n - x.comRef) + ' que ele leu ainda não têm a sua leitura' : 'Nenhuma das que ele leu tem a sua leitura ainda') + ': toque em "Ler as radiografias", elas vêm primeiro.' }));
+      return el('div', { 'class': 'caso' }, inf, el('div', { 'class': 'acts' }, el('button', { 'class': 'btn small toque', type: 'button', 'data-pt': 'acesso', 'data-res': String(r.id), 'data-liga': a && a.ativo ? '0' : '1', text: a ? (a.ativo ? 'Retirar o acesso' : 'Devolver o acesso') : 'Liberar sem código' })), x && x.lista.length ? ptPorRx(x) : null);
+    };
+    var dentro = gente.filter(function (r) { return !!ac[r.id]; }), fora = gente.filter(function (r) { return !ac[r.id]; });
+    if (dentro.length) dentro.forEach(function (r) { box.appendChild(linha(r)); }); else box.appendChild(el('p', { 'class': 'hint', text: 'Nenhum residente entrou no treino ainda.' }));
+    if (fora.length) { var det = el('details', { 'class': 'pn-res' }, el('summary', { text: 'Fora do treino (' + fora.length + ')' })); if (PT.fora) det.open = true; det.addEventListener('toggle', function () { PT.fora = det.open; }); fora.forEach(function (r) { det.appendChild(linha(r)); }); box.appendChild(det); }
+    $('ptCsv').disabled = $('ptJson').disabled = !lista.length;
+  }
+  /* 0.32: em qual radiografia ele divergiu: as diferentes primeiro, com a imagem e as duas leituras ao abrir */
+  function ptPorRx(x) {
+    var NQ = { fratura: 'fratura', onde: 'onde', partes: 'partes', luxacao: 'luxação' }, det = el('details', { 'class': 'pn-cmp' }, el('summary', { text: 'Ver radiografia por radiografia (' + x.lista.length + ')' })), feito = false;
+    det.addEventListener('toggle', function () {
+      if (!det.open || feito) return; feito = true;
+      x.lista.slice().sort(function (a, b) { return (b.difere.length - a.difere.length) || (a.cod < b.cod ? -1 : 1); }).forEach(function (r) {
+        var d = el('details', { 'class': 'pt-rx' }, el('summary', {}, el('b', { text: r.cod }), document.createTextNode(' ' + (r.difere.length ? 'diferente em ' + listaE(r.difere.map(function (k) { return NQ[k] + (r.v[k] === 'nao_sabe' ? ' ("não sei")' : (r.v[k] === 'parcial' ? ' (em parte)' : '')); })) : 'tudo igual')))), veio = false;
+        d.addEventListener('toggle', function () {
+          if (!d.open || veio) return; veio = true;
+          var im = el('img', { alt: 'Radiografia ' + r.cod }), av = el('small', { text: 'Buscando a imagem\u2026' });
+          d.appendChild(el('p', {}, el('b', { text: 'Residente: ' }), document.createTextNode(C.treinoTexto(r.dele)))); d.appendChild(el('p', {}, el('b', { text: 'Você: ' }), document.createTextNode(C.treinoTexto(r.sua)))); d.appendChild(av);
+          tnImagemItem({ id: r.cod, codigo: r.cod, remoto: true }, 0).then(function (u) { if (typeof u === 'string' && RE_IMG.test(u)) { im.src = u; d.replaceChild(im, av); } else av.textContent = 'Não consegui trazer a imagem agora.'; }, function () { av.textContent = 'Não consegui trazer a imagem agora.'; });
+        });
+        det.appendChild(d);
+      });
+    });
+    return det;
+  }
+  function ptCopia(t) {
+    var msg = $('ptMsg'), manual = function () { msg.textContent = 'O aparelho não deixou copiar. O convite:\n' + t; };
+    try { navigator.clipboard.writeText(t).then(function () { msg.textContent = 'Convite copiado, com o endereço e o código. Cole na mensagem para os residentes.'; }, manual); } catch (e) { manual(); }
+  }
+  $('pnTreino').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pt]'), msg = $('ptMsg'), act = b && b.getAttribute('data-pt'); if (!b) return;
+    var falhou = function () { b.disabled = false; msg.textContent = 'Não consegui falar com o servidor do projeto. Tente de novo.'; };
+    if (act === 'copia' || act === 'envia') {
+      var conv = 'Treino de leitura de radiografias do úmero proximal.\n1. Abra ' + location.origin + location.pathname + '\n2. Entre com nome e senha (no primeiro acesso, faça o cadastro).\n3. Toque em Treino e digite o código ' + PT.dados.codigo + '.';
+      if (act === 'copia') ptCopia(conv); else navigator.share({ text: conv }).then(function () { msg.textContent = ''; }, function (e) { if (!e || e.name !== 'AbortError') ptCopia(conv); });
+      return;
+    }
+    if (act === 'novo' || act === 'fechar') {
+      var troca = !!PT.dados.codigo;
+      (troca ? pergunta(act === 'novo' ? 'Trocar o código?' : 'Fechar a entrada?', act === 'novo' ? 'O código atual deixa de valer para quem ainda não entrou. Quem já entrou continua no treino.' : 'Ninguém novo entra no treino até você criar outro código. Quem já entrou continua.', [{ acao: 'sim', rotulo: act === 'novo' ? 'Trocar o código' : 'Fechar a entrada', principal: true }, { acao: 'cancelar', rotulo: 'Cancelar' }]) : Promise.resolve({ acao: 'sim' })).then(function (o) {
+        if (!o || o.acao !== 'sim') return;
+        b.disabled = true;
+        ptPede('/api/painel/treino_codigo', { acao: act }).then(function (j) { if (!j) { falhou(); return; } ptQuadro(j); msg.textContent = act === 'fechar' ? 'Entrada fechada.' : troca ? 'Código trocado.' : 'Código criado.'; });
+      }); return;
+    }
+    if (act === 'acesso') {
+      var liga = b.getAttribute('data-liga') === '1'; b.disabled = true;
+      ptPede('/api/painel/treino_acesso', { residente: parseInt(b.getAttribute('data-res'), 10), ativo: liga }).then(function (j) { if (!j) { falhou(); return; } ptQuadro(j); msg.textContent = liga ? 'Acesso liberado.' : 'Acesso retirado. As respostas dele continuam guardadas.'; });
+    }
+  });
+  $('pnIrTreino').addEventListener('click', function () { $('pnTreino').scrollIntoView({ block: 'start' }); });
+  $('ptLer').addEventListener('click', function () { go('treino'); window.scrollTo({ top: 0 }); });
+  $('ptCsv').addEventListener('click', function () { ptNovo(this, function (nota) { pnArquivo(C.planilhaTreino(PT.itens.itens, IA.nome), 'treino-umero-proximal', 'Respostas do treino baixadas: uma linha por radiografia e por pessoa, com a primeira resposta de quem mudou.' + nota, 'ptMsg2'); $('ptMsg').textContent = ''; }); });
+  $('ptJson').addEventListener('click', function () { ptNovo(this, function (nota) {
+    baixa(new Blob([JSON.stringify(PT.itens)], { type: 'application/json' }), 'uprx-treino-respostas-' + (C.horaLocal(new Date().toISOString()) || '').slice(0, 10) + '.json').then(function (r) { $('ptMsg').textContent = ''; $('ptMsg2').textContent = r === 'cancelado' ? '' : 'Arquivo pronto: é ele que entra no treino da IA. Traz o nome dos residentes, então guarde só no banco de treino.' + nota; });
+  }); });
+
   /* o resultado deste caso já foi marcado? Vem da lista, do caso aberto do banco ou da resposta do último envio, e fica guardado com o caso neste aparelho */
   function casoMarcado() { var r = RES.on && S.caseId ? CASOS_VISTOS[S.caseId] : null; return RES.on && !S.estudoAlheio ? (S.marcado || (r && r.desfechoQuem) || '') : ''; }
   var CASOS_VISTOS = {};   /* a última lista desenhada, para o formulário do resultado abrir com o que já está marcado */
+  function resumoCaso(r) { var e = r.estudo && typeof r.estudo === 'object' ? r.estudo : (r.dados ? C.estudoCompacto(r.dados) : null), a = e && (e.antes || e.previa); return a ? (e.idade ? e.idade + ' anos \u00b7 ' : '') + 'antes do app: ' + txAntes(a) : ''; }
   function renderCasos() {
     var box = $('casosList');
     $('btnImp').hidden = resAcesso();   /* 0.30: arquivo de casos não é para o residente: reabrir um arquivo antigo refazia a resposta já travada */
@@ -7196,6 +7426,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         var inf = el('div', { 'class': 'inf' },
           el('b', { text: (r.codigo || 'Caso sem código') + (r.id === S.caseId ? ' (aberto)' : '') }),
           el('small', { text: comRes || (MODO === 'central' && IA.admin && typeof r.residente === 'string' && r.residente) ? vis : vis + ' \u00b7 ' + qt(r.nPontos || 0, 'ponto', 'pontos') + ' \u00b7 ' + qt(r.nCaixas || 0, 'caixa', 'caixas') }),   /* 0.29: para o residente, só as incidências */
+          !comRes && resumoCaso(r) ? el('small', { text: resumoCaso(r) }) : null,   /* 0.32: idade e resposta, para achar o caso sem abrir */
           el('small', { text: (MODO === 'central' && IA.admin && typeof r.dono === 'string' ? 'De ' + (typeof r.residente === 'string' && r.residente ? r.residente.slice(0, 60) + ' (residente)' : r.dono.slice(0, 32)) + ' \u00b7 ' : '') + (r.conferido ? 'Conferido' : 'A conferir') + ' \u00b7 alterado em ' + diaHora(r.alterado) + ' \u00b7 ' + (MODO === 'nuvem' ? (typeof r.noBanco === 'string' ? 'copiado para o HD como ' + r.noBanco.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) : 'ainda não copiado para o HD') : (!r.exportado ? 'ainda não exportado' : (r.exportado < r.alterado ? 'alterado depois da exportação' : 'exportado'))) +
             (r.soAqui ? ' \u00b7 só neste aparelho: ' + (r.faltaDeclaracao ? 'falta marcar que as imagens não identificam o paciente' : 'aguardando envio') : ((MODO === 'local' && r.fila && r.fila.pendente === true) ? ' \u00b7 na fila do banco de casos' : '')) }));
         var podeRes = false;
@@ -7299,36 +7530,111 @@ if (typeof module !== 'undefined') module.exports = Core;
     it.historico = C.treinoHistorico((it.historico || []).concat([{ leitura: it.leitura, alterado: it.alterado }])); TN.guardou = true;
   }
   /* no servidor do projeto (Cloudflare), com código: os casos vêm de lá e cada resposta vai para lá */
-  function tnProjeto() { return IA.modo === 'servidor' && IA.entrou && IA.banco && !RES.on; }
-  function tnPendentes() { try { var o = JSON.parse(localStorage.getItem('uprx-treino-pendentes') || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
-  function tnGuardaPendentes(p) { try { localStorage.setItem('uprx-treino-pendentes', JSON.stringify(p)); } catch (e) {} }
-  function tnEnvia(cod, leitura, conferido) {
-    return pedeJson(IA.url + '/api/treino/responder', { codigo: IA.codigo, caso: cod, leitura: leitura, conferido: conferido }, 20000).then(function (j) { return !!(j && j.ok === true); }, function () { return false; });
+  function tnProjeto() { return IA.modo === 'servidor' && IA.entrou && IA.banco; }
+  /* 0.32: o residente lê com a sessão dele (o código do treino abre uma vez). O que não subiu fica no aparelho, separado por pessoa, residente ou não. */
+  function tnCred() { return RES.on ? { token: RES.token } : { codigo: IA.codigo }; }
+  function tnChave() { return 'uprx-treino-pendentes' + (RES.on ? '-r' + RES.id : '-c-' + (IA.nome || '')); }
+  function tnErroTx(e) {
+    return e === 'limite_dia' ? 'Você chegou ao limite de respostas de hoje. A última ficou guardada neste aparelho e vai quando você abrir o Treino amanhã.'
+      : e === 'treino_tirado' ? 'O seu acesso ao treino foi retirado. Fale com o responsável pelo projeto.'
+        : e === 'sem_treino' ? 'Falta o código do treino: abra o Treino de novo e digite o código.'
+          : e === 'sessao' ? 'A sua entrada venceu. Toque em Sair, no alto, e entre de novo com nome e senha. A resposta ficou guardada neste aparelho.'
+            : 'Sem conexão com o servidor: a resposta ficou guardada neste aparelho e vai sozinha quando a internet voltar, com o app aberto.';
   }
+  function tnFecha() { TN.itens = []; TN.i = -1; $('tnCaso').hidden = true; $('tnListaBox').hidden = true; }
+  function tnPendentes(ch) { try { var o = JSON.parse(localStorage.getItem(ch || tnChave()) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+  function tnGuardaPendentes(p, ch) { try { if (Object.keys(p).length) localStorage.setItem(ch || tnChave(), JSON.stringify(p)); else localStorage.removeItem(ch || tnChave()); return true; } catch (e) { return false; } }
+  /* quando: a hora deste aparelho em que a pessoa salvou. Vai como atraso, para o servidor não trocar uma resposta mais nova por esta */
+  function tnEnvia(cod, leitura, conferido, quando) {
+    return pedeJson(IA.url + '/api/treino/responder', Object.assign(tnCred(), { caso: cod, leitura: leitura, conferido: conferido, atraso: quando ? Math.max(0, Date.now() - quando) : 0 }), 20000).then(function (j) { TN.erro = j && j.ok === true ? '' : (j && j.erro) || 'rede'; if (!TN.erro) TN.mudou = true; return !TN.erro; }, function () { TN.erro = 'rede'; return false; });
+  }
+  /* um envio por vez; a lista é relida a cada passo, e a resposta guardada enquanto outra subia também vai */
   function tnEnviaPendentes() {
-    var p = tnPendentes(), seq = Promise.resolve();
-    Object.keys(p).forEach(function (c) { seq = seq.then(function () { return tnEnvia(c, p[c].leitura, p[c].conferido === true); }).then(function (ok) { if (ok) delete p[c]; }); });
-    return seq.then(function () { tnGuardaPendentes(p); return Object.keys(p).length; });
+    if (TN.envio) return TN.envio;
+    var ch = tnChave(), feitas = {}, GERAL = ['rede', 'limite_dia', 'sem_treino', 'treino_tirado', 'sessao', 'codigo_invalido', 'indisponivel', 'aguarde'];
+    var passo = function () {
+      var p = tnPendentes(ch), c = Object.keys(p).filter(function (k) { return feitas[k] !== (p[k].quando || 1); })[0]; if (!c) return null;
+      var q = feitas[c] = p[c].quando || 1;
+      return tnEnvia(c, p[c].leitura, p[c].conferido === true, p[c].quando).then(function (ok) {
+        if (ok) { var d = tnPendentes(ch); if (d[c] && (d[c].quando || 1) === q) { delete d[c]; tnGuardaPendentes(d, ch); } }
+        else if (GERAL.indexOf(TN.erro) >= 0) return null;   /* sem rede ou no limite, não insiste em cada um */
+        return passo();
+      });
+    };
+    var fim = function () { TN.envio = null; return Object.keys(tnPendentes(ch)).length; };
+    return (TN.envio = Promise.resolve().then(passo).then(fim, fim));
+  }
+  /* a internet voltou, ou o app abriu com resposta guardada: envia sem esperar a pessoa abrir o Treino */
+  function tnReenvia() {
+    if (!tnProjeto() || !Object.keys(tnPendentes()).length) return;
+    tnEnviaPendentes().then(function (n) {
+      var p = tnPendentes(); TN.itens.forEach(function (x) { if (x.remoto) x.pendente = !!p[x.id]; });
+      if (!$('p-treino').hidden && TN.itens.length) { tnConta(); if (!n) $('tnMsg').textContent = 'As respostas que esperavam a internet já foram.'; }
+    });
+  }
+  /* antes de sair: tenta enviar e diz o que fica só aqui. Devolve false quando a pessoa prefere ficar */
+  function tnAntesDeSair(limite) {
+    var ch = 'uprx-treino-pendentes-r' + RES.id, n = RES.id ? Object.keys(tnPendentes(ch)).length : 0; if (!n) return Promise.resolve(true);
+    return (RES.on && tnProjeto() ? limite(tnEnviaPendentes(), 10000) : Promise.resolve()).then(function () {
+      n = Object.keys(tnPendentes(ch)).length; if (!n) return true;
+      return pergunta(qt(n, 'resposta do treino ainda não foi enviada', 'respostas do treino ainda não foram enviadas'), 'Se sair agora, ' + (n === 1 ? 'ela fica guardada' : 'elas ficam guardadas') + ' só neste aparelho e ' + (n === 1 ? 'vai' : 'vão') + ' quando você entrar de novo aqui.',
+        [{ acao: 'voltar', rotulo: 'Voltar', principal: true }, { acao: 'sair', rotulo: 'Sair assim mesmo' }]).then(function (o) { return !!o && o.acao === 'sair'; });
+    });
+  }
+  /* até a 0.31, a fila de quem entra com código não dizia de quem era: pergunta antes de enviar no nome de alguém */
+  function tnFilaSemDono() {
+    var v = RES.on || TN.perguntou ? {} : tnPendentes('uprx-treino-pendentes'), n = Object.keys(v).length; if (!n) return Promise.resolve();
+    TN.perguntou = true;
+    return pergunta(qt(n, 'resposta guardada neste aparelho', 'respostas guardadas neste aparelho'), (n === 1 ? 'Ela é' : 'Elas são') + ' do Treino, de antes desta versão, e o app não sabe quem respondeu. ' + (n === 1 ? 'É sua?' : 'São suas?'),
+      [{ acao: 'minhas', rotulo: n === 1 ? 'É minha: enviar' : 'São minhas: enviar', principal: true }, { acao: 'nao', rotulo: 'Não' }]).then(function (o) {
+      if (!o || o.acao !== 'minhas') return;
+      var p = tnPendentes(); Object.keys(v).forEach(function (c) { if (!p[c]) p[c] = v[c]; }); if (tnGuardaPendentes(p)) tnGuardaPendentes({}, 'uprx-treino-pendentes');
+    });
   }
   function tnModo() {
-    var proj = tnProjeto(), semCod = IA.modo === 'servidor' && !IA.entrou;
-    $('tnEntrar').hidden = !semCod; $('tnAbrir').hidden = proj; $('tnExportar').hidden = proj;
-    $('tnLeitor').disabled = proj; $('tnLeitorBox').hidden = proj;
-    $('tnModoMsg').textContent = proj ? 'Você entrou como ' + IA.nome + '. Cada resposta vai para o banco do projeto quando você toca em "Salvar e próximo". Pode parar e continuar depois, em qualquer aparelho, com o mesmo código.'
-      : (semCod ? 'Digite o código de acesso que você recebeu do responsável pelo projeto para ver os casos do projeto.'
+    var res = RES.on, fora = !res && resAcesso(), proj = !fora && tnProjeto(), semCod = !fora && IA.modo === 'servidor' && !IA.entrou, chefe = proj && IA.admin === true, curta = res || chefe;
+    TN.chefe = chefe; TN.curta = curta;   /* 0.32: o responsável lê na mesma tela do residente, com a radiografia presa no alto; o resto do formulário fica em "Mais" */
+    $('p-treino').setAttribute('data-res', curta ? '1' : '0'); $('tnMais').hidden = res;
+    $('tnEntrar').hidden = !semCod; $('tnSemConta').hidden = !semCod; $('tnResCodBox').hidden = true; TN.semCod = semCod; tnArquivo(!proj && !fora && !semCod, false); $('tnIrPainelRow').hidden = !chefe;
+    $('tnLeitor').disabled = proj;
+    /* o residente responde o mesmo que no caso de verdade, na mesma ordem; o resto do formulário é do especialista */
+    var simples = res || fora || semCod;
+    $('tnCabec').textContent = simples ? 'Treino de leitura' : 'Treino: classificar casos para ensinar a máquina';
+    $('tnIntroRes').hidden = !simples; $('tnIntro').hidden = simples || chefe;
+    $('tnComT').hidden = res; $('tnp_0T').hidden = curta; $('tnp_xT').hidden = !curta; $('tnLuxs').querySelector('label[for="tnl_nao_avaliavel"]').textContent = curta ? 'Não sei ou não dá para avaliar' : 'Não avaliável nestas incidências';
+    $('tnFxLeg').textContent = curta ? 'Há fratura do úmero proximal?' : 'Fratura do úmero proximal?'; $('tnfx_dT').textContent = curta ? 'Não sei' : 'Dúvida';
+    $('tnOndeLeg').textContent = curta ? 'Onde está o traço? Marque todos' : 'Quais partes estão fraturadas'; $('tnPartesLeg').textContent = curta ? 'Quantas partes, pela classificação de Neer?' : 'Partes de Neer (opcional)';
+    $('tnTracos').classList.toggle('g-chips', curta);
+    $('tnListaTit').textContent = res ? 'Seu andamento' : proj ? 'Casos de treino do projeto' : 'Casos de treino neste aparelho';
+    $('tnModoMsg').textContent = fora ? 'O Treino precisa de internet. Abra de novo quando a conexão voltar.'
+      : res ? '' : chefe ? 'Você entrou como responsável' + (IA.nome ? ' (' + IA.nome + ')' : '') + '. A sua leitura é a referência: é com ela que o painel compara a dos residentes. Cada resposta é gravada em "Salvar e próximo".'
+      : proj ? 'Você entrou como ' + IA.nome + '. Cada resposta vai para o banco do projeto quando você toca em "Salvar e próximo". Pode parar e continuar depois, em qualquer aparelho, com o mesmo código.'
+      : (semCod ? 'Para ver as radiografias, entre. O residente usa nome e senha e, na primeira vez, o código do treino. O especialista usa o código de acesso.'
         : 'As respostas ficam neste aparelho. Exporte a classificação de tempos em tempos e mande o arquivo para o responsável pelo projeto.');
+    return fora ? 'fora' : '';
   }
+  /* a leitura por arquivo, sem conta: aberta quando já há casos de treino neste aparelho, ou com um toque */
+  function tnArquivo(abre, oferece) { $('tnAbrir').hidden = $('tnExportar').hidden = $('tnLeitorBox').hidden = !abre; $('tnArqRow').hidden = abre || !oferece; }
+  $('tnArq').addEventListener('click', function () { TN.arq = true; tnArquivo(true, false); $('tnLeitor').focus(); });
   function tnCarregaProjeto(abre) {
     var msg = $('tnMsg'); msg.textContent = 'Carregando os casos do projeto…';
-    return tnEnviaPendentes().then(function () { return pedeJson(IA.url + '/api/treino/lista', { codigo: IA.codigo }, 30000); }).then(function (j) {
-      if (!j || j.ok !== true || !Array.isArray(j.casos)) { msg.textContent = (j && j.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito.' : 'Não consegui falar com o servidor do projeto. Confira a internet e abra de novo.'; return; }
-      var resp = {}, pend = tnPendentes();
+    var pediu = 0;
+    return tnFilaSemDono().then(tnEnviaPendentes).then(function () { pediu = Date.now(); return pedeJson(IA.url + '/api/treino/lista', tnCred(), 30000); }).then(function (j) {
+      var e = j && j.erro;
+      if (RES.on && (e === 'sem_treino' || e === 'treino_tirado')) {   /* 0.32: ainda sem o código, ou com o acesso retirado */
+        tnFecha(); $('tnResCodBox').hidden = e !== 'sem_treino'; msg.textContent = e === 'sem_treino' ? '' : tnErroTx(e); return;
+      }
+      if (!j || j.ok !== true || !Array.isArray(j.casos)) { msg.textContent = (j && j.erro === 'codigo_invalido') ? 'O código de acesso não foi aceito.' : e === 'sessao' ? 'A sua entrada venceu. Toque em Sair, no alto, e entre de novo com nome e senha.' : 'Não consegui falar com o servidor do projeto. Confira a internet e abra de novo.'; return; }
+      var resp = {}, pend = tnPendentes(), meio = {}, salvas = {};
+      if (TN.dono === tnChave()) TN.itens.forEach(function (x, k) { if (x.remoto && x.conferido && x.salvoEm >= pediu) salvas[x.codigo] = x;   /* salva enquanto a lista vinha: a lista ainda não a tem */
+        if (x.remoto && !x.conferido) meio[x.codigo] = Object.assign({}, x.leitura, k === TN.i ? { segundos: TN.seg0 + tnTempo() } : {}); });   /* a resposta começada e não salva volta com a aba, com o tempo já gasto */
+      TN.dono = tnChave();
       (Array.isArray(j.respostas) ? j.respostas : []).forEach(function (r) { if (r && typeof r.caso === 'string') resp[r.caso] = r; });
       var itens = j.casos.filter(function (c) { return c && typeof c.codigo === 'string' && /^[A-Z]{2,5}-\d{4}$/.test(c.codigo); }).map(function (c) {
-        var r = pend[c.codigo] || resp[c.codigo], cego = c.cego === true || /^\[cego\]/.test(String(c.obs || ''));   // lote cego: nada da origem do caso vai para a tela
-        return { id: c.codigo, codigo: c.codigo, base: cego ? '' : String(c.base || '').slice(0, 80), nota: cego ? '' : String(c.obs || '').slice(0, 160), classeBase: null, remoto: true, cego: cego,
+        var r = pend[c.codigo] || salvas[c.codigo] || resp[c.codigo], cego = c.cego === true || /^\[cego\]/.test(String(c.obs || ''));   // lote cego: nada da origem do caso vai para a tela
+        return { id: c.codigo, codigo: c.codigo, base: cego ? '' : String(c.base || '').slice(0, 80), nota: cego ? '' : String(c.obs || '').slice(0, 160), classeBase: null, remoto: true, cego: cego, restrito: c.restrito === true,
           vistas: Math.max(1, Math.min(20, parseInt(c.vistas, 10) || 1)),
-          leitura: r ? C.treinoLeitura(r.leitura) : C.treinoPreenche(null), conferido: !!(r && r.conferido), alterado: (r && r.alterado) || null, pendente: !!pend[c.codigo] };
+          leitura: r ? C.treinoLeitura(r.leitura) : (meio[c.codigo] ? C.treinoLeitura(meio[c.codigo]) : C.treinoPreenche(null)), conferido: !!(r && r.conferido), alterado: (r && r.alterado) || null, pendente: !!pend[c.codigo] };
       });
       msg.textContent = itens.length ? '' : 'Ainda não há casos de treino no servidor do projeto.';
       tnMostraLista(itens, abre);
@@ -7340,7 +7646,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var k = 'srv:' + it.id + (v ? ':' + v : '');
     return tnImagem(k).then(null, function () { return null; }).then(function (u) {
       if (typeof u === 'string') return u;
-      return pedeJson(IA.url + '/api/treino/imagem', { codigo: IA.codigo, caso: it.id, vista: v }, 30000).then(function (j) {
+      return pedeJson(IA.url + '/api/treino/imagem', Object.assign(tnCred(), { caso: it.id, vista: v }), 30000).then(function (j) {
         if (!j || j.ok !== true || typeof j.imagem !== 'string' || !/^\/9j\/[A-Za-z0-9+\/]+=*$/.test(j.imagem)) return null;
         var d = 'data:image/jpeg;base64,' + j.imagem;
         return tnTx('readwrite', function (s, im) { im.put(d, k); }).then(function () { return d; }, function () { return d; });
@@ -7389,14 +7695,23 @@ if (typeof module !== 'undefined') module.exports = Core;
   function tnProximo(k) { var j, falta = function (x) { return !x.conferido || x.reler; }; for (j = k + 1; j < TN.itens.length; j++) if (falta(TN.itens[j])) return j; for (j = 0; j < k; j++) if (falta(TN.itens[j])) return j; return -1; }
   function tnConta() {
     var n = TN.itens.length, ok = TN.itens.filter(function (x) { return x.conferido; }).length, pend = TN.itens.filter(function (x) { return x.pendente; }).length, rel = TN.itens.filter(function (x) { return x.reler; }).length;
-    $('tnConta').textContent = n ? ok + ' de ' + n + ' classificados' + (rel ? ', ' + rel + ' para reler' : '') + (pend ? ' (' + qt(pend, 'aguarda', 'aguardam') + ' envio ao servidor)' : '') + '. A ordem é sorteada para cada leitor. Verde: classificado. Riscado: não entra no treino.' : '';
+    if (RES.on) {
+      var b0 = Math.max(0, Math.floor(TN.i / C.TREINO_BLOCO)) * C.TREINO_BLOCO, bl = TN.itens.slice(b0, b0 + C.TREINO_BLOCO), feitas = bl.filter(function (x) { return x.conferido; }).length;
+      $('tnConta').textContent = n ? 'Você respondeu ' + ok + ' de ' + n + ' radiografias. Bloco ' + (b0 / C.TREINO_BLOCO + 1) + ' de ' + Math.ceil(n / C.TREINO_BLOCO) + ': ' + feitas + ' de ' + bl.length + '.' + (pend ? ' ' + qt(pend, 'resposta aguarda', 'respostas aguardam') + ' a internet.' : '') + ' Pode parar quando quiser e continuar depois, em qualquer aparelho.' : '';
+      $('tnIntroRes').hidden = ok > 0; $('tnModoMsg').textContent = ok ? qt(ok, 'respondida', 'respondidas') + ' de ' + n + '. A tela não corrige: as respostas vão para o responsável.' : '';   /* depois da primeira, a explicação sai do caminho */
+      return;
+    }
+    var so = TN.itens.filter(function (x) { return x.restrito; });   /* só o responsável recebe casos restritos */
+    $('tnConta').textContent = n ? (so.length ? (ok - so.filter(function (x) { return x.conferido; }).length) + ' de ' + (n - so.length) + ' das que os residentes leem, e ' + so.filter(function (x) { return x.conferido; }).length + ' de ' + so.length + ' das que só você vê' : ok + ' de ' + n + ' classificados') + (rel ? ', ' + rel + ' para reler' : '') + (pend ? ' (' + qt(pend, 'aguarda', 'aguardam') + ' envio ao servidor)' : '') + '. ' + (IA.admin && tnProjeto() ? 'Primeiro vêm as que os residentes já leram; depois, os mesmos blocos de 20 deles.' : 'A ordem é sorteada para cada leitor.') + ' Verde: classificado. Riscado: não entra no treino.' : '';
     $('tnExportar').disabled = !ok;
   }
   function tnChips() {
     var box = $('tnLista'); box.textContent = '';
+    var b0 = RES.on ? Math.max(0, Math.floor(TN.i / C.TREINO_BLOCO)) * C.TREINO_BLOCO : 0;
     TN.itens.forEach(function (it, k) {
+      if (RES.on && (k < b0 || k >= b0 + C.TREINO_BLOCO)) return;   /* o residente vê só o bloco em que está */
       var feito = it.conferido && !it.reler, fora = feito && C.treinoLeitura(it.leitura).descartar;
-      var b = el('button', { type: 'button', 'class': 'chip', 'data-k': String(k), text: it.codigo.replace(/^[A-Z]+-/, ''), 'aria-label': it.codigo + (feito ? (fora ? ', não entra no treino' : ', classificado') : (it.reler ? ', para reler' : ', a classificar')) });
+      var b = el('button', { type: 'button', 'class': 'chip', 'data-k': String(k), text: RES.on ? String(k + 1) : it.codigo.replace(/^[A-Z]+-/, ''), 'aria-label': RES.on ? 'Radiografia ' + (k + 1) + (feito ? ', respondida' : ', a responder') : it.codigo + (feito ? (fora ? ', não entra no treino' : ', classificado') : (it.reler ? ', para reler' : ', a classificar')) });
       if (feito) b.setAttribute('data-s', fora ? 'fora' : 'ok');
       if (k === TN.i) b.setAttribute('aria-current', 'true');
       box.appendChild(b);
@@ -7405,8 +7720,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function tnLe() {
     var m = radio('tnMotivo');
     return C.treinoLeitura({ esquema: C.TREINO_ESQUEMA, motivo: m === 'serve' ? null : m, fratura: radio('tnFx'), partes: radio('tnPartes'), lux: radio('tnLux'),
-      tracos: C.TREINO_TRACOS.filter(function (t) { return $('tnt_' + t.id).checked; }).map(function (t) { return t.id; }),
-      cominuicao: $('tnCom').checked, sintese: $('tnSintese').checked, antiga: $('tnAntiga').checked, foraUP: $('tnFora').checked,
+      tracos: RES.on && radio('tnFx') !== 'sim' ? [] : C.TREINO_TRACOS.filter(function (t) { return $('tnt_' + t.id).checked; }).map(function (t) { return t.id; }),
+      ondeNaoSabe: $('tnOndeNs').checked, partesNaoSabe: radio('tnPartes') === 'x', cominuicao: $('tnCom').checked, sintese: $('tnSintese').checked, antiga: $('tnAntiga').checked, foraUP: $('tnFora').checked,
       incid: TN.inc.slice(), rodada: TN.rodada, segundos: TN.seg0 });
   }
   /* motivo "síntese ou prótese" marca a caixa de material de síntese; trocar o motivo desfaz só o que o app marcou */
@@ -7416,16 +7731,20 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (TN.sintAuto) { $('tnSintese').checked = false; TN.sintAuto = false; }
     $('tnSintese').disabled = m === 'sintese';
   }
+  function tnQuem() { return RES.on ? true : (TN.chefe ? 'chefe' : false); }
   function tnAjusta() {
-    var fx = radio('tnFx'), it = TN.itens[TN.i], l = tnLe(), falta = C.treinoFalta(l);
-    $('tnTracosBox').disabled = fx !== 'sim' && fx !== 'duvida'; $('tnPartesBox').disabled = fx !== 'sim';
-    $('tnEstado').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : (it && it.conferido && !it.reler ? 'Classificado.' : 'Pronto para salvar.');
+    var fx = radio('tnFx'), it = TN.itens[TN.i], l = tnLe(), falta = C.treinoFalta(l, tnQuem());
+    $('tnTracosBox').disabled = !TN.curta && fx !== 'sim' && fx !== 'duvida'; $('tnPartesBox').disabled = !TN.curta && fx !== 'sim';
+    Array.prototype.forEach.call($('tnTracos').querySelectorAll('input'), function (c) { c.parentNode.classList.toggle('on', !!TN.curta && c.checked); });
+    $('tnTracosBox').hidden = $('tnPartesBox').hidden = !!TN.curta && (fx === 'nao' || (RES.on && fx === 'duvida')); if (TN.chefe && fx === 'duvida') $('tnPartesBox').hidden = true;   /* como no passo a passo: tocar numa região já diz que há fratura */
+    $('tnFalta').hidden = true; $('tnEstado').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : (it && it.conferido && !it.reler ? 'Classificado.' : 'Pronto para salvar.');
   }
   function tnEscreve(l) {
     l = C.treinoForm(l);
-    setRadio('tnMotivo', l.motivo || 'serve'); setRadio('tnFx', l.fratura); setRadio('tnPartes', l.partes); setRadio('tnLux', l.lux);
+    setRadio('tnMotivo', l.motivo || 'serve'); setRadio('tnFx', l.fratura); setRadio('tnPartes', l.partesNaoSabe ? 'x' : l.partes); setRadio('tnLux', l.lux); $('tnOndeNs').checked = l.ondeNaoSabe === true;
     C.TREINO_TRACOS.forEach(function (t) { $('tnt_' + t.id).checked = l.tracos.indexOf(t.id) >= 0; });
     $('tnCom').checked = l.cominuicao; $('tnSintese').checked = l.sintese; $('tnAntiga').checked = l.antiga; $('tnFora').checked = l.foraUP;
+    $('tnMais').open = !TN.chefe || !!(l.motivo || l.sintese || l.antiga || l.foraUP);
     TN.sintAuto = false; tnSinc(); tnAjusta();
   }
   function tnMostraItem(k) {
@@ -7436,10 +7755,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     TN.rodada = it.reler ? (atual.rodada || 1) + 1 : f.rodada; TN.inc = f.incid.slice(); TN.seg0 = it.reler ? 0 : (f.segundos || 0);
     TN.acum = 0; TN.t0 = Date.now(); TN.guardou = false; TN.v = 0;
     $('tnCaso').hidden = false;
-    $('tnTitulo').textContent = it.codigo + ' (' + (k + 1) + ' de ' + TN.itens.length + ')' + (it.reler ? ', releitura' : '');
-    $('tnBase').textContent = it.reler ? 'Releitura: leia de novo, sem consultar a resposta anterior. As duas ficam guardadas.'
+    $('tnTitulo').textContent = RES.on ? 'Radiografia ' + (k + 1) + ' de ' + TN.itens.length : it.codigo + ' (' + (k + 1) + ' de ' + TN.itens.length + ')' + (it.reler ? ', releitura' : '');
+    $('tnBase').textContent = RES.on ? (TN.aviso || (it.conferido ? 'Você já respondeu esta. Pode mudar: vale a última, e a primeira fica no histórico.' : 'Leia sozinho, sem consultar ninguém.')) : it.reler ? 'Releitura: leia de novo, sem consultar a resposta anterior. As duas ficam guardadas.'
       : (it.cego ? 'Lote cego: a leitura é sua, sem informação da origem do caso.'
         : (it.classeBase ? (it.base ? it.base + '. ' : '') + 'Classe que veio da base: ' + tnNomeClasse(it.classeBase) + (it.conferido ? '.' : ', ainda não conferida.') : 'Sem pré-marcação: a leitura é sua.') + (it.nota ? ' ' + it.nota : ''));
+    if (it.restrito) $('tnBase').textContent = 'Só você vê esta radiografia: os residentes não a leem. ' + $('tnBase').textContent;
     var velha = !it.reler && it.conferido && f.antigo;
     $('tnAntigo').hidden = !velha;
     $('tnAntigo').textContent = velha ? 'Resposta dada no formulário anterior, sem os campos novos' + (f.antigoDescartar ? ' e marcada como "não serve", sem o motivo: escolha o motivo e salve.' : '. Confira os campos novos e salve; a resposta antiga continua guardada.') : '';
@@ -7450,29 +7770,31 @@ if (typeof module !== 'undefined') module.exports = Core;
     tnMostraVista(it, 0, function () {
       var prox = TN.itens[tnProximo(k)]; if (prox && prox.remoto) tnImagemItem(prox, 0).then(null, function () {});   // adianta a próxima
     });
-    tnChips();
+    if (!RES.on && TN.aviso) $('tnBase').textContent = TN.aviso + ' ' + $('tnBase').textContent;
+    TN.aviso = ''; tnConta(); tnChips();
   }
   function tnMostraVista(it, v, depois) {
     var pedido = TN.pedido = it.id + ':' + v;
     TN.v = v; setRadio('tnInc', TN.inc[v] || null);
     Array.prototype.forEach.call($('tnVistas').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === String(v) ? 'true' : 'false'); });
-    $('tnImg').removeAttribute('src');
+    $('tnImg').removeAttribute('src'); $('tnVisor').setAttribute('data-espera', '1');
     tnImagemItem(it, v).then(function (u) {
       if (TN.pedido !== pedido) return;
+      $('tnVisor').removeAttribute('data-espera');
       if (typeof u === 'string' && RE_IMG.test(u)) $('tnImg').src = u; else $('tnEstado').textContent = 'Não consegui trazer a imagem deste caso. Confira a internet.';
       if (depois) depois();
     }, function () {});
   }
   function tnMostraLista(l, abre) {
     var quem = tnLeitor(), rel;
-    if (l.length && !resAcesso()) $('mdTreino').hidden = false;
+    if (l.length) $('mdTreino').hidden = false;
     if (l.length && !quem) {   // a ordem depende de quem lê: sem leitor escolhido, nenhum caso abre
       TN.itens = []; TN.i = -1; $('tnCaso').hidden = true; $('tnListaBox').hidden = true; tnConta();
       $('tnMsg').textContent = 'Escolha quem está lendo para abrir os casos: a ordem é sorteada para cada leitor.';
       return;
     }
-    l = C.treinoOrdem(l, quem);
-    rel = C.treinoReler(l, quem, Date.now());
+    if (!l.length || !l[0].remoto) l = C.treinoOrdem(l, quem);   /* 0.32: do servidor, a lista já vem na ordem: blocos de 20 para o residente e para o responsável, sorteio próprio para o especialista */
+    rel = RES.on ? [] : C.treinoReler(l, quem, Date.now());   /* a releitura é só dos especialistas */
     l.forEach(function (it) { it.reler = rel.indexOf(it.codigo) >= 0; });
     TN.itens = l;
     $('tnListaBox').hidden = !l.length; tnConta(); tnChips();
@@ -7480,38 +7802,54 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (abre || TN.i < 0 || TN.i >= l.length) { var k = tnProximo(-1); tnMostraItem(k >= 0 ? k : 0); } else tnMostraItem(TN.i);
   }
   function tnCarrega(abre) {
-    tnModo();
+    if (tnModo() === 'fora') { tnFecha(); return Promise.resolve(); }
+    if (IA.modo === 'servidor' && !IA.entrou) tnFecha();
     if (tnProjeto()) return tnCarregaProjeto(abre);
-    return tnLista().then(function (l) { tnMostraLista(l, abre); },
+    return tnLista().then(function (l) { if (TN.semCod) tnArquivo(l.length > 0 || TN.arq === true, true); tnMostraLista(l, abre); },
       function () { $('tnMsg').textContent = 'Este endereço não deixa o app guardar casos de treino no aparelho. Abra o app pelo site.'; $('tnAbrir').disabled = true; });
   }
   function tnSalva(avanca) {
-    var it = TN.itens[TN.i]; if (!it) return Promise.resolve(false);
-    var l = tnLe(), falta = C.treinoFalta(l), quem = tnLeitor();
+    var i0 = TN.i, it = TN.itens[i0]; if (!it || TN.salvando) return Promise.resolve(false);   /* o segundo toque de um toque duplo não pula radiografia */
+    var l = tnLe(), falta = C.treinoFalta(l, tnQuem()), quem = tnLeitor(), era = it.conferido;
     if (!quem) { $('tnEstado').textContent = 'Escolha quem está lendo, no alto da tela, antes de salvar.'; $('tnLeitor').focus(); return Promise.resolve(false); }
-    if (falta.length) { $('tnEstado').textContent = 'Falta: ' + falta.join(', ') + '.'; return Promise.resolve(false); }
-    l.segundos = Math.min(7200, TN.seg0 + tnTempo());
+    if (falta.length) {   /* a tela vai até a pergunta que falta: o aviso fica embaixo do botão, fora da vista */
+      var ondeF = !l.fratura ? $('tnFxLeg') : (l.fratura === 'sim' && !l.tracos.length && !l.ondeNaoSabe ? $('tnOndeLeg') : (l.fratura === 'sim' && !l.partes && !l.partesNaoSabe && tnQuem() ? $('tnPartesLeg') : $('tnLuxLeg'))), cxF = ondeF.closest('fieldset');
+      $('tnEstado').textContent = 'Falta: ' + falta.join(', ') + '.'; $('tnFalta').textContent = 'Falta responder: ' + falta.join(', ') + '.'; $('tnFalta').hidden = false; cxF.parentNode.insertBefore($('tnFalta'), cxF);
+      window.scrollBy({ top: $('tnFalta').getBoundingClientRect().top - (getComputedStyle($('tnVisor')).position === 'sticky' ? $('tnVisor').offsetHeight + 12 : 80) }); return Promise.resolve(false);
+    }
+    $('tnFalta').hidden = true; l.segundos = Math.min(7200, TN.seg0 + tnTempo());
     if (it.reler) {   // releitura: a primeira resposta vai para o histórico e a nova entra como rodada seguinte
       it.historico = C.treinoHistorico((it.historico || []).concat([{ leitura: it.leitura, alterado: it.alterado }])); it.reler = false; delete it.rascunho; TN.guardou = true;
     } else if (!it.remoto && !C.treinoIgual(it.leitura, l)) tnGuardaAntiga(it);
-    it.leitura = l; it.conferido = true; it.alterado = new Date().toISOString(); it.leitor = quem;
+    it.leitura = l; it.conferido = true; it.alterado = new Date().toISOString(); it.salvoEm = Date.now(); it.leitor = quem;
     TN.seg0 = l.segundos; TN.acum = 0; TN.t0 = Date.now();
-    var grava = !it.remoto ? tnGrava(it) : tnEnviaPendentes().then(function () { return tnEnvia(it.id, l, true); }).then(function (ok) {
-      var p = tnPendentes();
-      if (ok) delete p[it.id]; else p[it.id] = { leitura: l, conferido: true };
-      tnGuardaPendentes(p); it.pendente = !ok;
-      $('tnMsg').textContent = ok ? '' : 'Sem conexão com o servidor: a resposta ficou guardada neste aparelho e vai na próxima vez que houver internet.';
-    });
+    TN.salvando = true; if (it.remoto) $('tnEstado').textContent = 'Salvando\u2026';
+    var grava = !it.remoto ? tnGrava(it) : tnManda(it, l);
     return grava.then(function () {
+      TN.salvando = false;
+      if (TN.i !== i0 || TN.itens[i0] !== it) { tnConta(); tnChips(); return false; }   /* a pessoa já foi para outra enquanto salvava: fica onde está */
+      var prox = avanca ? tnProximo(i0) : i0;
+      TN.aviso = TN.semEnvio || 'Salvo: ' + TN.itens.filter(function (x) { return x.conferido && (RES.on || !x.restrito); }).length + ' de ' + TN.itens.filter(function (x) { return RES.on || !x.restrito; }).length + '.';
+      if (RES.on) {   /* o fim do bloco é um bom lugar para parar */
+        var b0 = Math.floor(i0 / C.TREINO_BLOCO), bl = TN.itens.slice(b0 * C.TREINO_BLOCO, (b0 + 1) * C.TREINO_BLOCO);
+        TN.aviso = TN.semEnvio || (!era && bl.every(function (x) { return x.conferido; }) ? 'Salvo. Bloco ' + (b0 + 1) + ' completo. Pode parar aqui e continuar depois.' : TN.aviso);
+      }
       tnConta();
-      var prox = avanca ? tnProximo(TN.i) : TN.i;
       if (prox >= 0) tnMostraItem(prox);
-      else { tnChips(); tnAjusta(); $('tnEstado').textContent = 'Todos os casos de treino deste aparelho estão classificados. Exporte a classificação.'; }
+      else { tnChips(); tnAjusta(); $('tnEstado').textContent = RES.on ? 'Você respondeu todas as radiografias do treino. Obrigado.' : it.remoto ? 'Você classificou todos os casos do projeto. Obrigado.' : 'Todos os casos de treino deste aparelho estão classificados. Exporte a classificação.'; }
       return true;
-    }, function () { $('tnEstado').textContent = 'Não consegui salvar neste aparelho.'; return false; });
+    }, function () { TN.salvando = false; $('tnEstado').textContent = 'Não consegui salvar neste aparelho.'; return false; });
+  }
+  /* a resposta entra primeiro na fila deste aparelho e sai dela quando o servidor confirma: fechar o app no meio não a perde */
+  function tnManda(it, l) {
+    var p = tnPendentes(); p[it.id] = { leitura: l, conferido: true, quando: Date.now() };
+    return (tnGuardaPendentes(p) ? tnEnviaPendentes().then(function () { return !tnPendentes()[it.id]; }) : tnEnvia(it.id, l, true)).then(function (ok) {
+      it.pendente = !ok; TN.semEnvio = ok ? '' : tnErroTx(TN.erro); $('tnMsg').textContent = TN.semEnvio;
+    });
   }
   C.TREINO_TRACOS.forEach(function (t) { $('tnTracos').appendChild(el('label', { 'for': 'tnt_' + t.id }, el('input', { type: 'checkbox', id: 'tnt_' + t.id }), document.createTextNode(' ' + t.nome))); });
-  $('tnTracos').appendChild(el('label', { 'for': 'tnCom' }, el('input', { type: 'checkbox', id: 'tnCom' }), document.createTextNode(' Cominuição medial ou do calcar')));
+  $('tnTracos').appendChild(el('label', { 'for': 'tnOndeNs' }, el('input', { type: 'checkbox', id: 'tnOndeNs' }), document.createTextNode(' Não sei')));
+  $('tnTracos').appendChild(el('label', { 'for': 'tnCom', id: 'tnComT' }, el('input', { type: 'checkbox', id: 'tnCom' }), document.createTextNode(' Cominuição medial ou do calcar')));
   C.TREINO_MOTIVOS.forEach(function (m) { $('tnMotivos').appendChild(el('input', { type: 'radio', name: 'tnMotivo', id: 'tnm_' + m.id, value: m.id })); $('tnMotivos').appendChild(el('label', { 'for': 'tnm_' + m.id, text: m.nome })); });
   C.TREINO_LUX.forEach(function (x) { $('tnLuxs').appendChild(el('input', { type: 'radio', name: 'tnLux', id: 'tnl_' + x.id, value: x.id })); $('tnLuxs').appendChild(el('label', { 'for': 'tnl_' + x.id, text: x.nome })); });
   C.TREINO_INCID.forEach(function (x) { $('tnIncs').appendChild(el('input', { type: 'radio', name: 'tnInc', id: 'tni_' + x.id, value: x.id })); $('tnIncs').appendChild(el('label', { 'for': 'tni_' + x.id, text: x.nome })); });
@@ -7520,18 +7858,22 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('tnForm').addEventListener('change', function (e) {
     var it = TN.itens[TN.i]; if (!it) return;
     if (e.target && e.target.name === 'tnInc') TN.inc[TN.v] = radio('tnInc');
+    var qual = (e.target && e.target.id) || '';
+    if (qual === 'tnOndeNs' && $('tnOndeNs').checked) C.TREINO_TRACOS.forEach(function (t) { $('tnt_' + t.id).checked = false; });
+    else if (/^tnt_/.test(qual) && e.target.checked) $('tnOndeNs').checked = false;
+    if (TN.curta && !radio('tnFx') && ((/^tnt_/.test(qual) && e.target.checked) || /^tnp_[1-4]$/.test(qual))) setRadio('tnFx', 'sim');   /* só uma região ou um número de partes diz que há fratura; "Não sei" não */
     tnSinc();
     if (it.reler) { it.rascunho = tnLe(); tnAjusta(); return; }   // releitura: só vale no "Salvar"; a primeira resposta fica como está
     if (it.remoto) { it.leitura = tnLe(); tnAjusta(); if (it.conferido) $('tnEstado').textContent = 'Você mudou a resposta. Toque em "Salvar e próximo" para valer.'; return; }   // no servidor, só o "Salvar" vale
     tnGuardaAntiga(it);
-    it.leitura = tnLe(); if (it.conferido && C.treinoFalta(it.leitura).length) it.conferido = false;   // rascunho fica guardado
+    it.leitura = tnLe(); if (it.conferido && C.treinoFalta(it.leitura, tnQuem()).length) it.conferido = false;   // rascunho fica guardado
     it.alterado = new Date().toISOString(); tnAjusta();
     tnGrava(it).then(function () { tnConta(); tnChips(); }, function () { $('tnEstado').textContent = 'Não consegui salvar neste aparelho.'; });
   });
   /* tempo por caso: só conta com a página à mostra */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { if (TN.t0) { TN.acum += Date.now() - TN.t0; TN.t0 = 0; } }
-    else if (TN.i >= 0 && !TN.t0) TN.t0 = Date.now();
+    else if (TN.i >= 0 && !TN.t0 && !$('p-treino').hidden) TN.t0 = Date.now();
   });
   $('tnProx').addEventListener('click', function () { tnSalva(true).then(function (ok) { if (ok) $('tnCaso').scrollIntoView({ block: 'start' }); }); });
   try { $('tnLeitor').value = localStorage.getItem('uprx-leitor') || ''; } catch (e) {}
@@ -7545,6 +7887,22 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('tnVistas').addEventListener('click', function (e) { var b = e.target.closest('[data-v]'), it = TN.itens[TN.i]; if (b && it) tnMostraVista(it, +b.getAttribute('data-v')); });
   $('tnAmplia').addEventListener('click', function () { var on = !$('tnVisor').classList.contains('amplo'); $('tnVisor').classList.toggle('amplo', on); $('tnAmplia').setAttribute('aria-pressed', on ? 'true' : 'false'); });
   $('tnAbrir').addEventListener('click', function () { $('tnFile').click(); });
+  $('tnIrEntrar').addEventListener('click', function () { resAbre(true); $('resForm').scrollIntoView({ block: 'start' }); $('resNome').focus({ preventScroll: true }); });
+  $('tnIrPainel').addEventListener('click', function () { go('casos'); $('pnTreino').scrollIntoView({ block: 'start' }); });
+  /* 0.32: o código do treino, que o responsável passa: digitado uma vez, vale para a conta do residente em qualquer aparelho */
+  $('tnResCodBox').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('tnMsg'), b = $('tnResCodBtn'), c = ($('tnResCod').value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (c.length !== 8) { msg.textContent = 'O código do treino tem 8 letras e números, como ABCD-2345.'; $('tnResCod').focus(); return; }
+    b.disabled = true; msg.textContent = 'Conferindo o código\u2026';
+    pedeJson(IA.url + '/api/treino/liberar', { token: RES.token, codigo_treino: c }, 15000).then(function (j) {
+      b.disabled = false;
+      if (j && j.ok === true) { $('tnResCod').value = ''; msg.textContent = ''; return tnCarrega(true); }
+      var x = j && j.erro;
+      msg.textContent = x === 'codigo_treino' ? 'Código não aceito. Confira com o responsável pelo projeto: ele pode ter trocado o código.' : x === 'aguarde' ? 'Muitas tentativas erradas em seguida. Tente de novo em ' + qt(Math.max(1, +j.minutos || 10), 'minuto', 'minutos') + '.'
+        : x === 'treino_tirado' ? tnErroTx(x) : x === 'sessao' ? 'A sua entrada venceu. Toque em Sair, no alto, e entre de novo com nome e senha.' : 'Sem conexão com o servidor do projeto. Confira a internet e tente de novo.';
+    }, function () { b.disabled = false; });
+  });
   $('tnCodBtn').addEventListener('click', function () { entraComCodigo('tnCod', 'tnMsg', 'tnCodBtn', 'Código aceito. Abrindo os casos…'); });
   $('tnFile').addEventListener('change', function (e) {
     var arq = e.target.files && e.target.files[0], msg = $('tnMsg'); e.target.value = ''; if (!arq) return;
@@ -7568,6 +7926,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
   });
   tnLista().then(function (l) { if (l.length && !resAcesso()) $('mdTreino').hidden = false; }, function () {});
+  setTimeout(tnReenvia, 6000);   /* resposta que ficou no aparelho vai ao abrir o app, sem esperar o Treino */
 
   $('mdUmero').addEventListener('click', function () { go('pontos'); });
   $('mdTreino').addEventListener('click', function () { go('treino'); });
@@ -7604,9 +7963,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* 0.30: só uma pergunta é obrigatória: há fratura? "Não sei" é resposta. O resto (onde, partes, luxação, head-split) responde quem souber:
      o app diz onde vê a fratura, e o resultado mostra a proposta por número de partes quando ele não foi respondido */
   function faltaLeitura() { return readF().fratura ? [] : ['se há fratura']; }
-  /* 0.31: para o residente, onde e em quantas partes são o dado do estudo; "Não sei" também é resposta. Sem conta, só a primeira pergunta é obrigatória. */
+  /* 0.32: onde e em quantas partes vêm antes da correção do app, para todos (até a 0.31, só para o residente); "Não sei" também é resposta */
   function faltaAntes() {
-    var f = readF(), o = []; if (!iaCalada() || !(RES.on || !!RES.token) || f.fratura !== 'sim') return o;
+    var f = readF(), o = []; if (!iaCalada() || f.fratura !== 'sim') return o;
     if (!tracosDo(f).length && !GUIA.semOnde) o.push('onde está o traço'); if (!f.partes && !GUIA.semPartes) o.push('quantas partes');
     return o;
   }
@@ -7689,11 +8048,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       var fa = faltaAntes(); if (fa.length) return 'Falta dizer ' + listaE(fa) + '. "Não sei" também é resposta.';
       if (refazPartes() && !radio('partes') && !GUIA.semPartes) return 'Diga quantas partes são agora. "Não sei" também é resposta.';
       if (!faltaLeitura().length || paraConfirmar()) return '';
-      if (iaCalada()) return 'Responda se há fratura. "Não sei" também é resposta.';
+      if (iaCalada()) return 'Diga se há fratura, onde e quantas partes. "Não sei" também é resposta.';
       return IA.rodando || (leitorTem() && porLer().some(function (v) { return !IA.falhas[v]; })) ? 'O app está lendo as radiografias. Espere, ou responda você se há fratura.' : 'Responda se há fratura: sim, não vejo ou não sei.';
     }
     if (p === 4) {
-      if (!S.sample && S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio && faltaLeitura().length) return 'Falta responder, na leitura, se há fratura. Toque em Voltar.';
+      if (!S.sample && S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio && (faltaLeitura().length || faltaAntes().length)) return 'Falta responder, na leitura, ' + listaE(faltaLeitura().concat(faltaAntes())) + '. Toque em Voltar.';
       if (readC().menor) return 'O app é para adultos: abaixo de 16 anos, nem a leitura nem a proposta valem.';
       if (readC().idade === null) return 'Digite a idade (16 a 110 anos).';
       if (!S.sample && readC().idade < 18 && !readC().fise && !semFratura()) return 'Responda se a placa de crescimento está fechada. "Não sei" também é resposta.';
@@ -7711,7 +8070,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* os dados do paciente que ainda faltam para a lista sair com o papel de cada opção, em uma frase curta para a barra */
   function reservaCurta() {
     var f = C.reservaDo(readC()).faltam.map(function (t) { return t.replace(/ \(.*\)$/, ''); });
-    return f.length > 1 ? f.slice(0, -1).join(', ') + ' e ' + f[f.length - 1] : (f[0] || '');
+    return f.length > 1 ? f[0] + ' e mais ' + (f.length - 1) : (f[0] || '');   /* só a próxima: a barra não cresce em cima do botão que a pessoa vai tocar */
   }
   function guiaVai(p, daHistoria) {
     if (p === 3) p = 2;
@@ -7720,6 +8079,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     GUIA.passo = p; GUIA.loc = null; S.active = null; S.regMode = null; S.tocado = null;
     if (p !== 2) { GUIA.voltaRes = false; GUIA.depoisVai = 0; }
     if (p <= 2 && !I() && S.cur !== 'ap') setView('ap');
+    if (p === 2 && de === 1 && fotoReal('ap') && S.cur !== 'ap') setView('ap');   /* a leitura começa pelo AP, mesmo com o perfil escolhido por último */
     var tab = p === 4 ? 'paciente' : (p === 5 ? 'resultado' : 'pontos');
     if ($('work').getAttribute('data-tab') !== tab) go(tab, daHistoria);
     else { refresh(); if (daHistoria !== 'quieto') histPoe(daHistoria === true ? 'acerta' : 'poe'); }
@@ -7755,9 +8115,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     saiDaLeitura();
   }); });
   function cedoDemais() { return !GUIA.pendEm || Date.now() - GUIA.pendEm < 900; }
-  $('gFicouIr').addEventListener('click', function () { guiaVai(2); if (previaViva() && !pendente() && !refazPartes()) { GUIA.muda = true; renderGuia(); } });
+  $('gFicouIr').addEventListener('click', function () { guiaVai(2); if (previaViva() && !pendente() && !refazPartes()) { GUIA.muda = true; renderGuia(); vaiPerguntas(); } });
   $('gLeitMantem').addEventListener('click', function () { if (S.estudo) { if (S.estudo.antes) { S.estudo.leitDecidiu = true; GUIA.chegou = true;   /* o bloco fica, dizendo o que ficou */ } else { escolheLeitura('mantem'); GUIA.chegou = false; } } refresh(); scheduleSave(); });
-  $('gPula').addEventListener('click', function () { if (!(RES.on || RES.token) && !readF().fratura) travaPrevia(true); });
   $('gfx_on').addEventListener('change', function () {
     GUIA.semOnde = this.checked; if (this.checked) FX_IDS.forEach(function (d) { $(d.campo).checked = false; delete S.iaCampos[d.campo]; }); refresh();
   });
@@ -7781,7 +8140,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!fotoReal('ap')) return 1;
     if (refazPartes()) { GUIA.voltaRes = !!S.estudo.antes; return 2; }   /* somou a do app e fechou antes de dizer as partes: a pergunta volta */
     /* 0.29: leitura incompleta e ainda não travada volta à leitura; antes o caso abria no paciente e travava as partes em branco */
-    if (S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio && faltaLeitura().length) return (r === 1 || !$('semId').checked) ? 1 : 2;
+    if (S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio && (faltaLeitura().length || faltaAntes().length || (iaCalada() && temLeitura()))) return (r === 1 || !$('semId').checked) ? 1 : 2;   /* 0.32: respondida pelo modo completo, sem passar pela correção: também volta */
     if (r) return r;
     /* 0.26b: caso reaberto sem a leitura de antes travada volta ao passo do paciente (onde ela é marcada), e não ao resultado, que a travaria em branco */
     return readC().idade === null ? 2 : ((S.estudo && !S.estudo.antes && !S.estudo.legado && !S.estudoAlheio) ? 4 : 5);
@@ -7789,11 +8148,22 @@ if (typeof module !== 'undefined') module.exports = Core;
   $('gCompleto').addEventListener('click', function () { guiaModo(false); });
   $('gVoltaGuia').addEventListener('click', function () { guiaModo(true); });
   $('gCasos').addEventListener('click', function () { go('casos'); window.scrollTo({ top: 0 }); });
-  /* 0.28: "Novo caso" no meio de um caso avisa antes o que acontece com o caso em andamento (ele fica guardado; antes não dizia nada) */
+  /* 0.32: "Recomeçar", no alto de todas as telas: guarda este e abre outro, ou apaga este e começa de novo. Com a leitura do residente travada, só guarda. */
+  function temCaso() { var f = readF(); return !S.sample && (temImagem() || !!f.fratura || !!f.lux); }
+  function casoPreso() { return !!S.estudoAlheio || ((RES.on || !!RES.token) && !!S.estudo && !!(S.estudo.previa || S.estudo.antes)); }
+  function descartaCaso() {
+    var id = S.caseId; clearTimeout(saveTimer);
+    return newCase(true).then(function () { return id ? dbDel(id) : null; }).then(function () { soAquiAtualiza(); return true; }, function () { soAquiAtualiza(); return false; });
+  }
   $('gNovo').addEventListener('click', function () {
-    if (!fotoReal('ap') || !guiaAtivo() || GUIA.passo === 5) { $('btnNew').click(); return; }
-    pergunta('Começar um caso novo?', 'O caso em andamento não se perde: fica guardado em "Meus casos", do jeito que está, como caso a conferir.',
-      [{ acao: 'novo', rotulo: 'Começar caso novo', principal: true }, { acao: 'cancelar', rotulo: 'Continuar este caso' }]).then(function (o) { if (o && o.acao === 'novo') $('btnNew').click(); });
+    var vai = function () { go('pontos'); window.scrollTo({ top: 0 }); };
+    if (!temCaso() || (GUIA.passo === 5 && GUIA.guardado)) { $('btnNew').click(); return; }
+    var preso = casoPreso(), LISTA = '"' + (RES.on ? 'Meus casos' : 'Casos salvos') + '"';
+    pergunta('Recomeçar?', S.estudoAlheio ? 'Este caso é de outra pessoa e continua como está. O app abre um caso novo.' : preso ? 'A sua leitura deste caso já está travada: ele fica guardado em ' + LISTA + ', e o app abre um caso novo.' : 'Você pode guardar este caso em ' + LISTA + ', do jeito que está, ou apagar as fotos e as respostas dele.',
+      [{ acao: 'novo', rotulo: preso ? 'Abrir um caso novo' : 'Guardar e abrir um caso novo', principal: true }].concat(preso ? [] : [{ acao: 'apaga', rotulo: 'Apagar este e começar de novo' }], [{ acao: 'cancelar', rotulo: 'Continuar neste caso' }])).then(function (o) {
+      if (!o || o.acao === 'cancelar') return; if (o.acao === 'novo') { $('btnNew').click(); return; }
+      descartaCaso().then(function (ok) { vai(); if (!ok) { $('gTexto').textContent = 'Comecei de novo, mas não consegui apagar o caso anterior agora: ele ficou em ' + LISTA + '.'; } });
+    });
   });
   /* 0.28: no resultado, a barra de baixo guarda o caso (antes o botão ficava a mais de três telas, no fim da página).
      Para o residente, a certeza de depois é dado do estudo: o primeiro toque sem ela leva até a pergunta; o segundo guarda assim mesmo. */
@@ -7921,7 +8291,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   });
   $('gFaltaIr').addEventListener('click', function () { $('gLeitBox').scrollIntoView({ block: 'center' }); try { $('gLeitUsar').focus({ preventScroll: true }); } catch (e) {} });
   $('gIrConf').addEventListener('click', function () { $('gAlertBox').scrollIntoView({ block: 'center' }); });
-  $('gNeerIr').addEventListener('click', function () { GUIA.voltaRes = true; GUIA.muda = !!previaViva(); guiaVai(2); });
+  $('gNeerIr').addEventListener('click', function () { GUIA.voltaRes = true; GUIA.muda = !!previaViva(); guiaVai(2); vaiPerguntas(); });
+  function vaiPerguntas() { if (GUIA.muda && !$('gFxBox').hidden) $('gFxBox').scrollIntoView({ block: 'start' }); }
   $('gRotIr').addEventListener('click', function () { guiaVai(4); });
   $('gLeitLer').addEventListener('click', function () { leTudo(porLer()); });
   $('gReler').addEventListener('click', function () { leTudo(porLer()); });
@@ -7952,6 +8323,17 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="gPartes"]'), function (r) {
     r.addEventListener('change', function () { if (!r.checked) return; GUIA.semPartes = r.value === 'nao_sei'; if (GUIA.semPartes) { setRadio('partes', null); delete S.iaCampos.partes; refresh(); } });
+  });
+  /* 0.32: depois do "Sim", a próxima pergunta sobe para a tela, entre a radiografia presa no alto e a barra de baixo */
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="gFx"]'), function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked || r.value !== 'sim') return;
+      setTimeout(function () {
+        var b = $('gOndeBox'), cx, lim, v; if (GUIA.passo !== 2 || b.hidden || !window.matchMedia('(max-width:899px)').matches) return;
+        cx = b.getBoundingClientRect(); lim = $('gNav').getBoundingClientRect().top - ($('gFalta').textContent ? $('gFalta').parentNode.offsetHeight : 0) - 8; v = $('viewer').getBoundingClientRect();
+        var sobe = Math.min(cx.bottom - lim, cx.top - (getComputedStyle($('viewer')).position === 'sticky' ? v.height + 64 : 8)); if (sobe > 4) window.scrollBy({ top: sobe });
+      }, 60);
+    });
   });
   $('gMudaBtn').addEventListener('click', function () {
     GUIA.muda = !GUIA.muda;
@@ -8004,11 +8386,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     var Pv = p === 2 && !marca && !cal ? previaViva() : null, pend = p === 2 && !marca && pendente(), refaz = p === 2 && !marca && refazPartes(), fxA = readF().fratura, D = pend ? decisaoTela() : null;
     if (pend && !GUIA.pendEm) { GUIA.pendEm = Date.now(); setTimeout(function () { if (guiaAtivo()) renderGuia(); }, 950); } else if (!pend) GUIA.pendEm = 0;
     sh.setAttribute('data-gpend', pend || refaz ? '1' : '0'); sh.setAttribute('data-grefaz', refaz ? '1' : '0');   /* a pergunta das partes vem antes do "Voltar à minha leitura" */
-    sh.setAttribute('data-gresp', p === 2 && !marca && S.regMode !== 'recorte' && (Pv || (cal && (fxA === 'sim' || fxA === 'nao'))) ? '1' : '0');
+    sh.setAttribute('data-gresp', p === 2 && !marca && S.regMode !== 'recorte' && (Pv || cal) ? '1' : '0');   /* 0.32: a radiografia já abre menor, com "Onde" à vista logo abaixo */
     sh.setAttribute('data-gsolo', p === 2 && !marca && !($('semId').checked === false) ? '1' : '0');
     $('resBar').classList.toggle('g-oculto', p > 1 && (iaDisponivel() || RES.on || !!RES.token));   /* entrar e sair ficam no passo das fotos */
     /* cabeçalho */
-    $('gPasso').textContent = 'Passo ' + G_NUM[p] + ' de 4';
+    $('gPasso').textContent = 'Passo ' + G_NUM[p] + ' de 4'; $('gNovo').hidden = !temCaso(); $('gNovo').textContent = p === 5 && GUIA.guardado ? 'Novo caso' : 'Recomeçar';
     $('gProg').setAttribute('aria-valuenow', String(G_NUM[p]));
     Array.prototype.forEach.call($('gProg').children, function (s, i) { s.setAttribute('data-s', i + 1 < G_NUM[p] ? 'feito' : (i + 1 === G_NUM[p] ? 'agora' : '')); });
     $('gTitulo').textContent = marca ? (GUIA.loc === 'ajuste' ? 'Conferir os pontos' : 'Marcar os pontos') : (refaz ? 'Quantas partes agora?' : Pv ? (S.estudoAlheio ? 'A leitura do residente e a do app' : 'Sua leitura e a do app') : G_TITULO[p]);
@@ -8053,18 +8435,17 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('gMantem').hidden = $('gAceita').hidden = !pend; if (pend) $('gContinuar').hidden = true;
     if (pend) { $('gMantem').textContent = D.mantem; $('gAceita').textContent = D.aceita; ['gMantem', 'gAceita'].forEach(function (id) { $(id).setAttribute('aria-disabled', cedoDemais() ? 'true' : 'false'); }); }
     $('gFicou').hidden = !(p === 4 && !S.sample && fxA); if (!$('gFicou').hidden) $('gFicouT').textContent = 'No caso: ' + textoLeitura(leituraDoCaso()) + '.'; $('gFicouIr').hidden = !!S.estudoAlheio;
-    $('gPulaRow').hidden = !(p === 2 && !marca && cal && !ehRes && !S.sample && temLeitura() && !fxA && S.regMode !== 'recorte' && $('semId').checked);
     $('gGuardar').textContent = GUIA.guardado ? 'Novo caso' : (GUIA.pediuDepois && faltaDepois() ? 'Guardar sem responder' : 'Guardar o caso'); $('gCompleto').classList.toggle('g-oculto', p === 2 || p === 4);
     var volta2 = p === 4 && pendente();   /* a leitura do app chegou no meio, e difere: o botão diz que passa por ela antes do resultado */
-    $('gContinuar').textContent = p === 4 ? (volta2 ? 'Conferir com o app' : 'Ver resultado') : (marca ? (GUIA.voltaRes ? 'Voltar ao resultado' : 'Pronto') : (p !== 2 ? 'Continuar' : (cal && temLeitura() ? (fxA === 'duvida' ? 'Ver a leitura do app' : 'Conferir com o app') : (GUIA.voltaRes ? 'Voltar ao resultado' : (Pv ? (IA.rodando ? 'Continuar sem esperar' : 'Continuar') : !cal && Object.keys(S.ia).length && !difereDe(C.iaLeitura(S.ia)).length && C.iaLeitura(S.ia).fratura !== 'duvida' ? 'Concordo, continuar' : 'Continuar')))));
+    $('gContinuar').textContent = p === 4 ? (volta2 ? 'Conferir com o app' : 'Ver resultado') : (marca ? (GUIA.voltaRes ? 'Voltar ao resultado' : 'Pronto') : (p !== 2 ? 'Continuar' : (cal && temLeitura() ? (fxA === 'duvida' ? 'Ver a leitura do app' : 'Pedir a correção do app') : (GUIA.voltaRes ? 'Voltar ao resultado' : (Pv ? (IA.rodando ? 'Continuar sem esperar' : 'Continuar') : !cal && Object.keys(S.ia).length && !difereDe(C.iaLeitura(S.ia)).length && C.iaLeitura(S.ia).fratura !== 'duvida' ? 'Concordo, continuar' : 'Continuar')))));
     var nota = '';   /* avisos que não travam o botão */
-    if (!falta && p === 4 && !S.sample && !semFratura()) { nota = reservaCurta(); if (nota) nota = 'Sem ' + nota + ', a lista sai sem a ordem de apoio. Dá para ver o resultado assim mesmo.'; }
+    if (!falta && p === 4 && !S.sample && !semFratura()) { nota = reservaCurta(); if (nota) nota = 'Falta responder: ' + nota + '. Sem isso, a lista sai sem a ordem de apoio.'; }
     if ((p === 1 || (p === 2 && !marca)) && aberta && !GUIA.pondo) GUIA.vistas[S.cur] = S.im[S.cur];   /* as fotos que a pessoa já abriu */
     var naoViu = ['ap', 'pf', 'ax'].filter(function (v) { return fotoReal(v) && GUIA.vistas[v] !== S.im[v]; }), nv2 = listaE(naoViu.map(function (v) { return 'o ' + G_VISTA[v]; }));
     if (!falta && p === 1 && !fotoReal('pf') && !fotoReal('ax')) nota = 'Só com o AP não dá para excluir a luxação posterior, e sem isso o resultado só traz proposta com condição. Se tiver o perfil ou a axilar, junte agora.';
     else if (!falta && p === 1 && naoViu.length) nota = 'Você ainda não abriu ' + nv2 + ': confira se não aparece nome.';
     else if (pend) nota = D.nota;
-    else if (!falta && p === 2 && !marca && cal && temLeitura() && fxA) nota = 'Depois deste toque, a sua primeira resposta não muda mais.';
+    else if (!falta && p === 2 && !marca && cal && temLeitura() && fxA) nota = (naoViu.length ? 'Você ainda não abriu ' + nv2 + '. ' : '') + 'Depois deste toque, a sua primeira resposta não muda mais.';
     else if (!falta && confirma && naoViu.length) nota = 'Você ainda não abriu ' + nv2 + ': toque nele, acima da imagem, para conferir.';
     else if (!falta && p === 2 && !marca && !cal && !Pv && !IA.rodando && !S.sample && temLeitura() && !readF().partes && !GUIA.semPartes && !semFratura() && C.iaLeitura(S.ia).fratura === 'sim' && !C.iaLeitura(S.ia).partes) nota = 'Se souber, responda as partes de Neer, abaixo da imagem: o app não as lê.';
     if (!falta && volta2) nota = 'A leitura do app chegou e difere da sua: confira antes do resultado.';
@@ -8103,7 +8484,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     $('gCamAP').textContent = px ? 'Fotografar ' + G_VISTA[px] : 'Fotografar ' + G_VISTA[S.cur] + ' de novo'; $('gPickAP').textContent = 'Escolher imagens'; $('gPickAP').hidden = !px;
     $('gIncid').hidden = !aberta; setRadio('gInc', S.cur);
-    $('gFotosMsg').textContent = GUIA.notaFoto; $('gFotosMsg').hidden = !GUIA.notaFoto; $('gFotosMsg').setAttribute('data-l', GUIA.notaInfo ? 'info' : 'erro');
+    var ruim = !GUIA.notaFoto && fotosRuins().length ? avisoRuins() + ' Se puder, troque a foto.' : ''; $('gFotosMsg').textContent = GUIA.notaFoto || ruim; $('gFotosMsg').hidden = !$('gFotosMsg').textContent; $('gFotosMsg').setAttribute('data-l', GUIA.notaInfo ? 'info' : 'erro');
     $('gExemplo').hidden = algum || !S.sample; $('gExemplo').setAttribute('aria-pressed', GUIA.exemplo ? 'true' : 'false'); $('gExemplo').textContent = GUIA.exemplo ? 'Esconder o exemplo' : 'Ver exemplo';
     $('gPriv').textContent = leitorTem() ? 'O app lê a radiografia neste aparelho: para isso ela não sai daqui. As imagens só saem se o caso for salvo no banco de casos do projeto (Cloudflare). Antes disso, cubra o nome e marque a declaração.' : ia ? 'As imagens ficam neste aparelho até você tocar em Continuar. Aí elas vão para o servidor do projeto (Cloudflare) e para a IA (Claude), que faz a leitura. Antes disso, cubra o nome e marque a declaração.'
       : 'As imagens ficam neste aparelho. Elas só saem daqui se o caso for salvo no banco de casos do projeto (Cloudflare). Antes disso, cubra o nome e marque a declaração.';
@@ -8116,7 +8497,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* a frase de cima da leitura: o que o app viu, ou o que está acontecendo */
   function textoDaLeitura(cal) {
     var ia = iaDisponivel(), tem = Object.keys(S.ia).length > 0, falhas = Object.keys(IA.falhas), n = IA.lendo.length;
-    if (cal) return temLeitura() ? '' : 'Diga o que você vê.';
+    if (cal) return temLeitura() ? 'Responda você primeiro. Depois o app corrige.' : 'Diga o que você vê.';
     if (IA.rodando) return tem ? '' : 'O app está lendo ' + (n > 1 ? 'as ' + n + ' radiografias' : 'a radiografia') + (leitorTem() ? '\u2026' : '. Pode levar até um minuto; se preferir, responda você.');
     if (tem) return '';
     if (falhas.length) return leitorTem() && LT.erro ? '' : 'O app não conseguiu ler: ' + IA.falhas[falhas[0]] + (/[Rr]esponda você/.test(IA.falhas[falhas[0]]) ? '' : ' Se preferir, responda você.');
@@ -8145,6 +8526,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       o.t = (S.estudoAlheio ? 'Resposta do caso: ' : 'Você: ') + eu + '. App: ' + ap + '.';
     }
     if (L.partes && L.fratura !== 'nao') o.o += (o.o ? ' ' : '') + G_PARTES[L.partes] + '.';
+    else if (L.partesFaixa) o.o += ' Neer: ' + C.txFaixa(L.partesFaixa) + ', conforme o desvio.';
     if (IA.rodando && resta.length) n.push('Ainda lendo ' + listaE(resta.map(function (v) { return 'o ' + G_VISTA[v]; })) + '.');
     else if (resta.length) n.push('O app não leu ' + listaE(resta.map(function (v) { return 'o ' + G_VISTA[v]; })) + '.');
     var vv = C.iaVistas(S.ia), sf = C.iaSoForaDoAP(S.ia), noV = function (l) { return listaE(l.map(function (v) { return 'no ' + G_VISTA[v]; })); };
@@ -8198,9 +8580,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ($('gNeerBox').parentNode !== casaN) casaN.insertBefore($('gNeerBox'), casaN.firstChild);
     $('gFxTopo').hidden = !(alto || rf); if (alto || rf) $('gTitulo').classList.add('g-soleitor');   /* a pergunta é o título, com a radiografia logo abaixo */
     $('gFxBox').hidden = !muda; setRadio('gFx', f.fratura);
-    $('gOndeBox').hidden = !muda || fx !== 'sim'; if (tracosDo(f).length) GUIA.semOnde = false; $('gfx_on').checked = GUIA.semOnde; $('gOndeNSL').classList.toggle('on', GUIA.semOnde); $('gOndeNSL').hidden = !cal;
+    $('gOndeBox').hidden = cal ? fx === 'nao' || fx === 'duvida' : !muda || fx !== 'sim'; if (tracosDo(f).length) GUIA.semOnde = false; $('gfx_on').checked = GUIA.semOnde; $('gOndeNSL').classList.toggle('on', GUIA.semOnde); $('gOndeNSL').hidden = !cal && !GUIA.muda;
     /* c) o resto é de quem souber. Para o residente, antes da trava, fica atrás de um toque */
-    var mais = GUIA.mais, simFx = fx !== 'nao', resp = !!(f.partes || f.lux || f.headsplit), ver1 = rf ? true : cal ? fx === 'sim' : (Pv ? GUIA.muda && simFx : simFx && (!!fx || mais || resp)), verL = cal ? fx === 'sim' || fx === 'nao' : (Pv ? GUIA.muda : !!fx || mais || resp);   /* 0.31: antes da trava, onde, partes e luxação aparecem com o "Sim" */
+    var mais = GUIA.mais, simFx = fx !== 'nao', resp = !!(f.partes || f.lux || f.headsplit), ver1 = rf ? true : cal ? fx !== 'nao' && fx !== 'duvida' : (Pv ? GUIA.muda && simFx : simFx && (!!fx || mais || resp)), verL = cal ? fx === 'sim' || fx === 'nao' : (Pv ? GUIA.muda : !!fx || mais || resp);   /* 0.32: antes da trava, onde e partes estão na tela desde o começo; a luxação vem com a resposta */
     setRadio('gImp', f.impac); $('gImpBox').hidden = !simFx || cal || !((L && (L.impac === 'valgo' || L.impac === 'varo')) || f.impac === 'valgo' || f.impac === 'varo');
     setRadio('gPartes', f.partes || (GUIA.semPartes ? 'nao_sei' : null)); setRadio('gLux', f.lux); setRadio('gHs', f.headsplit); setRadio('gTc', radio('tc')); setRadio('gRed', radio('redps'));
     $('gNeerBox').hidden = !ver1; $('gLuxBox').hidden = !verL;
@@ -8228,10 +8610,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   /* 0.31: a comparação. "Você" é sempre a resposta travada, e não a do caso (que pode ter mudado) */
   var CMP_ITEM = { fratura: 'Há fratura?', onde: 'Onde', partes: 'Neer', luxacao: 'Luxação' };
-  var CMP_SELO = { igual: 'Igual', igual_no_que_le: 'Igual no que o app lê', diferente: 'Diferente', app_duvida: 'App em dúvida', app_nao_viu: 'App não apontou', app_nao_le: 'Só você responde', nao_bate: 'Confira a conta', nao_sabia: 'Você não sabia', em_branco: 'Sem a sua resposta' };
+  var CMP_SELO = { igual: 'Igual', igual_no_que_le: 'Igual no que o app lê', diferente: 'Diferente', app_duvida: 'App em dúvida', app_nao_viu: 'App não apontou', app_nao_le: 'Só você responde', na_faixa: 'Dentro da sugestão', fora_da_faixa: 'Fora da sugestão', nao_bate: 'Confira a conta', nao_sabia: 'Você não sabia', em_branco: 'Sem a sua resposta' };
   function cmpTx(q, r, app) {
     if (q === 'fratura') return { sim: 'Sim', nao: app ? 'Não vê' : 'Não vejo', duvida: app ? 'Suspeita' : 'Não sei' }[r.fratura] || '';
-    if (q === 'partes') return r.partes ? txPartes(r.partes) : (app ? 'Não lê' : (r.partesNaoSabe ? 'Não sei' : ''));
+    if (q === 'partes') return r.partes ? txPartes(r.partes) : (app ? (r.partesFaixa ? C.txFaixa(r.partesFaixa) : (r.motor === 'aparelho' ? (r.fratura === 'nao' ? '' : 'Sem sugestão') : 'Não lê')) : (r.partesNaoSabe ? 'Não sei' : ''));
     if (q === 'luxacao') return { nao: 'Sem luxação', anterior: 'Anterior', posterior: 'Posterior', nao_avaliavel: app ? 'Não avaliável' : 'Não sei' }[r.luxacao !== undefined ? r.luxacao : r.lux] || (app ? 'Não lê' : '');
     return r.ondeNaoSabe ? 'Não sei' : '';
   }
@@ -8246,17 +8628,17 @@ if (typeof module !== 'undefined') module.exports = Core;
     var cel = function (q, r, app) {
       var td = el('td', { role: 'cell' }), on = q === 'onde' ? semHs(r.tracos) : [], t;
       if (on.length) { on.forEach(function (x) { td.appendChild(el('span', {}, app ? el('i', { style: 'background:' + (REGCORES[x] || REGCOL) }) : null, document.createTextNode(regNome(x) + (app ? noutraVista(x) : '')))); }); return td; }
-      t = cmpTx(q, r, app) || '\u2014'; td.textContent = t; if (t === '\u2014' || t === 'Não lê') td.setAttribute('data-nada', '1'); return td;
+      t = cmpTx(q, r, app) || '\u2014'; td.textContent = t; if (t === '\u2014' || t === 'Não lê' || t === 'Sem sugestão') td.setAttribute('data-nada', '1'); return td;
     };
     itens.forEach(function (x) {
-      if ((x.id === 'partes' || x.id === 'luxacao') && !cmpTx(x.id, P, false) && !(tem && (x.id === 'partes' ? L.partes : L.lux))) return;   /* ninguém respondeu: a linha não diz nada */
-      var th = el('th', { scope: 'row', role: 'rowheader', text: CMP_ITEM[x.id] }); if (x.selo) th.appendChild(el('span', { 'class': 'g-selo', 'data-s': x.selo, text: CMP_SELO[x.selo] }));
+      if ((x.id === 'partes' || x.id === 'luxacao') && !cmpTx(x.id, P, false) && !(tem && (x.id === 'partes' ? L.partes || L.partesFaixa : L.lux))) return;   /* ninguém respondeu: a linha não diz nada */
+      var th = el('th', { scope: 'row', role: 'rowheader', text: CMP_ITEM[x.id] }); if (x.selo) th.appendChild(el('span', { 'class': 'g-selo', 'data-s': x.selo, text: x.selo === 'nao_bate' && L && L.partesFaixa && P.partes && L.partesFaixa.indexOf(P.partes) < 0 ? 'Diferente' : CMP_SELO[x.selo] }));
       tb.appendChild(el('tr', { 'data-item': x.id, role: 'row' }, th, cel(x.id, P, false), tem ? (x.id === 'onde' && !semHs(L.tracos).length ? el('td', { role: 'cell', 'data-nada': '1', text: L.fratura === 'nao' ? '\u2014' : 'Não definiu' }) : cel(x.id, L, true)) : el('td', { role: 'cell', 'data-nada': '1', text: IA.rodando ? 'lendo\u2026' : (falhou ? 'não leu' : '\u2014') })));
     });
     var notas = c ? C.notasComparacao(c, P, L, LT.info && LT.info.acerto) : [];
     var es = S.estudo && S.estudo.escolha, mudou = !casoEhPrevia();
     if (tem && !S.estudoAlheio && (es || mudou)) {   /* o que a pessoa decidiu, acima do quadro */
-      $('gCmpD').textContent = (es ? (es.v === 'mantem' ? 'Você manteve a sua.' : !mudou ? 'Você reviu e manteve a sua.' : (readF().fratura === 'duvida' && P.fratura !== 'duvida' ? 'Você ficou em dúvida.' : (P.fratura === 'sim' ? 'Você somou a do app.' : 'Você mudou para a do app.'))) : '') + (mudou ? (es ? ' ' : '') + 'No caso, agora: ' + textoLeitura(leituraDoCaso()) + '.' : '') + ' A sua primeira resposta fica gravada.'; $('gCmpD').hidden = false;
+      $('gCmpD').textContent = (es ? (es.v === 'mantem' ? 'Você manteve a sua.' : !mudou ? 'Você reviu e manteve a sua.' : (readF().fratura === 'duvida' && P.fratura !== 'duvida' ? 'Você ficou em dúvida.' : (P.fratura === 'sim' ? (semHs(P.tracos).length ? 'Você somou a do app.' : 'Você usou a do app.') : 'Você mudou para a do app.'))) : '') + (mudou ? (es ? ' ' : '') + 'No caso, agora: ' + textoLeitura(leituraDoCaso()) + '.' : '') + ' A sua primeira resposta fica gravada.'; $('gCmpD').hidden = false;
     }
     if (tem && L.comentario) notas.push(L.comentario);
     var sf = tem ? C.iaSoForaDoAP(S.ia) : ''; if (sf) notas.push(sf);
@@ -8293,6 +8675,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (c.base === 'sem_papeis') return { l: '', t: 'Tratamento: há opções abaixo; faltam dados do paciente para a ordem de apoio.' };
     return null;
   }
+  function vaiLux() { GUIA.voltaRes = true; GUIA.muda = !!previaViva(); guiaVai(2); $('gLuxBox').scrollIntoView({ block: 'center' }); }
   function vaiHeadSplit() { GUIA.voltaRes = true; GUIA.muda = !!previaViva(); GUIA.mais = true; guiaVai(2); GUIA.mais = true; renderGuia(); $('gHsBox').scrollIntoView({ block: 'center' }); }
   function renderG5() {
     var res = S.res, f = readF(), cvm = $('gMini');
@@ -8309,7 +8692,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     /* 0.29: há fratura e onde, pela resposta do caso; as caixas são só o desenho */
     var tipos = tracosDo(f), semF = f.fratura === 'nao', temL = Object.keys(S.ia).length > 0, L = C.iaLeitura(S.ia), autoReg = caixasDe(vm).some(function (r) { return r.sug; });
     var hsTC = f.tc === 'com_headsplit', hsSus = f.headsplit === 'suspeita' && !hsTC && f.tc !== 'sem_headsplit' ? '; suspeita de head-split' : ''; if (hsTC) tipos.push('hs');
-    $('gOnde').textContent = semF ? 'Nenhuma fratura do úmero proximal vista.' : (tipos.length ? 'Fratura ' + listaE(tipos.map(function (t) { return G_ONDE[t]; })) + hsSus + '.' : (f.fratura === 'duvida' ? 'Suspeita de fratura.' : (f.fratura === 'sim' ? 'Fratura do úmero proximal, sem região definida' + hsSus + '.' : 'Não respondido se há fratura.')));
+    $('gOnde').textContent = semF ? 'Nenhuma fratura do úmero proximal vista.' : (tipos.length ? 'Fratura ' + listaE(tipos.map(function (t) { return G_ONDE[t]; })) + hsSus + '.' : (f.fratura === 'duvida' ? (temL && !lendo && !iaCalada() && L.fratura === 'nao' ? 'Fratura em dúvida: ' + (S.estudoAlheio ? 'o app não viu.' : 'você não tem certeza, e o app não viu.') : 'Suspeita de fratura.') : (f.fratura === 'sim' ? 'Fratura do úmero proximal, sem região definida' + hsSus + '.' : 'Não respondido se há fratura.')));
     $('gOndeNota').hidden = !autoReg; $('gOndeNota').textContent = semF ? 'Esta é a resposta do caso. As caixas mostram onde o app apontou fratura: confira.' : 'As caixas na imagem' + (reais.length > 1 && vm !== 'ap' ? ' (' + G_VISTA[vm] + ')' : '') + ' são do app: confira.';
     /* a leitura do app, ao lado da resposta do caso */
     var lendo = !!IA.rodando, falhas = Object.keys(IA.falhas), podeLer = iaDisponivel() && !S.estudoAlheio && !lendo && porLer().length > 0 && podeLerSemDeclarar(), Pv = S.estudo && S.estudo.previa, dif = temL ? difereDe(L) : [];
@@ -8323,7 +8706,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('gLeitLer').hidden = !podeLer; $('gLeitLer').textContent = falhas.length ? 'Tentar a leitura de novo' : 'Pedir a leitura do app'; $('gLeitNota').hidden = !temL; $('gLeitNotaT').textContent = L.motor === 'aparelho' ? C.leitorNota(LT.info && LT.info.acerto) : C.IA_NOTA;
     /* b) Neer e as medidas que a justificam */
     var NP = { 1: 'uma parte', 2: 'duas partes', 3: 'três partes', 4: 'quatro partes' };
-    $('gNeer').textContent = semF ? '' : (f.partes ? 'Neer ' + f.partes + ' (' + NP[f.partes] + ')' : (f.fratura === 'duvida' ? '' : 'Partes de Neer não respondidas.'));
+    /* 0.32: a sugestão de Neer do app chega ao resultado: para quem não respondeu, e para quem respondeu fora dela */
+    var fxSug = temL && !lendo && !semF && f.fratura !== 'duvida' && !iaCalada() && L.partesFaixa ? L.partesFaixa : null, foraSug = !!(fxSug && f.partes && fxSug.indexOf(f.partes) < 0);
+    $('gNeer').textContent = semF ? '' : (f.partes ? 'Neer ' + f.partes + ' (' + NP[f.partes] + ')' + (foraSug ? '. O app sugere ' + C.txFaixa(fxSug) + '.' : '') : (f.fratura === 'duvida' ? '' : (fxSug ? 'Neer: o app sugere ' + C.txFaixa(fxSug) + '. Confira o desvio.' : 'Partes de Neer não respondidas.')));
+    var coN = semF || S.sample ? '' : C.coerencia(f, S.m); $('gNeerCo').textContent = coN; $('gNeerCo').hidden = !coN;   /* o local e as partes não fecham: junto da classificação, antes do tratamento */
     $('gNeerIr').hidden = !!S.sample || !!S.estudoAlheio;
     var ap1 = linhaApoio(res, semF), pa = $('gApoio'); pa.textContent = ap1 ? ap1.t : ''; pa.hidden = !ap1; pa.setAttribute('data-l', ap1 ? ap1.l : '');
     var rows = C.interpret(S.m, C.T, f).filter(function (r) { return r.status !== 'na' && r.key !== 'escala' && r.key.indexOf('inclin') < 0 && r.label !== 'Inclinação da foto'; }), pref = ['nsa', 'transl', 'gt', 'pfang', 'pftransl', 'calcar'], ul = $('gMedidas'), LIMK = { pfang: 'pf' };
@@ -8389,10 +8775,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     /* 0.29: num lugar só, o que ainda pede conferência antes de levar o caso adiante */
     if (!S.sample) {
       if (res.estado === 'falta_luxacao' && semF) poe(C.LEAD_SEM_FX.replace(/^[^.]*\. /, ''));
-      var naoLidas = temL && !lendo ? porLer() : [], coe = semF ? '' : C.coerencia(f, S.m);
-      if (temL && !lendo && dif.length) poe('A leitura do app e a resposta do caso diferem em: ' + dif.join(', ') + '.');
+      var naoLidas = temL && !lendo ? porLer() : [];
+      var difT = dif.filter(function (t) { return !(t === 'haver fratura' && f.fratura === 'duvida'); }).concat(foraSug ? ['partes de Neer'] : []);   /* "Não sei" não é discordância */
+      if (temL && !lendo && difT.length) poe('A leitura do app e a resposta do caso diferem em: ' + difT.join(', ') + '.');
+      if (temL && !lendo && f.fratura === 'duvida' && L.fratura === 'sim') poe('O app aponta fratura, e a resposta do caso é "Não sei": olhe a caixa e, na dúvida, peça nova incidência ou TC.');
       if (naoLidas.length) poe('O app não leu ' + listaE(naoLidas.map(function (v) { return 'o ' + G_VISTA[v]; })) + '.', 'info');
-      if (coe) poe(coe);
       if (temL && !lendo && !semF && L.partes && f.partes === L.partes && (!RES.on || GUIA.minha)) poe('Partes de Neer: é o que a leitura do app mais erra. Confira o número na imagem.');
       if (!semF && C.gtForaTexto(gtFora)) poe(C.gtForaTexto(gtFora) + ' Se a tuberosidade está fraturada, marque em "Mudar a leitura"; se não está, confira os pontos dela.');
       if (semConf && !semF) { var pc = porConferir(); poe('Os pontos das medidas foram marcados pelo app: confira em "Conferir os pontos"' + (pc.length && Object.keys(GUIA.confVistas).length ? ' (falta ' + listaE(pc.map(function (v) { return 'o ' + G_VISTA[v]; })) + ')' : '') + ', ou não use as medidas.'); }
@@ -8445,14 +8832,13 @@ if (typeof module !== 'undefined') module.exports = Core;
     } catch (e) {}
     filaLimpa().then(function () { if (remoto() && !direto()) filaAgenda(0); });
     if (!$('p-treino').hidden) tnCarrega(true);
-    else if (tnProjeto()) pedeJson(IA.url + '/api/treino/lista', { codigo: IA.codigo }, 20000).then(function (j) { if (j && j.ok === true && Array.isArray(j.casos) && j.casos.length) $('mdTreino').hidden = false; }, function () {});
   });
   /* o antigo endereço #fratura: a triagem "Tem fratura?" virou app separado. Abre a Imagem do úmero proximal, com uma linha avisando. */
   function avisoFratura() { $('avisoFratura').hidden = false; go('pontos', true); }
   try { localStorage.removeItem('uprx-triagem'); } catch (e) {}   // o que a tela removida guardava no aparelho
   try { if (window.indexedDB) indexedDB.deleteDatabase('uprx-modelos'); } catch (e) {}   // o modelo que ela baixava (dezenas de MB)
   if (location.hash === '#fratura') avisoFratura();
-  if (location.hash === '#treino' && !resAcesso()) go('treino');   /* 0.26b: o Treino não é para o residente */
+  if (location.hash === '#treino') go('treino');
   abaPronta = true;
   if (!history.state) histPoe('acerta');   /* 0.29: a primeira tela já entra no histórico; a resposta do servidor pode demorar, e a pessoa segue enquanto isso */
   /* botão voltar: volta para a aba anterior (cada aba entrou no histórico em go). O endereço #treino continua abrindo a tela. */
@@ -8472,17 +8858,17 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (g === 5 && GUIA.passo === 2 && S.estudo && S.estudo.antes && refazPartes()) desfazSoma();
       guiaVai(g, true); return;
     }
-    go(aba === 'treino' && resAcesso() ? 'pontos' : aba, true); });
+    go(aba, true); });
   /* até que tela o caso pode abrir: a primeira, antes da pedida, que ainda tem pergunta obrigatória em aberto (as mesmas travas do botão Continuar) */
   function ateOnde(g) {
     if (S.estudoAlheio || S.sample) return g;
     if (g > 1 && !$('semId').checked) return 1;
-    if (g > 2 && faltaLeitura().length && S.estudo && !S.estudo.antes && !S.estudo.legado) return 2;
+    if (g > 2 && (faltaLeitura().length || faltaAntes().length || (iaCalada() && temLeitura())) && S.estudo && !S.estudo.antes && !S.estudo.legado) return 2;
     return g;
   }
   window.addEventListener('hashchange', function () {
     if (location.hash === '#fratura') { avisoFratura(); return; }
-    if (location.hash === '#treino' && !resAcesso() && $('work').getAttribute('data-tab') !== 'treino') go('treino', true);
+    if (location.hash === '#treino' && $('work').getAttribute('data-tab') !== 'treino') go('treino', true);
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     SAMPLE = { ap: makeSampleAP(), pf: makeSamplePF(), ax: makeSampleAX() };

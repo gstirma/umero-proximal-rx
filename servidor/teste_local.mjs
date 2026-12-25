@@ -10,6 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./src/worker.js";
+import { treinoResumo, planilhaTreino } from "./src/nucleo.js";
+const nucleo = { treinoResumo, planilhaTreino };
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const pedidosIa = [];
@@ -105,6 +107,16 @@ if (process.argv.includes("--serve")) {
     env.MODELOS = kv(); delete info.resultados;
     for (let k = 0; k < n; k++) await env.MODELOS.put(`modelo/${info.nome}/parte${k + 1}`, new Uint8Array(dados.subarray(k * P, (k + 1) * P)));
     await env.MODELOS.put(`modelo/${info.nome}/info`, txt(JSON.stringify({ ...info, partes: n }))); await env.MODELOS.put("modelo/atual", txt(info.nome));
+  }
+  /* 0.32: TREINO=<pasta com imagens .jpg de base pública> põe casos de treino no ar, para testar a tela Treino no navegador */
+  if (process.env.TREINO) {
+    await worker.fetch(new Request("http://localhost/api/treino/lista", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo: "codigo-teste-1" }) }), env);   // cria as tabelas
+    const fotos = fs.readdirSync(process.env.TREINO).filter((f) => /\.jpe?g$/i.test(f)).sort().slice(0, +process.env.TREINO_N || 45);
+    for (const [k, f] of fotos.entries()) {
+      const cod = "RBF-" + String(k + 1).padStart(4, "0");
+      env.DB.db.prepare("INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado, vistas, pacote, restrito) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 0)").run(cod, "Base de teste", "", 640, 640, "treino/" + cod, new Date().toISOString());
+      await env.FOTOS.put("treino/" + cod, new Uint8Array(fs.readFileSync(path.join(process.env.TREINO, f))));
+    }
   }
   const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
@@ -414,6 +426,77 @@ if (process.argv.includes("--serve")) {
     const trocada = la2.json.respostas.find((q) => q.caso === "RBF-0010");
     confere("treino 0.21: linha do banco gravada antes da 0.21 abre como esquema 1 e vai para o histórico quando é trocada", antiga.leitura.esquema === 1 && antiga.leitura.fratura === "nao" && antiga.conferido === true && antiga.historico.length === 0 && trocada.leitura.esquema === 2 && trocada.historico.length === 1 && trocada.historico[0].alterado === "2026-11-30T10:00:00Z" && trocada.historico[0].leitura.lux === "nao", JSON.stringify(trocada.historico));
   }
+  { /* 0.32: o treino dos residentes: o responsável cria o código, o residente entra uma vez com ele, e o que ele responde fica no nome dele */
+    const envT = { ...env, DB: d1(), FOTOS: kv() };
+    const t = (rota, corpo) => pede(rota, corpo, { env: envT }), A = { codigo: "admin-teste-9" };
+    const entra = async (nome) => (await t("/api/residente/entrar", { nome, senha: "segredo-1", criar: true, ano: "R2" })).json;
+    const ra = await entra("Rita Alves"), rb = await entra("Davi Costa"), rc = await entra("Lia Prado");
+    const ins = envT.DB.db.prepare("INSERT INTO treino_casos (codigo, base, obs, largura, altura, chave, criado, vistas, pacote, restrito) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    for (let i = 1; i <= 45; i++) ins.run("RBF-" + String(i).padStart(4, "0"), "Base de teste", "classe da base: 2 partes", 1, 1, "treino/RBF-" + String(i).padStart(4, "0"), "2026-12-06", 1, 0, 0);
+    ins.run("MUR-0001", "MURA", "ombro", 0, 0, "treino/MUR-0001", "2026-12-06", 1, 0, 1);
+    for (const c of ["RBF-0001", "MUR-0001"]) await envT.FOTOS.put("treino/" + c, Buffer.from(imagem, "base64"));
+    let x = await t("/api/treino/lista", { token: ra.token }), y = await t("/api/treino/imagem", { token: ra.token, caso: "RBF-0001" }), z = await t("/api/treino/responder", { token: ra.token, caso: "RBF-0001", leitura: { esquema: 2, fratura: "nao", lux: "nao" }, conferido: true });
+    confere("treino 0.32: residente sem o código não vê a lista, nem a imagem, nem responde", [x, y, z].every((q) => q.status === 403 && q.json.erro === "sem_treino"), [x.status, y.status, z.status].join());
+    x = await t("/api/painel/treino", A); y = await t("/api/treino/liberar", { token: ra.token, codigo_treino: "AAAA-AAAA" });
+    confere("treino 0.32: sem código criado, o painel diz que não há e nenhum código abre", x.json.ok && x.json.codigo === null && x.json.casos === 45 && x.json.acessos.length === 0 && y.status === 403 && y.json.erro === "codigo_treino", JSON.stringify(x.json));
+    const novo = await t("/api/painel/treino_codigo", { ...A, acao: "novo" }), cod = novo.json.codigo;
+    confere("treino 0.32: o responsável cria o código, no formato XXXX-XXXX, e pode vê-lo de novo", /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cod) && (await t("/api/painel/treino", A)).json.codigo === cod, "código com " + String(cod).length + " sinais");
+    const semAdm = [];
+    for (const [rota, extra] of [["treino", {}], ["treino_codigo", { acao: "novo" }], ["treino_acesso", { residente: 1, ativo: true }]]) for (const q of [{ codigo: "codigo-teste-1" }, { token: ra.token }]) semAdm.push((await t("/api/painel/" + rota, { ...q, ...extra })).status);
+    confere("treino 0.32: só o código de administrador cria, vê ou fecha o treino", semAdm.every((s) => s === 403 || s === 404), semAdm.join());
+    x = await t("/api/treino/liberar", { token: ra.token, codigo_treino: cod.toLowerCase().replace("-", " ") }); y = await t("/api/treino/liberar", { token: rb.token, codigo_treino: cod });
+    const la = await t("/api/treino/lista", { token: ra.token }), lb = await t("/api/treino/lista", { token: rb.token }), txt = JSON.stringify(la.json);
+    confere("treino 0.32: com o código o residente entra uma vez e vê os casos às cegas (sem base, sem observação, sem os restritos)", x.json.ok && y.json.ok && la.json.casos.length === 45 && la.json.residente === true && !/Base de teste|classe da base|MUR-/.test(txt) && la.json.casos.every((c) => c.cego === true), la.json.casos.length);
+    const bl = (l, k) => l.json.casos.slice(20 * k, 20 * k + 20).map((c) => c.codigo), so = (l) => [...l].sort().join();
+    confere("treino 0.32: os blocos de 20 são os mesmos para todos, em ordem própria de cada um", la.json.bloco === 20 && [0, 1, 2].every((k) => so(bl(la, k)) === so(bl(lb, k))) && bl(la, 0).join() !== bl(lb, 0).join() && bl(la, 0).join() !== so(bl(la, 0)), "3 blocos");
+    x = await t("/api/treino/imagem", { token: ra.token, caso: "RBF-0001" }); y = await t("/api/treino/imagem", { token: ra.token, caso: "MUR-0001" }); z = await t("/api/treino/responder", { token: ra.token, caso: "MUR-0001", leitura: { esquema: 2, fratura: "nao", lux: "nao" }, conferido: true });
+    confere("treino 0.32: a imagem abre; o caso restrito não existe para o residente", x.status === 200 && x.json.imagem === imagem && y.status === 404 && z.status === 404, [x.status, y.status, z.status].join());
+    const resp = (tok, caso, l) => t("/api/treino/responder", { token: tok, caso, leitura: { esquema: 2, ...l }, conferido: true });
+    x = await resp(ra.token, "RBF-0001", { fratura: "sim", lux: "nao" }); y = await resp(ra.token, "RBF-0001", { fratura: "sim", tracos: ["cc"], lux: "nao" });
+    confere("treino 0.32: para o residente, onde e quantas partes são pedidos", x.status === 400 && y.status === 400 && x.json.erro === "incompleto", x.json.erro);
+    x = await resp(ra.token, "RBF-0001", { fratura: "sim", ondeNaoSabe: true, partesNaoSabe: true, lux: "nao_avaliavel" }); y = await resp(ra.token, "RBF-0002", { fratura: "sim", tracos: ["cc", "tm"], partes: "3", lux: "nao" }); z = await resp(rb.token, "RBF-0002", { fratura: "sim", tracos: ["cc"], partes: "2", lux: "nao" });
+    confere("treino 0.32: \"Não sei\" é resposta e fica gravado", x.json.ok && y.json.ok && z.json.ok && (await t("/api/treino/lista", { token: ra.token })).json.respostas.find((q) => q.caso === "RBF-0001").leitura.ondeNaoSabe === true, "gravado");
+    await t("/api/treino/responder", { ...A, caso: "RBF-0002", leitura: { esquema: 2, fratura: "sim", tracos: ["cc", "tm"], partes: "3", lux: "nao" }, conferido: true });
+    const todas = await t("/api/treino/respostas", A), deA = todas.json.itens.filter((i) => i.leitor === "r:" + ra.id || i.nome === "Rita Alves");
+    confere("treino 0.32: o responsável baixa todas as respostas, com o nome e o ano de cada residente", todas.json.itens.length === 4 && deA.length === 2 && deA.every((i) => i.nome === "Rita Alves" && i.ano === "R2" && /^r:\d+$/.test(i.leitor)) && !todas.json.itens.find((i) => i.leitor === "chefe").nome, todas.json.itens.length);
+    const res = nucleo.treinoResumo(todas.json.itens, "chefe"), sa = res.residentes.find((q) => q.nome === "Rita Alves"), sb = res.residentes.find((q) => q.nome === "Davi Costa");
+    confere("treino 0.32: o resumo compara com a leitura do responsável, e o que ele não leu fica fora do acerto", sa.n === 2 && sa.comRef === 1 && sa.fratura.certo === 1 && sa.onde.certo === 1 && sa.partes.certo === 1 && sb.onde.parcial === 1 && sb.onde.certo === 0 && sb.partes.certo === 0 && res.minhas === 1 && res.comDois === 1, JSON.stringify(sb));
+    const pl = nucleo.planilhaTreino(todas.json.itens, "chefe").trim().split("\r\n");
+    confere("treino 0.32: a planilha sai com uma linha por radiografia e leitor", pl.length === 5 && pl[0].startsWith("radiografia;quem;nome;ano") && pl.some((l) => /^RBF-0002;residente;Davi Costa;R2;.*colo cirúrgico;2;.*colo cirúrgico \+ tuberosidade maior;3;não;não;/.test(l)) && pl.some((l) => /não sei;não sei/.test(l)), pl[0]);
+    { /* a leitura do responsável é a referência: ele lê primeiro o que os residentes leem, nos mesmos blocos; a restrita vem no fim e não conta */
+      const lc = await t("/api/treino/lista", A), cc = lc.json.casos;
+      const lidasR = ["RBF-0001", "RBF-0002"], semLidas = (l) => l.filter((c) => !lidasR.includes(c)), fila = cc.map((c) => c.codigo).slice(2, 45), b0 = semLidas(bl(la, 0)), b1 = semLidas(bl(la, 1));
+      confere("treino 0.32: o responsável recebe primeiro as que os residentes já leram, depois os mesmos blocos de 20, e as restritas no fim", so(cc.slice(0, 2).map((c) => c.codigo)) === so(lidasR) && so(fila.slice(0, b0.length)) === so(b0) && so(fila.slice(b0.length, b0.length + b1.length)) === so(b1) && cc.length === 46 && cc[45].codigo === "MUR-0001" && cc[45].restrito === true && cc.slice(0, 45).every((c) => c.restrito === undefined), cc.slice(0, 3).map((c) => c.codigo).join());
+      await t("/api/treino/responder", { ...A, caso: "MUR-0001", leitura: { esquema: 2, fratura: "nao", lux: "nao" }, conferido: true });
+      const tr = await t("/api/treino/respostas", A), rm = nucleo.treinoResumo(tr.json.itens, "chefe");
+      confere("treino 0.32: a leitura restrita do responsável não entra em \"Você leu\"", tr.json.itens.find((q) => q.codigo === "MUR-0001").restrito === true && rm.minhas === 1, rm.minhas);
+      envT.DB.db.prepare("DELETE FROM treino_respostas WHERE caso = 'MUR-0001'").run();
+      /* lote novo: os blocos já respondidos não mudam */
+      for (let i = 46; i <= 60; i++) ins.run("RBF-" + String(i).padStart(4, "0"), "Base de teste", "", 1, 1, "treino/x", "2026-12-28", 1, 0, 0);
+      const l2 = await t("/api/treino/lista", { token: ra.token });
+      confere("treino 0.32: um lote novo não embaralha os blocos antigos", l2.json.casos.length === 60 && so(bl(l2, 0)) === so(bl(la, 0)) && so(bl(l2, 1)) === so(bl(la, 1)), l2.json.casos.length);
+      envT.DB.db.prepare("DELETE FROM treino_casos WHERE criado = '2026-12-28'").run();
+      /* resposta que esperou no aparelho */
+      const manda = (fr, atraso) => t("/api/treino/responder", { token: rb.token, caso: "RBF-0003", leitura: { esquema: 2, fratura: fr, lux: "nao" }, conferido: true, atraso }), le = async () => (await t("/api/treino/lista", { token: rb.token })).json.respostas.find((q) => q.caso === "RBF-0003");
+      await manda("nao", 0); const velha = await manda("duvida", 3600000), v1 = await le(); const nova = await manda("duvida", 0), v2 = await le();
+      confere("treino 0.32: a resposta antiga que ficou no aparelho não troca a mais nova", velha.json.ok && velha.json.antiga === true && v1.leitura.fratura === "nao" && nova.json.ok && !nova.json.antiga && v2.leitura.fratura === "duvida" && v2.historico.length === 1, [v1.leitura.fratura, v2.leitura.fratura].join());
+      envT.DB.db.prepare("DELETE FROM treino_respostas WHERE caso = 'RBF-0003'").run();
+      await manda("nao", 7200000); const h = Date.now() - Date.parse((await le()).alterado);
+      confere("treino 0.32: a resposta que esperou guarda a hora em que foi dada", h > 7100000 && h < 7300000, Math.round(h / 60000) + " min");
+      envT.DB.db.prepare("DELETE FROM treino_respostas WHERE caso = 'RBF-0003'").run();
+    }
+    x = await t("/api/painel/treino", A); const idA = x.json.acessos.find((q) => q.respostas === 2).residente;
+    confere("treino 0.32: o painel diz quem entrou e quantas cada um respondeu", x.json.acessos.length === 2 && x.json.acessos.map((q) => q.respostas).sort().join() === "1,2" && x.json.acessos.every((q) => q.ativo), JSON.stringify(x.json.acessos));
+    await t("/api/painel/treino_acesso", { ...A, residente: idA, ativo: false }); x = await t("/api/treino/lista", { token: ra.token }); y = await t("/api/treino/liberar", { token: ra.token, codigo_treino: cod });
+    await t("/api/painel/treino_acesso", { ...A, residente: idA, ativo: true }); z = await t("/api/treino/lista", { token: ra.token });
+    confere("treino 0.32: o responsável tira e devolve o acesso; o código não devolve sozinho, e as respostas ficam", x.status === 403 && x.json.erro === "treino_tirado" && y.status === 403 && y.json.erro === "treino_tirado" && z.json.respostas.length === 2, [x.json.erro, y.json.erro].join());
+    const outro = (await t("/api/painel/treino_codigo", { ...A, acao: "novo" })).json.codigo; x = await t("/api/treino/liberar", { token: rc.token, codigo_treino: cod }); await t("/api/painel/treino_codigo", { ...A, acao: "fechar" }); y = await t("/api/treino/liberar", { token: rc.token, codigo_treino: outro }); z = await t("/api/treino/lista", { token: rb.token });
+    confere("treino 0.32: código novo cancela o antigo; fechado, ninguém mais entra, e quem já entrou continua", outro !== cod && x.status === 403 && y.status === 403 && z.status === 200, [x.status, y.status, z.status].join());
+    for (let i = 0; i < 4; i++) x = await t("/api/treino/liberar", { token: rc.token, codigo_treino: "BBBB-BBB" + (i + 2) });
+    confere("treino 0.32: código errado tem espera, como a senha", x.status === 429 && x.json.erro === "aguarde" && x.json.minutos > 0, x.status);
+    await t("/api/painel/apagar_residente", { ...A, residente: idA, confirmar: true }); x = await t("/api/treino/respostas", A); y = await t("/api/painel/treino", A);
+    confere("treino 0.32: apagar o residente leva as respostas e o acesso ao treino", x.json.itens.every((i) => i.leitor !== "r:" + idA) && x.json.itens.length === 2 && y.json.acessos.length === 1, x.json.itens.length);
+  }
   { /* 0.26: residente com cadastro (nome, senha e ano), resultado confirmado e painel do responsável */
     const envR = { ...env, DB: d1(), FOTOS: kv() };
     const t = (rota, corpo, e) => pede(rota, corpo, { env: e || envR });
@@ -476,7 +559,7 @@ if (process.argv.includes("--serve")) {
     confere("residente: outro residente não abre o caso", x.status === 404, x.status);
     x = await t("/api/casos/salvar", { token: tokB, caso: { ...casoR, codigo: "invasao" }, imagens: {} });
     confere("residente: outro residente não sobrescreve o caso", x.status === 403 && x.json.erro === "proibido", x.json.erro);
-    for (const [rota, corpo] of [["/api/treino/lista", { token: tokA }], ["/api/painel/dados", { token: tokA }], ["/api/entrar", { token: tokA }]]) {
+    for (const [rota, corpo] of [["/api/treino/respostas", { token: tokA }], ["/api/painel/dados", { token: tokA }], ["/api/entrar", { token: tokA }]]) {
       x = await t(rota, corpo);
       confere("residente: " + rota + " não existe para a sessão de residente", x.status === 404 && x.json.erro === "nao_encontrado", x.status + " " + x.json.erro);
     }

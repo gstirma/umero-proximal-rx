@@ -3,7 +3,7 @@
 // ou falha, o app abre do cache e a resposta da rede, quando chegar, atualiza o cache para a próxima abertura.
 // Demais arquivos (ícones, fontes): cache primeiro, com atualização em segundo plano. O servidor do projeto (/api/) nunca passa pelo cache.
 // O nome do cache leva a versão do app: ao publicar versão nova, troque aqui, e o cache antigo é apagado na ativação.
-const CACHE = 'uprx-0.31';  // 0.31: o residente responde antes, compara com a leitura do app, e o tratamento vem em ordem de apoio
+const CACHE = 'uprx-0.32';  // 0.32: local e Neer antes da correção do app, Recomeçar e Treino com código
 const LIMITE_MS = 3000;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 

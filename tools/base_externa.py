@@ -165,7 +165,7 @@ def linha_de(l):
     exclui = motivo in MOTIVOS_EXCLUI
     fx = l.get('fratura') if l.get('fratura') in FRATURAS else ''
     lux = l.get('lux') if l.get('lux') in LUXACOES else ''
-    if not exclui and (not fx or not lux or (fx == 'sim' and not tr)):
+    if not exclui and (not fx or not lux or (fx == 'sim' and not tr and l.get('ondeNaoSabe') is not True)):   # 0.32: o residente pode responder "não sei" onde
         return None
     partes = l.get('partes') if (fx == 'sim' and l.get('partes') in ('1', '2', '3', '4')) else ''
     rodada = l.get('rodada') if (isinstance(l.get('rodada'), int) and not isinstance(l.get('rodada'), bool) and 1 <= l.get('rodada') <= 9) else 1
@@ -179,6 +179,8 @@ def linha_de(l):
     if fx:
         com_fx = fx in ('sim', 'duvida')
         r.update(tracos=' '.join(tr) if com_fx else '', cominuicao=bit(com_fx and l.get('cominuicao') is True), **{t: bit(com_fx and t in tr) for t in TRACOS})
+        if fx == 'sim' and not tr and l.get('ondeNaoSabe') is True:   # "não sei onde" não é "não há traço": as regiões ficam sem voto
+            r.update({t: '' for t in TRACOS})
     return r
 
 
@@ -501,8 +503,16 @@ def classe_neer(r):
     return r['partes'] if (r['fratura'] == 'sim' and r['partes'] in ('1', '2', '3', '4')) else None
 
 
+SO_ESPECIALISTA = ('serve', 'cominuicao', 'sintese', 'antiga', 'fora_up')
+
+
 def voto(r, car):
     """Voto de uma linha de leitura para uma característica, ou '' quando ela não vota (caso que o leitor tirou do treino, ou campo que o formulário dele não tinha)."""
+    if eh_residente(r.get('leitor')):
+        if car in SO_ESPECIALISTA:
+            return ''          # a tela do residente não faz estas perguntas: o campo vazio dele não é "não"
+        if car in TRACOS and r['fratura'] == 'duvida' and not r['tracos']:
+            return ''          # não sabe se há fratura: não diz onde ela não está
     if car == 'serve':
         return r['serve']
     if car == 'sintese':
@@ -514,12 +524,24 @@ def voto(r, car):
     return r.get(car, '')
 
 
+def eh_residente(leitor):
+    return re.fullmatch(r'r:\d+', leitor or '') is not None
+
+
 def consenso(a):
     rot = le_rotulos(a.base)
     arq = os.path.join(a.base, 'leituras.csv')
     if not os.path.isfile(arq):
         sys.exit('Ainda não há leituras: rode antes "volta" com os arquivos dos especialistas.')
     todas = le_leituras(arq)
+    # 0.32: a resposta do residente (leitor r:<número>) é treino dele. Só entra no voto com --com-residentes; sem isso, o rótulo é só dos especialistas
+    residentes = {r['leitor'] for r in todas if eh_residente(r['leitor'])}
+    if residentes and not getattr(a, 'com_residentes', False):
+        fora = sum(1 for r in todas if r['leitor'] in residentes)
+        todas = [r for r in todas if r['leitor'] not in residentes]
+        print('%d respostas de %d residentes ficaram fora do consenso. Para contar o voto deles, use --com-residentes.' % (fora, len(residentes)))
+        if not todas:
+            sys.exit('Só há respostas de residentes: falta a leitura do responsável ou de um especialista, que é a referência.')
     leituras = [r for r in todas if r['rodada'] == '1']           # o consenso usa a primeira leitura de cada leitor
     releituras = {(r['codigo'], r['leitor']): r for r in sorted(todas, key=lambda r: r['rodada']) if r['rodada'] != '1'}
     por_caso = collections.defaultdict(list)
@@ -668,6 +690,7 @@ def main():
     p3 = sub.add_parser('consenso')
     p3.add_argument('base')
     p3.add_argument('--minimo', type=int, default=2, help='leitores mínimos de acordo para o rótulo valer')
+    p3.add_argument('--com-residentes', action='store_true', help='conta também o voto dos residentes (sem isto, só os especialistas)')
     p3.add_argument('--reamostras', type=int, default=1000, help='reamostragens de casos para o IC 95%% do kappa')
     p3.add_argument('--semente', type=int, default=2026, help='semente da reamostragem')
     p4 = sub.add_parser('para-cloudflare')
