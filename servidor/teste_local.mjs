@@ -3,7 +3,7 @@
 // Uso: node teste_local.mjs            roda os testes e sai
 //      node teste_local.mjs --serve    fica no ar em http://localhost:8770 com o site (pasta docs) e a API, para testar no navegador
 //      (com --serve, RESPOSTAS=<pasta com r1_ap.json, r2_ap.json, ...> faz a IA de mentira devolver esses arquivos,
-//       ATRASO_IA=<milissegundos> faz cada resposta dela demorar, PORTA=<número> troca a porta 8770 e TETO_IA=<número> sobe o teto do dia)
+//       ATRASO_IA=<milissegundos> faz cada resposta dela demorar, MODELO=<pasta> põe o leitor do celular, PORTA=<número> troca a porta 8770 e TETO_IA=<número> sobe o teto do dia)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -99,6 +99,13 @@ if (process.argv.includes("--serve")) {
   if (process.env.SEM_IA) env.ANTHROPIC_API_KEY = "";
   /* TETO_IA=<número> sobe o teto do dia da leitura automática, para repetir testes */
   if (process.env.TETO_IA) { env.IA_DIA_PESSOA = process.env.TETO_IA; env.IA_DIA_RESIDENTES = process.env.TETO_IA; env.IA_DIA_TOTAL = process.env.TETO_IA; }
+  /* 0.30: MODELO=<pasta com info.json e o .onnx, a de ml/exporta_umero_regioes.py> põe o leitor do celular no ar, como tools/envia_modelo.py faz no servidor */
+  if (process.env.MODELO) {
+    const info = JSON.parse(fs.readFileSync(path.join(process.env.MODELO, "info.json"), "utf8")), dados = fs.readFileSync(path.join(process.env.MODELO, info.arquivo)), P = 20e6, n = Math.ceil(dados.length / P), txt = (s) => new TextEncoder().encode(s);
+    env.MODELOS = kv(); delete info.resultados;
+    for (let k = 0; k < n; k++) await env.MODELOS.put(`modelo/${info.nome}/parte${k + 1}`, new Uint8Array(dados.subarray(k * P, (k + 1) * P)));
+    await env.MODELOS.put(`modelo/${info.nome}/info`, txt(JSON.stringify({ ...info, partes: n }))); await env.MODELOS.put("modelo/atual", txt(info.nome));
+  }
   const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
   http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://" + (req.headers.host || "localhost:" + porta));
@@ -326,21 +333,23 @@ if (process.argv.includes("--serve")) {
   r = await pede("/api/treino/responder", { codigo: "codigo-teste-1", caso: "MUR-0001", leitura: leituraA, conferido: true });
   const ra = await pede("/api/treino/responder", { codigo: "admin-teste-9", caso: "MUR-0001", leitura: leituraA, conferido: true });
   confere("restrito: só o administrador responde", r.status === 404 && ra.json.ok === true, r.status + " | " + JSON.stringify(ra.json));
-  /* o modelo do "Tem fratura?" saiu deste servidor: /api/modelo/* responde 404, com ou sem código, mesmo com o arquivo no KV */
-  await env.FOTOS.put("modelo/tem_fratura_v2/info", new TextEncoder().encode(JSON.stringify({ partes: 1, bytes: 3 })));
-  await env.FOTOS.put("modelo/tem_fratura_v2/parte1", Uint8Array.from([1, 2, 3]));
+  /* 0.30: o leitor que roda no celular sai daqui em partes, por GET e sem código; sem a ligação MODELOS, 404 */
   {
-    const envAntigo = { ...env, MODELO_ABERTO: "sim" };   // a variável antiga, se sobrar no painel, não abre nada
-    const st = [];
-    for (const [rota, corpo, e] of [["/api/modelo/info", { codigo: "codigo-teste-1", nome: "tem_fratura_v2" }, env], ["/api/modelo/parte", { codigo: "codigo-teste-1", nome: "tem_fratura_v2", parte: 1 }, env],
-      ["/api/modelo/info", { nome: "tem_fratura_v2" }, envAntigo], ["/api/modelo/parte", { nome: "tem_fratura_v2", parte: 1 }, envAntigo]]) {
-      const x = await pede(rota, corpo, { env: e });
-      st.push(x.status === 404 && x.json.erro === "nao_encontrado" && x.json.info === undefined ? 404 : x.status);
-    }
-    const g = await pede("/api/modelo/info", undefined);
-    const e1 = await pede("/api/estado", undefined, { env: envAntigo });
-    confere("modelo: /api/modelo/* responde 404 (com e sem código, POST e GET) e o estado não fala mais em modelo",
-      st.every((v) => v === 404) && g.status === 404 && e1.status === 200 && !("modelo_aberto" in e1.json), st.join(",") + " | GET " + g.status + " | " + JSON.stringify(e1.json));
+    const envM = { ...env, MODELOS: kv() }, arq = Uint8Array.from({ length: 5000 }, (_, i) => i % 251), txt = (s) => new TextEncoder().encode(s);
+    const cru = async (rota, e = envM, metodo = "GET", origem = "https://gstirma.github.io") => { const x = await worker.fetch(new Request("https://servidor" + rota, { method: metodo, headers: { Origin: origem } }), e); return { status: x.status, tipo: x.headers.get("Content-Type"), de: x.headers.get("X-De"), cors: x.headers.get("Access-Control-Allow-Origin"), bytes: new Uint8Array(await x.arrayBuffer()) }; };
+    const js = (x) => JSON.parse(new TextDecoder().decode(x.bytes));
+    const vazio = await cru("/api/modelo/info"), semLig = await cru("/api/modelo/info", env);
+    await envM.MODELOS.put("modelo/atual", txt("umero_v1")); await envM.MODELOS.put("modelo/umero_v1/info", txt(JSON.stringify({ partes: 2, bytes: 5000 })));
+    await envM.MODELOS.put("modelo/umero_v1/parte1", arq.slice(0, 3000)); await envM.MODELOS.put("modelo/umero_v1/parte2", arq.slice(3000));
+    const inf = await cru("/api/modelo/info"), e1 = await pede("/api/estado", undefined, { env: envM }), e0 = await pede("/api/estado");
+    confere("modelo: o estado diz se há leitor; a informação sai sem código; sem modelo ou sem a ligação, 404",
+      vazio.status === 404 && semLig.status === 404 && inf.status === 200 && js(inf).nome === "umero_v1" && js(inf).info.partes === 2 && e1.json.modelo === true && e0.json.modelo === false && inf.cors === "https://gstirma.github.io", [vazio.status, semLig.status, inf.status].join(","));
+    const p1 = await cru("/api/modelo/parte?nome=umero_v1&n=1"), p2 = await cru("/api/modelo/parte?nome=umero_v1&n=2&de=500");
+    confere("modelo: as partes saem inteiras e continuam de onde pararam", p1.status === 200 && p1.bytes.length === 3000 && p1.de === "0" && p2.bytes.length === 1500 && p2.de === "500" && p2.bytes[0] === arq[3500] && p2.tipo === "application/octet-stream", p1.bytes.length + "+" + p2.bytes.length);
+    const ruins = [];
+    for (const q of ["nome=umero_v1&n=3", "nome=umero_v1&n=0", "nome=umero_v1&n=1.5", "nome=../atual&n=1", "nome=umero_v1&n=1&de=9999", "nome=umero_v1&n=1&de=-1", "n=1", "nome=umero_v1"]) ruins.push((await cru("/api/modelo/parte?" + q)).status);
+    ruins.push((await cru("/api/modelo/outra")).status, (await cru("/api/modelo/parte?nome=umero_v1&n=1", envM, "POST")).status);
+    confere("modelo: pedido torto ou por POST dá 404, e nada fora de modelo/ sai", ruins.every((s) => s === 404), ruins.join(","));
   }
   // banco criado antes das colunas novas: elas são acrescentadas sozinhas
   const envVelho = { ...env, DB: d1(), FOTOS: kv() };
@@ -575,6 +584,43 @@ if (process.argv.includes("--serve")) {
     reg = envR.DB.db.prepare("SELECT acao, n FROM registro").all();
     confere("0.26b leitura: depois de travada, vale a primeira (na coluna e nos dados); a tentativa de troca fica no registro; a hora da trava não muda",
       x.status === 200 && JSON.parse(ln3.estudo).antes.partes === "3" && JSON.parse(ln3.dados).estudo.leituraAntes.conduta === "fixacao" && reg.some((g) => g.acao === "tentou_trocar_leitura" && g.n === "caso-res-1") && typeof antesEm0 === "string" && ln3.antes_em === antesEm0, JSON.parse(ln3.estudo).antes.partes + " " + ln3.antes_em);
+    /* 0.30: a resposta trava antes de o residente ver a leitura do app; a conduta vem depois */
+    {
+      const lin = (id) => envR.DB.db.prepare("SELECT estudo, dados, apagado_em FROM casos WHERE id = ?").get(id), J = (s) => JSON.parse(s || "null") || {};
+      const P1 = { fratura: "duvida", tracos: [], partes: null, luxacao: null, headSplit: null, partesNaoSabe: true, vistas: ["ap"], hora: "2026-12-24T12:00:00.000Z" };
+      const P2 = { fratura: "sim", tracos: ["cc", "tm"], partes: "3", luxacao: "nao", headSplit: null, vistas: ["ap", "pf"], hora: "2026-12-24T12:30:00.000Z" };
+      const A2 = { conduta: "reversa", certeza: 4, fratura: "sim", tracos: ["cc", "tm"], partes: "3", luxacao: "nao", headSplit: null, iaUsada: false, iaOculta: true, condutaAposLeitura: true, horaLeitura: P2.hora, hora: "2026-12-24T12:31:00.000Z", versao: "0.30" };
+      const manda = (id, estudo) => t("/api/casos/salvar", { token: tokA2, caso: { ...casoR, id, dados: { ...casoR.dados, estudo } }, imagens: { ap: imagem } });
+      const nReg = (acao, n) => envR.DB.db.prepare("SELECT COUNT(*) AS k FROM registro WHERE acao = ? AND n = ?").get(acao, n).k;
+      x = await manda("caso-previa-1", { nivelLeitor: "R2", leituraPrevia: P1 });
+      let l = lin("caso-previa-1");
+      confere("0.30 trava: a resposta dada antes da leitura do app fica na coluna do estudo", x.status === 200 && J(l.estudo).antes === null && J(l.estudo).previa.fratura === "duvida" && J(l.estudo).previa.partesNaoSabe === true && J(l.estudo).previa.vistas.join() === "ap", l.estudo.slice(0, 120));
+      x = await manda("caso-previa-1", { nivelLeitor: "R2", leituraPrevia: P2 });
+      l = lin("caso-previa-1");
+      confere("0.30 trava: outra resposta para o mesmo caso não entra (coluna e dados), e a tentativa fica no registro", x.status === 200 && J(l.estudo).previa.fratura === "duvida" && J(l.dados).estudo.leituraPrevia.fratura === "duvida" && nReg("tentou_trocar_leitura", "caso-previa-1") === 1, J(l.estudo).previa.fratura);
+      x = await manda("caso-previa-1", { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A2 });
+      l = lin("caso-previa-1");
+      confere("0.30 trava: ao abrir o resultado, a leitura de antes leva a resposta travada no banco; a conduta é a que ele marcou", J(l.estudo).antes.fratura === "duvida" && J(l.estudo).antes.partes === null && J(l.estudo).antes.tracos.length === 0 && J(l.estudo).antes.conduta === "reversa" && J(l.dados).estudo.leituraAntes.fratura === "duvida" && J(l.dados).estudo.leituraAntes.conduta === "reversa" && J(l.dados).estudo.nivelLeitor === "R2", JSON.stringify(J(l.estudo).antes).slice(0, 160));
+      x = await manda("caso-previa-1", { nivelLeitor: "R2", leituraAntes: { ...A2, conduta: "fixacao" } });
+      l = lin("caso-previa-1");
+      confere("0.30 trava: depois do resultado aberto, a leitura e a resposta travada continuam as do banco", J(l.estudo).antes.conduta === "reversa" && J(l.estudo).previa.fratura === "duvida" && J(l.dados).estudo.leituraPrevia.fratura === "duvida", J(l.estudo).antes.conduta);
+      await manda("caso-previa-2", { nivelLeitor: "R2", leituraPrevia: P2 });
+      x = await t("/api/casos/apagar", { token: tokA2, id: "caso-previa-2" });
+      l = lin("caso-previa-2");
+      const pdP = await t("/api/painel/dados", { codigo: "admin-teste-9" }), cP = pdP.json.casos.find((c) => c.id === "caso-previa-2");
+      confere("0.30 trava: caso com a resposta travada e sem resultado, apagado pelo residente, sai da lista dele e continua no painel", x.status === 200 && x.json.retirado === true && !!l && !!l.apagado_em && !!cP && cP.estudo.previa.fratura === "sim" && !!cP.retirado_em, JSON.stringify(x.json));
+      await manda("caso-previa-3", { nivelLeitor: "R2" });
+      x = await t("/api/casos/apagar", { token: tokA2, id: "caso-previa-3" });
+      confere("0.30 trava: caso sem resposta travada continua saindo de vez", x.status === 200 && !x.json.retirado && !lin("caso-previa-3"), JSON.stringify(x.json));
+      await t("/api/casos/apagar", { token: tokA2, id: "caso-previa-1" });
+      /* resultado guardado por versão anterior, sem o campo "fratura": confirmar o mesmo não conta como troca */
+      await manda("caso-previa-4", { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A2 });
+      envR.DB.db.prepare("UPDATE casos SET desfecho = ?, desfecho_quem = 'residente', desfecho_em = ? WHERE id = 'caso-previa-4'").run(JSON.stringify({ partes: "3", luxacao: "nao", conduta: null, fonte: "tc", viuApp: null, headSplit: null }), "2026-12-24T13:00:00.000Z");
+      x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-previa-4", desfecho: { partes: "3", luxacao: "nao", fonte: "tc" } });
+      const l4 = envR.DB.db.prepare("SELECT desfecho_quem, desfecho_trocas FROM casos WHERE id = 'caso-previa-4'").get();
+      confere("0.30 resultado: o responsável que confirma o resultado de uma versão anterior não conta como troca", x.status === 200 && l4.desfecho_quem === "responsavel" && l4.desfecho_trocas === 0, JSON.stringify(l4));
+      envR.DB.db.prepare("DELETE FROM casos WHERE id LIKE 'caso-previa-%'").run(); envR.DB.db.prepare("DELETE FROM registro WHERE n LIKE 'caso-previa-%'").run();   // os testes seguintes contam casos e registros
+    }
     x = await t("/api/painel/ano", { codigo: "admin-teste-9", residente: idA, ano: "R9" });
     confere("0.26b ano: ano fora da lista é recusado", x.status === 400 && x.json.erro === "dados_invalidos", x.json.erro);
     x = await t("/api/painel/ano", { codigo: "admin-teste-9", residente: idA, ano: "R3" });

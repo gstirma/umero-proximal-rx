@@ -39,14 +39,17 @@
 // código certo) esperam a janela acabar, nunca mais que 10 minutos, e a espera não dobra. Nos dois casos o pedido é contado antes de ser
 // conferido: pedidos ao mesmo tempo não furam a conta. Para destravar à mão:
 //   npx.cmd wrangler d1 execute umero-proximal-rx-casos --remote --command "DELETE FROM tentativas"
-// A triagem "Tem fratura?" virou um app separado: este servidor não entrega mais modelo (/api/modelo/* responde 404).
+// 0.30: o leitor do úmero proximal roda no próprio celular; daqui só sai o arquivo dele, em partes guardadas no KV (ligação MODELOS), sem código:
+//   GET  /api/modelo/info                      qual é o modelo atual e como usá-lo
+//   GET  /api/modelo/parte?nome=&n=&de=        uma parte do arquivo; "de" = bytes que o celular já tem desta parte (a internet caiu e continua de onde parou)
+// O arquivo entra pelo wrangler (tools/envia_modelo.py), não por este código. A radiografia não vem para cá: quem lê é o aparelho.
 // O código de acesso, a senha e a sessão vão sempre no corpo do pedido, nunca no endereço.
 // Os casos de treino entram pelo wrangler (tools/base_externa.py para-cloudflare), não por este código.
 //
 // Segredos (npx wrangler secret put):  ANTHROPIC_API_KEY  chave da API da Anthropic
 //                                      CODIGOS            "nome:codigo, nome:codigo" de quem usa o site
 //                                      CODIGO_ADMIN       "nome:codigo" de quem vê e exporta todos os casos
-// Ligações (wrangler.toml):            DB (D1) e FOTOS (KV)
+// Ligações (wrangler.toml):            DB (D1), FOTOS (KV) e MODELOS (KV, o leitor que roda no celular)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO, IA_DIA_PESSOA, IA_DIA_RESIDENTES, IA_DIA_TOTAL
 import Anthropic from "@anthropic-ai/sdk";
 import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, ANOS_RES, desfechoLimpo, estudoCompacto } from "./nucleo.js";
@@ -62,6 +65,7 @@ const RE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const RE_NOME = /^[A-Za-z0-9._-]{1,32}$/;
 const RE_JPEG64 = /^\/9j\/[A-Za-z0-9+/]+=*$/;
 const RE_TREINO = /^[A-Z]{2,5}-\d{4}$/;
+const RE_MODELO = /^[a-z0-9_]{1,40}$/;
 // tabelas dos casos de treino; as mesmas vão no começo do .sql de tools/base_externa.py para-cloudflare
 // vistas: quantas imagens o caso tem; pacote = 1: as imagens vão juntas num valor só do KV (ver desempacota);
 // restrito = 1: só o administrador vê (por exemplo, o MURA, cujo termo não deixa repassar as imagens)
@@ -328,6 +332,7 @@ function tiraAsQueChegaram(env, lidas, jaTiradas) {
 const CAMPOS_LEITURA = ["conduta", "certeza", "partes", "luxacao", "headSplit"];
 // 0.29: haver fratura e o local do traço contam também; leitura travada antes da 0.29 não tem os dois e só é comparada no que tem
 const CAMPOS_LEITURA_029 = ["fratura", "tracos"];
+const previaMudou = (a, b) => Boolean(a && b) && DA_PREVIA.some((k) => comoTexto(a[k]) !== comoTexto(b[k]));
 const comoTexto = (v) => (Array.isArray(v) ? v.slice().sort().join() : v ?? null);
 const leituraMudou = (a, b) => Boolean(a && b) && (CAMPOS_LEITURA.some((k) => (a[k] ?? null) !== (b[k] ?? null)) ||
   (Boolean(a.fratura) && CAMPOS_LEITURA_029.some((k) => comoTexto(a[k]) !== comoTexto(b[k]))));
@@ -340,6 +345,12 @@ async function shaBytes(b) { return hex(await crypto.subtle.digest("SHA-256", b)
    - caso de residente com a leitura de antes já travada: a leitura, o nível e os segundos que valem são os do banco, na coluna e nos dados. */
 const SQL_ALHEIO = "casos.residente_id IS NOT NULL AND casos.dono <> ?17";
 const SQL_TRAVADA = "casos.residente_id IS NOT NULL AND json_extract(casos.estudo, '$.antes') IS NOT NULL";
+/* 0.30: a resposta do residente trava antes de ele ver a leitura do app (previa), e a conduta vem depois. Daí em diante a previa que vale é a do banco,
+   e a leitura de antes que chegar leva dela a fratura, os traços, as partes, a luxação e o head-split. */
+const SQL_PREVIA = "casos.residente_id IS NOT NULL AND json_type(casos.estudo, '$.previa') = 'object'";
+const DA_PREVIA = ["fratura", "tracos", "partes", "luxacao", "headSplit"];
+const sqlComPrevia = (doc, previa, antes) => { const p = `json_set(${doc}, '$.${previa}', json_extract(casos.estudo, '$.previa'))`;
+  return `CASE WHEN json_type(${doc}, '$.${antes}') = 'object' THEN json_set(${p}, ${DA_PREVIA.map((k) => `'$.${antes}.${k}', json_extract(casos.estudo, '$.previa.${k}')`).join(", ")}) ELSE ${p} END`; };
 const sqlDaTrava = (antes, nivel, segundos) => `'$.${antes}', json_extract(casos.estudo, '$.antes'), '$.${nivel}', json_extract(casos.estudo, '$.nivel'), '$.${segundos}', json_extract(casos.estudo, '$.segundos')`;
 const SQL_SALVAR =
   "INSERT INTO casos (id, dono, codigo, criado, alterado, exportado, conferido, vistas, n_pontos, n_caixas, mini, dados, imagens, residente_id, ano_no_caso, estudo, antes_em) " +
@@ -348,8 +359,9 @@ const SQL_SALVAR =
   "n_caixas = excluded.n_caixas, mini = COALESCE(excluded.mini, casos.mini), imagens = excluded.imagens, " +
   `dados = CASE WHEN ${SQL_ALHEIO} THEN CASE WHEN json_type(casos.dados, '$.estudo') IS NULL THEN json_remove(excluded.dados, '$.estudo') ELSE json_set(excluded.dados, '$.estudo', json_extract(casos.dados, '$.estudo')) END ` +
   `WHEN ${SQL_TRAVADA} THEN json_set(excluded.dados, '$.estudo', json_set(CASE WHEN json_type(excluded.dados, '$.estudo') = 'object' THEN json_extract(excluded.dados, '$.estudo') ELSE '{}' END, ` +
-  `${sqlDaTrava("leituraAntes", "nivelLeitor", "segundosAteResultado")})) ELSE excluded.dados END, ` +
-  `estudo = CASE WHEN ${SQL_ALHEIO} THEN casos.estudo WHEN ${SQL_TRAVADA} THEN json_set(COALESCE(excluded.estudo, '{}'), ${sqlDaTrava("antes", "nivel", "segundos")}) ELSE excluded.estudo END, ` +
+  `${sqlDaTrava("leituraAntes", "nivelLeitor", "segundosAteResultado")}, '$.leituraPrevia', json_extract(casos.estudo, '$.previa'))) ` +
+  `WHEN ${SQL_PREVIA} THEN json_set(excluded.dados, '$.estudo', json(${sqlComPrevia("(CASE WHEN json_type(excluded.dados, '$.estudo') = 'object' THEN json_extract(excluded.dados, '$.estudo') ELSE '{}' END)", "leituraPrevia", "leituraAntes")})) ELSE excluded.dados END, ` +
+  `estudo = CASE WHEN ${SQL_ALHEIO} THEN casos.estudo WHEN ${SQL_TRAVADA} THEN json_set(COALESCE(excluded.estudo, '{}'), ${sqlDaTrava("antes", "nivel", "segundos")}, '$.previa', json_extract(casos.estudo, '$.previa')) WHEN ${SQL_PREVIA} THEN ${sqlComPrevia("COALESCE(excluded.estudo, '{}')", "previa", "antes")} ELSE excluded.estudo END, ` +
   `antes_em = CASE WHEN ${SQL_ALHEIO} THEN casos.antes_em ELSE COALESCE(casos.antes_em, excluded.antes_em) END ` +
   "WHERE casos.apagado_em IS NULL RETURNING estudo";
 
@@ -418,7 +430,8 @@ async function salvar(env, q, p) {
     return [409, { ok: false, erro: "retirado" }];
   }
   // a leitura de antes já estava travada e o residente mandou outra: vale a do banco, e a tentativa fica no registro
-  if (res && leituraMudou((lerJson(gravado.estudo, null) || {}).antes, estudo && estudo.antes)) await anota(env, quemRes(res), "tentou_trocar_leitura", c.id);
+  const ficou = lerJson(gravado.estudo, null) || {};
+  if (res && (leituraMudou(ficou.antes, estudo && estudo.antes) || previaMudou(ficou.previa, estudo && estudo.previa))) await anota(env, quemRes(res), "tentou_trocar_leitura", c.id);
   for (const k of velhas) await env.FOTOS.delete(k); // a imagem trocada (por exemplo, depois da tarja) sai do banco
   return [200, { ok: true, vistas }];
 }
@@ -473,7 +486,7 @@ async function apagar(env, q, p) {
   // a leitura que trava enquanto o pedido anda não se perde. O caso de residente fica no registro, no mesmo lote.
   const lote = [
     env.DB.prepare("SELECT imagens FROM casos WHERE id = ?").bind(x.id),
-    env.DB.prepare("UPDATE casos SET apagado_em = ?, apagado_por = ?, imagens = '{}', mini = NULL, dados = '{}' WHERE id = ? AND apagado_em IS NULL AND residente_id IS NOT NULL AND json_extract(estudo, '$.antes') IS NOT NULL")
+    env.DB.prepare("UPDATE casos SET apagado_em = ?, apagado_por = ?, imagens = '{}', mini = NULL, dados = '{}' WHERE id = ? AND apagado_em IS NULL AND residente_id IS NOT NULL AND (json_extract(estudo, '$.antes') IS NOT NULL OR json_extract(estudo, '$.previa') IS NOT NULL)")
       .bind(agora, q.residente ? "residente" : "responsavel", x.id),
     env.DB.prepare("DELETE FROM casos WHERE id = ? AND apagado_em IS NULL").bind(x.id),
   ];
@@ -758,7 +771,8 @@ async function gravaDesfecho(env, x, d, quem, papel) {
     if (!limpo) return [400, { ok: false, erro: "dados_invalidos" }];
     if (!limpo.fonte) return [400, { ok: false, erro: "falta_fonte" }];
   }
-  const antes = x.desfecho || null, agora = limpo ? JSON.stringify(limpo) : null;
+  // o guardado passa pela mesma limpeza: resultado marcado numa versão anterior, sem o campo novo, não conta como troca
+  const velho = desfechoLimpo(lerJson(x.desfecho, null)), antes = velho ? JSON.stringify(velho) : (x.desfecho || null), agora = limpo ? JSON.stringify(limpo) : null;
   if (antes === agora) {
     // o responsável confirma o resultado que o residente marcou: passa a valer como do responsável (e o residente não muda mais)
     if (limpo && papel === "responsavel" && x.desfecho_quem !== "responsavel") {
@@ -926,6 +940,27 @@ async function sugestao(env, p, q, temBanco) {
   }
 }
 
+/* ---------- 0.30: o leitor que roda no celular, em partes no KV ---------- */
+/* há leitor publicado? Retirar "modelo/atual" do KV também o retira dos celulares; falha do KV não conta como retirada */
+async function temModelo(env) {
+  if (!env.MODELOS) return false;
+  try { return Boolean(await env.MODELOS.get("modelo/atual")); } catch { return true; }
+}
+async function modeloRota(req, env, rota, busca) {
+  if (!env.MODELOS) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+  if (rota === "/api/modelo/info") {
+    const nome = String((await env.MODELOS.get("modelo/atual")) || "").trim();
+    const info = RE_MODELO.test(nome) ? lerJson(await env.MODELOS.get(`modelo/${nome}/info`), null) : null;
+    if (!info || typeof info !== "object" || Array.isArray(info)) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+    return responde(req, env, 200, { ok: true, nome, info });
+  }
+  const nome = busca.get("nome") || "", n = Number(busca.get("n")), de = Number(busca.get("de") || 0);
+  const b = rota === "/api/modelo/parte" && RE_MODELO.test(nome) && Number.isInteger(n) && n >= 1 && n <= 20 && Number.isInteger(de) && de >= 0
+    ? await env.MODELOS.get(`modelo/${nome}/parte${n}`, { type: "arrayBuffer" }) : null;
+  if (!b || de > b.byteLength) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
+  return new Response(new Uint8Array(b, de), { status: 200, headers: { ...cabecalhos(req, env), "Content-Type": "application/octet-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-De": String(de), "Access-Control-Expose-Headers": "X-De" } });
+}
+
 /* ---------- entrada ---------- */
 export default {
   async fetch(req, env) {
@@ -933,12 +968,18 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cabecalhos(req, env) });
     const temBanco = Boolean(env.DB && env.FOTOS);
     if (rota === "/api/estado" && req.method === "GET") {
-      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco });
+      return responde(req, env, 200, { ok: true, servico: "umero-proximal-rx", versao: VERSAO, ia: Boolean(env.ANTHROPIC_API_KEY), banco: temBanco, modelo: await temModelo(env) });
+    }
+    if (rota.startsWith("/api/modelo/") && req.method === "GET") {
+      try {
+        return await modeloRota(req, env, rota, new URL(req.url).searchParams);
+      } catch {
+        return responde(req, env, 500, { ok: false, erro: "indisponivel" });
+      }
     }
     if (!rota.startsWith("/api/") && rota !== "/sugestao") {
       return env.ASSETS ? env.ASSETS.fetch(req) : responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
     }
-    // /api/modelo/*: o modelo do "Tem fratura?" saiu deste servidor (virou app separado); 404 com ou sem código
     if (req.method !== "POST" || rota.startsWith("/api/modelo/")) return responde(req, env, 404, { ok: false, erro: "nao_encontrado" });
     // cada rota com o seu limite: só salvar e sugestão levam imagem
     const limite = rota === "/api/casos/salvar" || rota === "/api/sugestao" || rota === "/sugestao" ? MAX_PEDIDO : rota === "/api/casos/marcar" ? LIMITE_MARCAR : LIMITE_PEQUENO;

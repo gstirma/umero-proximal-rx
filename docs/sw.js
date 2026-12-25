@@ -3,7 +3,7 @@
 // ou falha, o app abre do cache e a resposta da rede, quando chegar, atualiza o cache para a próxima abertura.
 // Demais arquivos (ícones, fontes): cache primeiro, com atualização em segundo plano. O servidor do projeto (/api/) nunca passa pelo cache.
 // O nome do cache leva a versão do app: ao publicar versão nova, troque aqui, e o cache antigo é apagado na ativação.
-const CACHE = 'uprx-0.29';  // 0.29: quatro passos, várias fotos de uma vez, leitura automática para o residente e proposta sem medidas
+const CACHE = 'uprx-0.30';  // 0.30: o app lê a radiografia no próprio celular (fratura, região e caixas), com recorte
 const LIMITE_MS = 3000;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
@@ -49,6 +49,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   if (new URL(req.url).pathname.indexOf('/api/') >= 0) return;   // o servidor do projeto: nunca do cache
+  if (req.url.indexOf('cdn.jsdelivr.net/npm/onnxruntime-web') >= 0) return;   // o programa do leitor: o app guarda a própria cópia, conferida
   const rede = fetch(req).then((res) => guarda(req, res));
   if (req.mode === 'navigate') {
     e.respondWith(navega(req, rede));
