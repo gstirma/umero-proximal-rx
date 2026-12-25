@@ -764,7 +764,7 @@ try {
   chk('0.26: anos do residente entram na lista de níveis do estudo', C.ANOS_RES.every(a => C.NIVEIS.includes(a)), C.ANOS_RES.join());
   chk('0.26: três grupos de conduta: não operatório, fixação e artroplastia; "outra" fica fora', ['placa', 'haste', 'percutanea', 'fixacao_tuberosidade', 'fixacao'].every(v => C.grupoConduta(v) === 'fixacao') && ['hemiartroplastia', 'reversa'].every(v => C.grupoConduta(v) === 'artroplastia') && C.grupoConduta('nao_operatorio') === 'nao_operatorio' && C.grupoConduta('outra') === null && C.grupoConduta('nao_sei') === null && C.grupoConduta('') === null, '');
   { const ac = (antes, feita) => C.acertoCaso({ antes: { conduta: antes } }, { conduta: feita, fonte: 'cirurgia' }).conduta;
-    chk('0.26: quem marcou reversa e fizeram hemiartroplastia acertou o grupo (e o contrário)', ac('reversa', 'hemiartroplastia') === true && ac('hemiartroplastia', 'reversa') === true && ac('reversa', 'reversa') === true, JSON.stringify([ac('reversa', 'hemiartroplastia'), ac('hemiartroplastia', 'reversa')]));
+    chk('0.31: reversa no lugar da hemiartroplastia (e o contrário) é "em parte"', ac('reversa', 'hemiartroplastia') === 'parcial' && ac('hemiartroplastia', 'reversa') === 'parcial' && ac('reversa', 'reversa') === true, JSON.stringify([ac('reversa', 'hemiartroplastia'), ac('hemiartroplastia', 'reversa')]));
     chk('0.26: fixação contra artroplastia e não operatório contra fixação são erro', ac('fixacao', 'reversa') === false && ac('reversa', 'placa') === false && ac('nao_operatorio', 'haste') === false && ac('fixacao', 'placa') === true && ac('nao_operatorio', 'nao_operatorio') === true, '');
     chk('0.26: "não sei", em branco e conduta feita "outra" continuam fora da conta de acerto', ac('nao_sei', 'reversa') === 'nao_sabia' && ac(null, 'reversa') === 'em_branco' && ac('reversa', 'outra') === null, ''); }
   chk('0.26: as condutas feitas são as mesmas da lista do banco do app', C.CONDUTAS_FEITAS.every(v => html.includes('<option value="' + v + '"')), C.CONDUTAS_FEITAS.join());
@@ -783,7 +783,7 @@ try {
   const an = C.acertoCaso({ antes: { partes: null, luxacao: 'nao_avaliavel', conduta: 'nao_sei' } }, { partes: '2', luxacao: 'nao', conduta: 'hemiartroplastia', fonte: 'staff' });
   chk('0.26b: partes em branco, luxação "não avaliável" e conduta "não sei" ficam marcadas à parte (nem certo nem errado)', an.partes === 'em_branco' && an.luxacao === 'nao_avaliavel' && an.conduta === 'nao_sabia', JSON.stringify(an));
   chk('0.26: conduta feita "outra" não entra na conta', C.acertoCaso(ec, { conduta: 'outra', fonte: 'tc' }).conduta === null, '');
-  chk('0.26: sem leitura de antes ou sem resultado, nada é comparado', JSON.stringify(C.acertoCaso({ antes: null }, { partes: '3', fonte: 'tc' })) === '{"fratura":null,"partes":null,"luxacao":null,"conduta":null}' && C.acertoCaso(ec, null).partes === null, '');
+  chk('0.26: sem leitura de antes ou sem resultado, nada é comparado', JSON.stringify(C.acertoCaso({ antes: null }, { partes: '3', fonte: 'tc' })) === '{"fratura":null,"onde":null,"partes":null,"luxacao":null,"conduta":null}' && C.acertoCaso(ec, null).partes === null, '');
   const casos = [
     { estudo: ec, desfecho: { partes: '3', luxacao: 'nao', conduta: 'placa', fonte: 'tc' } },           // 3 certos
     { estudo: ec, desfecho: { partes: '4', luxacao: 'nao', conduta: 'reversa', fonte: 'cirurgia' } },   // 1 certo, 2 errados
@@ -791,11 +791,15 @@ try {
     { estudo: { antes: null, legado: true }, desfecho: { partes: '2', fonte: 'tc' } },                    // sem leitura: fora da conta
     { estudo: ec, desfecho: null },                                                                       // sem resultado
   ];
+  casos.forEach(c => { if (c.desfecho && c.desfecho.conduta) c.desfecho.condutaDe = 'especialista'; });
+  chk('0.31: a conduta do primeiro atendimento, marcada pelo residente, não é referência', C.resumoAcertos([{ estudo: ec, desfecho: { partes: '3', conduta: 'placa', fonte: 'tc' }, desfecho_quem: 'responsavel' }]).conduta.certo === 0, '');
+  { const g = C.resumoAcertos([{ estudo: ec, desfecho: { partes: '3', fonte: 'tc' }, desfecho_quem: 'residente' }, { estudo: ec, desfecho: { partes: '3', fonte: 'tc' }, desfecho_quem: 'responsavel', repete_de: 'x' }, { estudo: Object.assign({}, ec, { fotoTrocada: '2026-12-24T11:00:00Z' }), desfecho: { partes: '3', fonte: 'tc' }, desfecho_quem: 'responsavel' }, { estudo: ec, desfecho: { partes: '3', fonte: 'tc' }, desfecho_quem: 'responsavel' }]);
+    chk('0.31: fora da conta: marcado só pelo residente, imagem repetida e foto trocada, com o motivo escrito', g.comResultado === 1 && g.partes.certo === 1 && g.fora.doResidente === 1 && g.fora.repetidas === 1 && g.fora.fotoTrocada === 1 && /^Fora da conta: 1 caso marcado só pelo residente; 1 com a mesma radiografia/.test(C.textoAcertos(g)[1]), C.textoAcertos(g)[1]); }
   const rs = C.resumoAcertos(casos);
   chk('0.26: soma do residente: casos, com resultado, acertos e erros por item', rs.casos === 5 && rs.comResultado === 4 && rs.semLeitura === 1 && rs.acertos === 5 && rs.erros === 2 && rs.partes.certo === 2 && rs.partes.errado === 1 && rs.luxacao.certo === 2 && rs.luxacao.errado === 0 && rs.conduta.certo === 1 && rs.conduta.errado === 1 && rs.conduta.naoSabia === 1 && rs.comIA === 2, JSON.stringify(rs));
   const tx = C.textoAcertos(rs);
-  chk('0.26b: o texto do resumo dá cada item com o seu denominador, sem somar, e o que ficou fora', tx[0] === '5 casos, 4 com resultado confirmado.' && tx[1] === 'Há fratura? Certo em 3 de 3.' && tx[2] === 'Partes de Neer: certas em 2 de 3.' && !tx.some(l => /somad|Acertos \d/.test(l)) && tx.some(l => l === 'Conduta igual à feita: 1 de 2; "não sei": 1.') && tx.some(l => /sem a leitura de antes/.test(l)), tx.join(' | '));
-  chk('0.26: sem caso ou sem resultado, o texto explica o que falta', C.textoAcertos(C.resumoAcertos([]))[0] === 'Nenhum caso guardado ainda.' && /quando o resultado/.test(C.textoAcertos(C.resumoAcertos([{ estudo: ec }]))[1]), '');
+  chk('0.26b: o texto do resumo dá cada item com o seu denominador, sem somar, e o que ficou fora', tx[0] === '5 casos, 4 com o resultado marcado por você.' && tx[1] === 'Há fratura? Certo em 3 de 3.' && tx[2] === 'Partes de Neer: certas em 2 de 3.' && !tx.some(l => /somad|Acertos \d/.test(l)) && tx.some(l => l === 'Conduta igual à do especialista: 1 de 3; "não sei": 1.') && tx.some(l => /sem a leitura de antes/.test(l)), tx.join(' | '));
+  chk('0.26: sem caso ou sem resultado, o texto explica o que falta', C.textoAcertos(C.resumoAcertos([]))[0] === 'Nenhum caso guardado ainda.' && /quando você marcar o resultado/.test(C.textoAcertos(C.resumoAcertos([{ estudo: ec }]))[1]), '');
   const pl = C.planilhaResidentes([{ id: 7, nome: 'Ana; "Souza"', ano: 'R3', criado: '2026-12-01T12:00:00Z' }], [{ id: 'c1', codigo: '=HYPERLINK("x")', residente_id: 7, ano_no_caso: 'R2', criado: '2026-12-24T10:00:00Z', vistas: ['ap', 'pf'], estudo: ec, desfecho: casos[0].desfecho, desfecho_quem: 'residente', desfecho_em: '2026-12-25T10:00:00Z', desfecho_trocas: 1, antes_em: '2026-12-24T10:01:05Z' }]);
   const linhas = pl.split('\r\n'), cab = linhas[0].split(';'), lin = linhas[1];
   chk('0.26: planilha com cabeçalho, uma linha por caso, ponto e vírgula e vírgula decimal', cab.length === C.PLANILHA_COLUNAS.length && cab[0] === 'caso_id' && linhas.length === 3 && linhas[2] === '' && lin.includes(';4,3;') && lin.includes(';certo;certo;certo;;') && lin.includes(';R2;R2;') && lin.includes(';sim;ap+pf;3;nao;') && lin.startsWith('c1;7;')
@@ -812,7 +816,7 @@ try {
   chk('0.26b: percutânea entra no grupo "fixação" e existe nas duas listas de conduta', C.grupoConduta('percutanea') === 'fixacao' && C.CONDUTAS_FEITAS.includes('percutanea') && html.includes("['percutanea', 'Osteossíntese percutânea (fios ou parafusos)']"), '');
   chk('0.26b: a opção de fixação da leitura cobre a tuberosidade', html.includes('<label for="antesCond_fx">Fixação (placa, haste, parafusos ou âncoras)</label>') && !html.includes('>Placa ou haste<'), '');
   const A0 = { antes: { partes: '2', luxacao: 'nao', conduta: 'nao_sei' } }, A1 = { antes: { partes: null, luxacao: null, conduta: null } };
-  chk('0.26b: "não sei" conta à parte também quando a conduta feita foi "outra"', C.acertoCaso(A0, { conduta: 'outra', fonte: 'tc' }).conduta === 'nao_sabia' && C.acertoCaso({ antes: { conduta: 'fixacao' } }, { conduta: 'outra', fonte: 'tc' }).conduta === null, '');
+  chk('0.31: conduta "outra" fica fora da comparação, também para quem respondeu "não sei"', C.acertoCaso(A0, { conduta: 'outra', fonte: 'tc' }).conduta === null && C.acertoCaso({ antes: { conduta: 'fixacao' } }, { conduta: 'outra', fonte: 'tc' }).conduta === null, '');
   const ab = C.acertoCaso(A1, { partes: '3', luxacao: 'posterior', conduta: 'reversa', fonte: 'tc' });
   chk('0.26b: leitura em branco com resultado marcado = "em branco" em cada item', ab.partes === 'em_branco' && ab.luxacao === 'em_branco' && ab.conduta === 'em_branco', JSON.stringify(ab));
   const cl = [
@@ -822,16 +826,17 @@ try {
     { estudo: { antes: { partes: null, luxacao: 'nao', conduta: 'nao_sei' } }, desfecho: { partes: '4', luxacao: 'nao', conduta: 'outra', fonte: 'tc' } },   // partes em branco; "não sei" com "outra"
     { estudo: { antes: { partes: '2', luxacao: 'nao', conduta: 'fixacao' } }, desfecho: { partes: '2', luxacao: 'nao', conduta: 'outra', fonte: 'tc' }, retirado_em: '2026-12-26T10:00:00Z' },   // "outra" fora; retirado
   ];
+  cl.forEach(c => { c.desfecho.condutaDe = 'especialista'; c.desfecho_quem = 'responsavel'; });
   const rl = C.resumoAcertos(cl);
   chk('0.26b: conta de luxação: não avaliável, em branco, luxações confirmadas reconhecidas e luxação a mais',
     rl.luxacao.certo === 2 && rl.luxacao.errado === 2 && rl.luxacao.naoAvaliavel === 1 && rl.luxacao.emBranco === 0 && rl.luxacao.luxadas === 2 && rl.luxacao.luxadasVistas === 1 && rl.luxacao.luxadasNaoAvaliavel === 1 && rl.luxacao.aMais === 1, JSON.stringify(rl.luxacao));
-  chk('0.26b: conta de partes e de conduta com em branco, "não sei", "outra" e retirados', rl.partes.certo === 4 && rl.partes.errado === 0 && rl.partes.emBranco === 1 && rl.conduta.certo === 2 && rl.conduta.errado === 0 && rl.conduta.naoSabia === 1 && rl.conduta.emBranco === 1 && rl.conduta.outra === 1 && rl.retirados === 1, JSON.stringify([rl.partes, rl.conduta, rl.retirados]));
+  chk('0.26b: conta de partes e de conduta com em branco, "não sei", "outra" e retirados', rl.partes.certo === 4 && rl.partes.errado === 0 && rl.partes.emBranco === 1 && rl.conduta.certo === 2 && rl.conduta.errado === 0 && rl.conduta.naoSabia === 0 && rl.conduta.emBranco === 1 && rl.conduta.outra === 2 && rl.retirados === 1, JSON.stringify([rl.partes, rl.conduta, rl.retirados]));
   const tl = C.textoAcertos(rl);
-  chk('0.26b: o texto mostra os indeterminados e as luxações que passaram', tl[0] === '5 casos (1 retirado da lista do residente, que continua na conta), 5 com resultado confirmado.' && tl.includes('Partes de Neer: certas em 4 de 4; em branco: 1.') && tl.includes('Luxação: certa em 2 de 4; "não avaliável": 1.')
-    && tl.includes('Luxações confirmadas: reconhecidas antes em 1 de 2 (1 marcadas como "não avaliável").') && tl.includes('Luxação marcada antes, sem luxação no resultado: 1 caso.') && tl.includes('Conduta igual à feita: 2 de 2; "não sei": 1; não respondida: 1; conduta feita "outra", fora da comparação: 1.'), tl.join(' | '));
+  chk('0.26b: o texto mostra os indeterminados e as luxações que passaram', tl[0] === '5 casos (1 retirado da lista do residente, que continua na conta), 5 com o resultado marcado por você.' && tl.includes('Partes de Neer: certas em 4 de 4; em branco: 1.') && tl.includes('Luxação: certa em 2 de 5; "não avaliável": 1.')
+    && tl.includes('Luxações confirmadas: reconhecidas antes em 1 de 2 (1 marcadas como "não avaliável").') && tl.includes('Luxação marcada antes, sem luxação no resultado: 1 caso.') && tl.includes('Conduta igual à do especialista: 2 de 2; não respondida: 1; conduta "outra", fora da comparação: 2.'), tl.join(' | '));
   const pl2 = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], cl.map((c, i) => Object.assign({ id: 'k' + i, residente_id: 3, criado: '2026-12-24T10:00:00Z' }, c)));
   const ln2 = pl2.split('\r\n');
-  chk('0.26b: planilha marca "nao_avaliavel" e "em_branco" e leva quem retirou', ln2[1].includes(';certo;nao_avaliavel;certo;;') && ln2[3].includes(';certo;errado;em_branco;;') && ln2[4].includes(';em_branco;certo;nao_sabia;;') && ln2[5].includes(';2026-12-26T10:00:00Z;;'), ln2.slice(1, 6).map(l => l.slice(-60)).join(' | '));
+  chk('0.26b: planilha marca "nao_avaliavel" e "em_branco" e leva quem retirou', ln2[1].includes(';certo;nao_avaliavel;certo;;') && ln2[3].includes(';certo;errado;em_branco;;') && ln2[4].includes(';em_branco;certo;;;') && ln2[5].includes(';2026-12-26T10:00:00Z;;'), ln2.slice(1, 6).map(l => l.slice(-60)).join(' | '));
   chk('0.26b: todas as linhas da planilha têm o número de colunas do cabeçalho', ln2.filter(Boolean).every(l => l.split(';').length === C.PLANILHA_COLUNAS.length), String(C.PLANILHA_COLUNAS.length));
   chk('0.26b: hora local no formato da planilha; texto que não é data vira nada', /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(C.horaLocal('2026-12-24T10:00:00Z')) && C.horaLocal('ontem') === null && C.horaLocal(null) === null, C.horaLocal('2026-12-24T10:00:00Z'));
   const ec2 = C.estudoCompacto({ estudo: { leituraAntes: { conduta: 'fixacao', hora: 'xx', versao: '0.26', partesSugeridas: 3 }, fotoTrocada: '2026-12-24T11:00:00Z' } });
@@ -869,11 +874,11 @@ try {
       && C.travadoDeResidente({ id: 'a', dados: { estudo: { leituraAntes: {} } } }) === false && C.travadoDeResidente(null) === false, ''); }
   { // o responsável abre um caso de outra pessoa sem a leitura travada: a tela do estudo tem de desenhar (era um TypeError)
     const extrai = (nome) => { const i = html.indexOf('  function ' + nome + '('); let k = html.indexOf('{', i), d = 0; for (; k < html.length; k++) { if (html[k] === '{') d++; else if (html[k] === '}') { d--; if (d === 0) break; } } return html.slice(i, k + 1); };
-    const roda = (estado, res) => {
-      const nos = {}, marcados = {}, desab = [];
+    const roda = (estado, res, extra) => {
+      const nos = {}, marcados = {}, desab = [], ex = extra || {};
       const $ = (id) => (nos[id] = nos[id] || { value: '', disabled: false, textContent: '', querySelector: () => (nos[id + '>legend'] = nos[id + '>legend'] || { textContent: '' }) });
       const doc = { querySelectorAll: (sel) => { const l = [{ disabled: null }, { disabled: null }]; desab.push([sel, l]); return l; } };
-      new Function('S', 'RES', '$', 'setRadio', 'document', extrai('renderEstudo') + '\nreturn renderEstudo();')(estado, res, $, (n, v) => { marcados[n] = v; }, doc);
+      new Function('S', 'RES', '$', 'setRadio', 'document', 'DADO', 'MARCADO', extrai('renderEstudo') + '\nfunction txCondutaApp() { return ""; } function guiaAtivo() { return false; } function radio(n) { return DADO[n] || null; } function casoMarcado() { return MARCADO; }\nreturn renderEstudo();')(estado, res, $, (n, v) => { marcados[n] = v; }, doc, ex.dado || {}, ex.marcado === true);
       return { nos, marcados, desab };
     };
     let r1 = null, e1 = '';
@@ -887,6 +892,12 @@ try {
     chk('0.26c: com a leitura travada, o responsável lê "de quem fez o caso", não "sua leitura"', r3.marcados.antesCond === 'fixacao' && /quem fez o caso abriu o resultado\. Não muda\.$/.test(r3.nos.antesNota.textContent) && /^Leitura de quem fez o caso, antes da sugestão: fixação, certeza 3\.$/.test(r3.nos.antesResumo.textContent), r3.nos.antesNota.textContent + ' | ' + r3.nos.antesResumo.textContent);
     const r4 = roda({ estudo: { tempos: {}, antes: null }, estudoAlheio: false }, { on: true, token: 'x', ano: 'R2' });
     chk('0.26c: no caso do próprio residente, sem trava, os campos seguem abertos', r4.desab[0][1].every(n => n.disabled === false) && r4.nos.nivel.value === 'R2' && r4.nos.nivel.disabled === true, JSON.stringify(r4.desab[0][1]));
+    { const E5 = () => ({ estudo: { tempos: {}, antes: { conduta: 'fixacao', certeza: 3, hora: '2026-12-25T12:00:00.000Z' }, nivel: 'R2' }, estudoAlheio: false }), RR = { on: true, token: 'x', ano: 'R2' }, dado = { depCond: 'fixacao', depCert: '4' };
+      const dep = (r) => { const l = r.desab.filter(([s]) => /depCond|depCert/.test(s)); return l.length ? l.every(([, x]) => x.every(n => n.disabled === true)) : null; };
+      const a = dep(roda(E5(), RR, { dado, marcado: true })), b = dep(roda(E5(), RR, { dado, marcado: false })), c = dep(roda(E5(), RR, { dado: {}, marcado: true })), F5 = () => Object.assign(E5(), { depFechado: true });
+      const r5 = roda(F5(), RR, { dado, marcado: true }), r6 = roda(F5(), RR, { dado: {}, marcado: true });
+      chk('0.31: a conduta de depois só trava quando já está fechada no banco; o que acabou de ser tocado ainda pode ser corrigido', a === false && b === false && c === false && dep(r5) === true && r5.nos.depTrava.hidden === false && /não mudam mais/.test(r5.nos.depTrava.textContent), JSON.stringify([a, b, c, dep(r5), r5.nos.depTrava.textContent]));
+      chk('0.31: quem marcou o próprio resultado sem ter respondido não responde mais, e lê por quê', dep(r6) === true && /só vale respondida antes/.test(r6.nos.depTrava.textContent), r6.nos.depTrava.textContent); }
   }
   tem("if (S.estudoAlheio) return S.estudoBruto || null;", 'o responsável não muda o estudo do caso de outra pessoa');
   tem("if (mexeu) { clearTimeout(saveTimer); try { localStorage.removeItem('uprx-aberto'); } catch (x) {} try { loadSample(); } catch (x) {} }", 'caso que falha ao abrir não fica pela metade na tela');
@@ -920,14 +931,20 @@ try {
   tem("'data-pn': 'resultado', 'aria-expanded': 'false'", 'o botão Resultado diz se o formulário está aberto');
   tem("['', 'Ainda não sei']", 'o resultado pode voltar a branco');
   tem("Parte = segmento desviado mais de 1 cm ou 45° (Neer)", 'o resultado define parte');
-  tem("frSel('conduta', 'Conduta decidida no primeiro atendimento'", 'a conduta do resultado tem momento');
-  tem("var cs = (est && C.CONDUTAS_FEITAS.indexOf(est.condutaServico) >= 0) ? est.condutaServico : null", 'a conduta do caso preenche a do resultado');
+  tem("frSel('conduta', resp ? 'Conduta definitiva, na sua opinião de especialista' : 'Conduta decidida no primeiro atendimento'", 'a conduta do resultado tem momento, e a do responsável é a opinião definitiva (0.31)');
+  tem("resp && atual.conduta && atual.condutaDe !== 'especialista' ? null : atual.conduta || cs", 'a conduta do especialista não vem preenchida com a do primeiro atendimento (0.31)');
+  tem("cego = pode && !meu && !c.respostas_vistas_em", 'as respostas ficam fechadas até o responsável marcar a dele (0.31)');
+  tem("pnMarcaViu(c).then(function (ok) { if (ok) {", 'a comparação só abre depois de o servidor anotar que as respostas foram vistas (0.31)');
+  tem("abreResultado(row, b, pnMeu(c) ? c.desfecho : null, c.estudo", 'o formulário do responsável abre em branco quando só o residente marcou (0.31)');
+  tem("C.planilhaComparacao(PN.dados.residentes, casos)", 'o painel baixa a comparação residente, app e especialista (0.31)');
+  tem("exporta === true ? { id: id, exportar: true } : { id: id }", 'a cópia para o HD não conta como o responsável ter visto as respostas (0.31)');
+  tem("var cs = (!resp && est && C.CONDUTAS_FEITAS.indexOf(est.condutaServico) >= 0) ? est.condutaServico : null", 'a conduta do caso preenche a do resultado');
   tem("podeRes = !r.soAqui && travado && !doResp;", 'Resultado só depois da trava e sem a marca do responsável');
   tem("['dono', 'residente', 'anoNoCaso', 'estudo', 'desfecho', 'desfechoQuem', 'desfechoEm', 'desfechoTrocas']", 'a exportação leva o residente e o resultado');
-  tem("'Ver resultado' :", 'o botão do passo 4 cabe numa linha');
+  tem("p === 4 ? (volta2 ? 'Conferir com o app' : 'Ver resultado')", 'o botão do passo 4 cabe numa linha');
   tem("if (location.hash === '#treino' && !resAcesso()) go('treino');", '#treino não abre para o residente');
   tem("if (saveAgain) { saveAgain = false; soAquiAtualiza(); return saveNow(); }", 'a faixa "só neste aparelho" se atualiza também quando a gravação seguinte não acha mudança');
-  tem("trav ? el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'resultado'", 'no painel, o Resultado só aparece depois da leitura travada');
+  tem("pode ? el('button', { 'class': 'btn small toque', type: 'button', 'data-pn': 'resultado'", 'no painel, o Resultado só aparece depois da resposta do residente travada');
 }
 
 // B6. opções equivalentes fora do verde
@@ -968,27 +985,45 @@ try {
   chk('guia passo 1: continuar exige só o AP e a declaração (0.29: a posição do braço foi para o paciente, e só é pedida se houver medida)', /if \(!fotoReal\('ap'\)\)[\s\S]{0,260}if \(!\$\('semId'\)\.checked\)/.test(fn('guiaFalta')) && fn('guiaFalta').includes("if (rotNaTela() && !radio('rot'))"), '');
   chk('privacidade: a frase falsa saiu e o texto diz quando a imagem vai para o servidor (Cloudflare)', !html.includes('não é enviada') && html.includes('servidor do projeto (Cloudflare)') && fn('renderG1').includes('servidor do projeto (Cloudflare)'), '');
   chk('guia passo 2: o app lê sozinho todas as fotos ainda não lidas, depois da declaração, uma vez por foto', fn('renderGuia').includes('if (p === 2 || (p === 1 && algum && LT.sess && LT.sess.fora)) leTudoSePuder();') && fn('leTudoSePuder', 700).includes('!podeLerSemDeclarar()') && fn('leTudoSePuder', 700).includes('GUIA.iaTentada[v] !== S.im[v]') && fn('leTudo', 500).includes('!podeLerSemDeclarar()) return Promise.resolve();'), '');
-  chk('guia passo 2: sem a leitura automática o app diz por quê e a resposta é da pessoa (nada inventado)', fn('renderLeitura', 7000).includes('A leitura automática está desligada neste servidor: a resposta é sua.') && !ui.includes('Local da fratura não respondido.'), '');
+  chk('guia passo 2: sem a leitura automática o app diz por quê e a resposta é da pessoa (nada inventado)', fn('renderLeitura', 12000).includes('A leitura automática está desligada neste servidor: a resposta é sua.') && !ui.includes('Local da fratura não respondido.'), '');
   chk('guia passo 2: os pontos são opcionais ("Marcar os pontos do AP para medir (opcional)"), um por vez e sem os cantos', html.includes('id="gMarcar"') && ui.includes("' para medir (opcional)'") && !fn('faltaLeitura', 500).includes('S.pts') && fn('proxGuia', 300).includes("corKey(id) !== 'quadro'"), '');
   chk('guia passo 2: o código de acesso fica no próprio passo e o caso reabre no mesmo passo', html.includes('id="gCod"') && ui.includes("sessionStorage.setItem('uprx-guia-passo', String(GUIA.passo))"), '');
   chk('guia passo 1: tirar ou trocar a foto do perfil desmarca o perfil, e a trava de falta de perfil continua valendo', fn('esvaziaVista', 500).includes('$(G_CAIXA[v]).checked = !!S.im[v];') && C.evaluate({ m: {}, f: { partes: '2', lux: 'nao', headsplit: 'nao', fx_cc: true, fratura: 'sim', v_ap: true, v_y: false, v_ax: false }, c: { idade: 70 }, T: C.T }).estado === 'falta_luxacao', C.evaluate({ m: {}, f: { partes: '2', lux: 'nao', headsplit: 'nao', fx_cc: true, fratura: 'sim', v_ap: true, v_y: false, v_ax: false }, c: { idade: 70 }, T: C.T }).estado);
   chk('guia passo 3: luxação e head-split no passo, gravados nos campos originais (lux e hs)', html.includes('name="gLux"') && html.includes('name="gHs"') && ui.includes("espelhoRadio('gLux', 'lux'); espelhoRadio('gHs', 'hs');"), '');
   chk('0.28, guia passo 4: a cognição saiu de "Mais dados" e fica na tela, depois da comorbidade (sem ela a lista não tem papéis)', html.indexOf('name="comorb"') > 0 && html.indexOf('name="comorb"') < html.indexOf('name="cog"') && html.indexOf('name="cog"') < html.indexOf('id="gMais"') && html.includes('id="reservaNota"') && ui.includes("rv.faltam.join(', ')"), '');
-  chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 9900).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
+  chk('guia passo 5: onde está, Neer, conduta da literatura (opcoesConduta), alertas, detalhes recolhidos e "A decisão é sua."', html.includes('id="gOnde"') && html.includes('id="gNeer"') && fn('renderG5', 18000).includes('C.opcoesConduta(res)') && html.includes('id="gAlertas"') && html.includes('id="gDetalhes"') && html.includes('A decisão é sua.</p>'), '');
   chk('rótulo velho "Rascunho 0.9" saiu', !html.includes('Rascunho 0.9'), '');
   chk('caixa: falta da translação e varo não excluído aparecem como "Sem sugestão"; limítrofe como "Sugestão com ressalva"', (ui.match(/res\.estado === 'falta_translacao'/g) || []).length === 1 && ui.includes('/^(falta_|nao_bate|varo_nao|tc_antes|sem_|suspeita_)/') && ui.includes("'Sugestão com ressalva'"), '');
   chk('fila: a recusa do servidor sem a declaração é definitiva e tem texto', /definitivos: \[[^\]]*'sem_declaracao'/.test(html) && html.includes("sem_declaracao: 'o servidor só aceita o caso com a declaração") && C.filaErro('sem_declaracao').definitivo === true, JSON.stringify(C.filaErro('sem_declaracao')));
   chk('acessibilidade: botões do passo a passo com 44 px ou mais', /\.g-link\{[^}]*min-height:44px/.test(html) && /\.btn\.g-grande\{min-height:52px/.test(html), '');
   // 0.23: passo 2 refeito (pontos -> caixa do traço -> Neer), um só avanço na marcação manual, "Responder Neer" no resultado
-  chk('0.30 passo 2: a única resposta obrigatória é se há fratura, e "Não sei" vale; onde, partes e luxação são "se souber"', fn('faltaLeitura', 120).includes("return readF().fratura ? [] : ['se há fratura'];") && ['gfx_sim', 'gfx_nao', 'gfx_ns'].every(k => html.includes('id="' + k + '"')) && /Onde, se souber/.test(html) && /Partes de Neer, se souber/.test(html) && /Luxação glenoumeral, se souber/.test(html) && !html.includes('>Onde está a fratura? Marque todos os traços<'), '');
+  chk('0.30 passo 2: a única resposta obrigatória é se há fratura, e "Não sei" vale; 0.31: para o residente, onde e partes também pedem resposta, e nas duas "Não sei" vale', fn('faltaLeitura', 120).includes("return readF().fratura ? [] : ['se há fratura'];") && ['gfx_sim', 'gfx_nao', 'gfx_ns'].every(k => html.includes('id="' + k + '"')) && /Onde está o traço\?/.test(html) && /Quantas partes, pela classificação de Neer\?/.test(html) && /Há luxação\? \(se souber\)/.test(html) && html.includes('id="gfx_on"') && html.includes('id="gpt_x"')
+    && fn('faltaAntes', 600).includes("!iaCalada() || !(RES.on || !!RES.token) || f.fratura !== 'sim'") && fn('faltaAntes', 600).includes('!GUIA.semOnde') && fn('faltaAntes', 600).includes('!GUIA.semPartes') && !html.includes('>Onde está a fratura? Marque todos os traços<'), '');
   chk('0.30 passo 2: sem a resposta (ou a leitura do app para confirmar), o Continuar fica bloqueado', fn('guiaFalta', 2000).includes("if (!faltaLeitura().length || paraConfirmar()) return '';"), '');
+  /* 0.31: responder antes, comparar, decidir */
+  chk('0.31 passo 2: no passo a passo a leitura do app fica calada para todos até a resposta travar, e a trava não preenche mais o caso de quem respondeu', fn('iaCalada', 200).includes('GUIA.on)') && fn('travaPrevia', 1800).includes('preencheIA(C.iaL1Guardado(S.ia[v]), !pulou)') && !fn('travaPrevia', 1800).includes("setRadio('fxr', null)"), '');
+  chk('0.31 passo 2: a comparação mostra sempre a resposta travada, e nunca diz "certo", "errado" ou "correção"', fn('renderCompara', 3500).includes('C.comparaLeitura(P, L)') && !/certo|errad|corre[cç]/i.test(ui.slice(ui.indexOf('var CMP_ITEM = {'), ui.indexOf('function renderCompara('))), '');
+  chk('0.31 passo 2: a decisão é um toque só, com dois botões iguais, e só enquanto o caso ainda está com a resposta travada', html.includes('g-meio" type="button" id="gMantem"') && html.includes('g-meio" type="button" id="gAceita"') && fn('pendente', 300).includes('E.antes || E.escolha || S.estudoAlheio || IA.rodando') && fn('pendente', 300).includes('casoEhPrevia()'), '');
+  chk('0.31 passo 2: mudar para a do app só acrescenta região, e contra "fratura" o máximo é a dúvida', fn('alvoDoApp', 700).includes("L.fratura === 'nao' ? 'duvida' : 'sim'") && fn('alvoDoApp', 700).includes('semHs(P.tracos).concat('), '');
+  chk('0.31 passo 2: ver a leitura do app sem responder só existe sem conta e antes da primeira resposta', ui.includes("$('gPulaRow').hidden = !(p === 2 && !marca && cal && !ehRes && !S.sample && temLeitura() && !fxA") && ui.includes("if (!(RES.on || RES.token) && !readF().fratura) travaPrevia(true);"), '');
+  chk('0.31 estudo: a resposta de depois do app é gravada junto com a trava, e a conduta do app quando a lista aparece', fn('travaAntes', 5000).includes('S.estudo.depois = {') && ui.includes('leituraDepois: E.depois || undefined') && ui.includes('congelaEstrato(est); congelaConduta(res);') && html.includes('name="depCond"'), '');
+  { const ac = { sens: .906, espec: .7, cc: .681, tm: .44 }, L = (o) => Object.assign({ fratura: 'sim', tracos: [], partes: null, lux: null, headsplit: null, motor: 'aparelho', vistas: ['ap'] }, o), P = (o) => Object.assign({ fratura: 'sim', tracos: [], partes: null, luxacao: null, headSplit: null, vistas: ['ap'] }, o);
+    const nt = (p, l) => C.notasComparacao(C.comparaLeitura(p, l), p, l, ac).join(' ');
+    chk('0.31 notas: o app não viu e a pessoa viu: diz quanto ele deixa passar e que a fratura fica', /deixa passar 9 de cada 100/.test(nt(P({ tracos: ['cc'] }), L({ fratura: 'nao' }))) && /a fratura fica/.test(nt(P({ tracos: ['cc'] }), L({ fratura: 'nao' }))), nt(P({ tracos: ['cc'] }), L({ fratura: 'nao' })));
+    chk('0.31 notas: a pessoa não viu e o app viu: diz o alarme falso', /30 de cada 100 ombros sem fratura/.test(nt(P({ fratura: 'nao' }), L({ tracos: ['cc'] }))), nt(P({ fratura: 'nao' }), L({ tracos: ['cc'] })));
+    chk('0.31 notas: região que só a pessoa marcou: o silêncio do app não tira', /tuberosidade maior, e isso não quer dizer que não haja: ele deixa passar 56 de cada 100\. A sua resposta fica/.test(nt(P({ tracos: ['cc', 'tm'] }), L({ tracos: ['cc'] }))), nt(P({ tracos: ['cc', 'tm'] }), L({ tracos: ['cc'] })));
+    chk('0.31 notas: iguais não é confirmação', /^Igual não é confirmação/.test(nt(P({ tracos: ['cc'], partes: '2' }), L({ tracos: ['cc'] }))), nt(P({ tracos: ['cc'], partes: '2' }), L({ tracos: ['cc'] })));
+    const g = (l) => C.degrausDe(l.map(([id, papel, depende]) => ({ id, papel, depende }))).join(' | ');
+    chk('0.31 degraus: uma mais apoiada, alternativa, caso escolhido e evitar', g([['naoop', 'P'], ['fix', 'A'], ['reversa', 'D'], ['hemi', 'E']]) === 'Mais apoiada | Alternativa | Só em caso escolhido | Evitar', g([['naoop', 'P'], ['fix', 'A'], ['reversa', 'D'], ['hemi', 'E']]));
+    chk('0.31 degraus: duas alternativas sem padrão aparecem empatadas; sem P nem A nenhuma é a mais apoiada', g([['naoop', 'A'], ['reversa', 'A'], ['fix', 'D', true]]) === 'Mais apoiada, empatada | Mais apoiada, empatada | Depende de medir' && g([['naoop', 'D'], ['fix', 'E']]) === 'Só em caso escolhido | Evitar', g([['naoop', 'A'], ['reversa', 'A'], ['fix', 'D', true]]));
+    chk('0.31 literatura: a fixação do tubérculo no paciente frágil não é mais dita "evitada por consenso" (o Neer Circle só teve consenso na fratura-luxação de 4 partes)', !html.includes('evitada por consenso') && html.includes('só houve consenso na fratura-luxação de 4 partes'), ''); }
   chk('0.23 C8: no passo a passo, os cantos do filme (AP, perfil e axilar) saem da sequência de pontos', fn('nextPending', 600).includes("corKey(q) !== 'quadro'"), '');
-  chk('0.30 passo 2: "Concordo, continuar" só preenche o que está em branco, luxação e head-split só entram com esse toque, e "não vejo" exige todas as fotos lidas', fn('paraConfirmar', 1500).includes('if (!f.lux && L.lux) p.lux = L.lux;') && fn('paraConfirmar', 1500).includes('iaCalada()') && fn('paraConfirmar', 1500).includes("L.fratura === 'nao' && porLer().length") && ui.includes('var pc = paraConfirmar(); if (pc) poeLeitura(pc);') && (ui.match(/poeLeitura\(/g) || []).length === 6, (ui.match(/poeLeitura\(/g) || []).length);
-  chk('0.23 C9: no resultado, "Mudar a leitura" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && ui.includes("$('gNeerIr').addEventListener('click', function () { GUIA.voltaRes = true; guiaVai(2); });") && ui.includes('guiaVai(GUIA.voltaRes ? 5 : 4); return;') && ui.includes("'Voltar ao resultado'"), '');
+  chk('0.30 passo 2: "Concordo, continuar" só preenche o que está em branco, luxação e head-split só entram com esse toque, e "não vejo" exige todas as fotos lidas', fn('paraConfirmar', 1500).includes('if (!f.lux && L.lux) p.lux = L.lux;') && fn('paraConfirmar', 1500).includes('iaCalada()') && fn('paraConfirmar', 1500).includes("L.fratura === 'nao' && porLer().length") && ui.includes('var pc = paraConfirmar(); if (pc) poeLeitura(pc);') && (ui.match(/poeLeitura\(/g) || []).length === 7, (ui.match(/poeLeitura\(/g) || []).length);
+  chk('0.23 C9: no resultado, "Mudar a leitura" volta ao passo 2 e de lá direto ao resultado', html.includes('id="gNeerIr"') && ui.includes("$('gNeerIr').addEventListener('click', function () { GUIA.voltaRes = true; GUIA.muda = !!previaViva(); guiaVai(2); });") && ui.includes('guiaVai(GUIA.voltaRes || GUIA.depoisVai === 5 ? 5 : 4);') && ui.includes("'Voltar ao resultado'"), '');
   chk('0.29 residente: a leitura do app fica calada até a leitura dele travar, em qualquer tela: o app só guarda, sem pôr caixa, ponto, linha ou texto no caso',
     /!S\.estudo\.antes/.test(fn('iaCalada', 400)) && !fn('iaCalada', 260).split('\n')[0].includes('guiaAtivo') && /iaCalada\(\)/.test(fn('soGuardaIA', 500)) && fn('aplicaIA', 2500).includes('soGuardaIA()') && ui.includes('if (cal && Object.keys(S.ia).length) { revelaIA(); return true; }'), '');
-  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 11000).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 11000).includes("'Em ordem: a primeira"), '');
-  chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 9900).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 9900).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
+  chk('0.23 B6 (tela): a nota da lista vem de C.opcoesNota', fn('renderG5', 18000).includes('C.opcoesNota(res, ops, est)') && !fn('renderG5', 18000).includes("'Em ordem: a primeira"), '');
+  chk('0.23 D: alerta vascular e "Por que o alerta" dentro da caixa-resumo, antes das opções', fn('renderG5', 18000).includes("el('span', { 'class': 'g-vasc', text: res.vascular })") && fn('renderG5', 18000).includes("'Por que o alerta:'") && ui.includes("['vasc', 'Alerta vascular']"), '');
   chk('0.23 D: bandeiras vermelhas na tela do paciente (0.29), antes do resultado; sem o rótulo falso "Opcionais"', html.indexOf('id="gBandeiras"') > html.indexOf('id="gpPac"') && html.indexOf('id="gBandeiras"') < html.indexOf('id="p-resultado"') && !ui.includes("'Opcionais."), '');
   chk('caixas: uma cor por traço; no passo a passo, sem texto em cima da radiografia (0.29: o nome fica na legenda)', ui.includes("REGCORES = { cc: '#ff6b5e', tm: '#ffc857'") && fn('paintReg', 1100).includes("gu ? null : regNome(r.t)") && fn('legenda', 500).includes('regNome(r.t)') && fn('label', 300).includes('guiaAtivo() && !S.sample'), '');
 }
@@ -1238,7 +1273,7 @@ try {
       html.includes('.viewer canvas#cv.rola{touch-action:pan-y') && ui.includes("cv.classList.toggle('rola', on);") && ui.includes("if (gest.moved && !gest.rola) {"), '');
     chk('0.28 celular: campos de digitar com 16 px e alvos de 44 px', /@media \(pointer:coarse\),\(max-width:820px\)\{\s*input\[type="number"\],input\[type="text"\],input\[type="password"\],select,textarea\{font-size:16px\}/.test(html) && html.includes('.viewer-tools button{width:44px;height:44px}'), '');
     chk('0.28 resultado: "Guardar o caso" na barra fixa do passo 5; para o residente, o primeiro toque sem a certeza de depois leva até ela',
-      html.includes('id="gGuardar"') && ui.includes("$('gGuardar').hidden = p !== 5 || S.sample;") && ui.includes("if (falta && !GUIA.pediuDepois) {"), '');
+      html.includes('id="gGuardar"') && ui.includes("$('gGuardar').hidden = p !== 5 || S.sample;") && ui.includes("if (faltaDepois() && !GUIA.pediuDepois) {"), '');
     chk('0.28 sem rede: com a rede de volta e a sessão conferida, o envio acontece sozinho numa pausa, no máximo uma vez a cada 10 minutos',
       ui.includes("if (r && r.ok === true) { RES.volta = true; voltaAuto(); }") && ui.includes("if (Date.now() - ult < 600000) return;") && ui.includes("Date.now() - ULTIMO_GESTO < 8000"), '');
     chk('0.28: "Novo caso" no meio de um caso pergunta antes', ui.includes("pergunta('Começar um caso novo?'"), '');
@@ -1246,13 +1281,13 @@ try {
       ui.includes("if (!S.sample && S.im.ap && S.estudo && S.estudo.antes && !(S.fila && typeof S.fila.dono === 'string' && S.fila.dono)) {"), '');
     chk('0.28 responsável: entrada na primeira tela, com o código escondido, e o app reabre no painel',
       html.includes('id="respAbrir"') && /<input type="password" id="respCod"/.test(html) && ui.includes("sessionStorage.setItem('uprx-abre-painel', '1')") && ui.includes("sessionStorage.getItem('uprx-abre-painel')"), '');
-    chk('0.28 painel: a linha do caso mostra o estrato visto e o head-split confirmado', ui.includes("function txEstrato(x) {") && ui.includes("txEstrato(e.estrato) ? el('small', { text: txEstrato(e.estrato) }) : null,") && ui.includes("(d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '')"), '');
+    chk('0.28 painel: a linha do caso mostra o estrato visto e o head-split confirmado', ui.includes("function txEstrato(x, cA) {") && ui.includes("txEstrato(e.estrato, e.condutaApp) ? el('small', { text: txEstrato(e.estrato, e.condutaApp) }) : null,") && ui.includes("(d.headSplit ? ', ' + TX_HS_RES[d.headSplit] : '')"), '');
     chk('0.28 iPhone: regravar o mesmo rótulo num botão não troca o nó de texto (o primeiro toque depois de digitar não se perde)',
       ui.includes("Object.defineProperty(n, 'textContent', { configurable: true, get: function () { return d.get.call(n); }, set: function (v) { v = v == null ? '' : String(v); if (d.get.call(n) !== v) d.set.call(n, v); } });"), '');
     chk('0.28 responsável: a abertura direta no painel acontece na partida do app, depois de o modo estar definido', /refresh\(\); histPoe\('acerta'\);[^\n]*\n\s*try \{[^\n]*\n\s*if \(sessionStorage\.getItem\('uprx-abre-painel'\)\)/.test(ui), '');
     chk('0.28 passo do paciente: a barra nomeia os dados que dão o papel de cada opção antes de pedir a conduta, e avisa sem travar',
-      ui.includes("return (fr ? 'Responda ' + fr + ' (dão o papel de cada opção). Depois marque' : 'Marque') + ' a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';") &&
-      ui.includes("if (!falta && p === 4 && !S.sample && !semFratura()) { nota = reservaCurta(); if (nota) nota = 'Sem ' + nota + ', a lista sai sem o papel de cada opção."), '');
+      ui.includes("return (fr ? 'Responda ' + fr + ' (dão a ordem das opções). Depois marque' : 'Marque') + ' a sua conduta e a sua certeza, no fim desta tela, antes de ver o resultado.';") &&
+      ui.includes("if (!falta && p === 4 && !S.sample && !semFratura()) { nota = reservaCurta(); if (nota) nota = 'Sem ' + nota + ', a lista sai sem a ordem de apoio."), '');
     chk('0.28 trocar a foto no passo a passo: o aviso não promete um botão que não está na tela', !ui.includes('O botão Desfazer traz a anterior de volta'), '');
     chk('0.28 responsável: faixa no alto diz que o aparelho está como responsável, com Painel e Sair',
       /<section class="res-bar" id="respBar"[^>]*hidden>/.test(html) && html.includes('id="respPainel">Painel</button>') && html.includes('id="respSair">Sair</button>') &&
@@ -1353,7 +1388,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.30'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.31'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: o motor do leitor não passa pelo cache do app (o navegador e o app guardam o deles), e o modelo é rota /api/', /onnxruntime-web/.test(src) && !/wasm|modelo\//i.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'sem respondWith');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -1598,9 +1633,9 @@ async function testaSw() {
     const a = roda({ nsa: 130, translPct: 80, pfAng: 20, pfTranslPct: 20, dti: 1.6, calcarMm: 12, hingeMm: 1 }, { partes: '2', fx_cc: true }, { idade: 45, demanda: 'alta' });
     const oa = a.e.opcoes, t = (o) => o.linhas.map(l => l.texto).join(' ');
     chk('0.27 estrato (19a): 45 anos, 2 partes, translação de 80% -> "Jovem desviada", fixação e não operatório como ALTERNATIVA, sem artroplastia',
-      a.r.title === 'Discutir cirurgia com ombrista' && a.e.nome === 'Jovem desviada · 2 partes' && a.e.intro.includes('Abaixo de 60 anos não há ensaio randomizado') && pap(a.e) === 'fix:A naoop:A'
+      a.r.title === 'Discutir cirurgia com ombrista' && a.e.nome === 'Jovem desviada · 2 partes' && a.e.intro.includes('Abaixo de 60 anos nenhum ensaio decide') && pap(a.e) === 'fix:A naoop:A'
       && oa[0].nome === 'Redução e fixação (placa ou haste)' && oa[0].papelNome === 'ALTERNATIVA' && t(oa[0]).includes('98% operariam') && oa[0].linhas[0].ev === 'Consenso' && oa[0].linhas[0].fontes[0].n === 'Neer Circle 2025'
-      && !oa[0].detalhes.some(l => /abaixo de 50 anos/i.test(l.texto)) && a.e.nota.includes('equivalentes'), a.r.title + ' | ' + a.e.nome + ' | ' + pap(a.e) + ' | ' + t(oa[0]));
+      && !oa[0].detalhes.some(l => /abaixo de 50 anos/i.test(l.texto)) && a.e.nota.includes('empatadas'), a.r.title + ' | ' + a.e.nome + ' | ' + pap(a.e) + ' | ' + t(oa[0]));
     const sa = C.sgaLinha(a.r, C.sga2019(a.ctx.m, a.ctx.f, a.ctx.c, C.T), a.e);
     chk('0.27 estrato (19a): St. Gallen na mesma direção -> sem frase de divergência', /placa bloqueada/.test(sa.linha) && sa.frase === '', sa.linha + ' || ' + sa.frase);
 
@@ -1617,7 +1652,7 @@ async function testaSw() {
     const c = roda(mc, { partes: '4', fx_cc: true, fx_tm: true, fx_tme: true }, { idade: 84, demanda: 'baixa', indep: 'dependente', comorb: 'sim' }), oc = c.e.opcoes;
     chk('0.27 estrato (19c): 84 anos, 4 partes, dependente com comorbidade grave -> fragilidade: não operatório primeiro, reversa DISCUTIR com o "Pesa contra" à vista',
       c.r.title === 'Decisão compartilhada: não operatório ou artroplastia reversa' && c.e.nome === '60+ baixa reserva · fragilidade · 4 partes' && pap(c.e) === 'naoop:A reversa:D placa:E hemi:E'
-      && oc[0].linhas[0].texto === 'Pesa a favor: dependência ou comorbidade grave.' && oc[1].linhas[0].texto.indexOf('Pesa contra: dependência ou comorbidade grave') === 0 && oc[1].linhas[0].fontes[0].n.includes('Lopiz 2026')
+      && oc[0].linhas[0].texto === 'Pesa a favor: dependência ou comorbidade grave. Os autores do Delphi favorecem o não operatório, sem consenso formal.' && oc[0].linhas[0].ev === 'Opinião de especialistas' && oc[1].linhas[0].texto.indexOf('Pesa contra: dependência ou comorbidade grave') === 0 && oc[1].linhas[0].fontes[0].n.includes('Lopiz 2026')
       && oc[1].linhas.length === 3 && oc[1].detalhes.length > 3 && oc[1].detalhes.some(l => /80 anos/.test(l.texto)) && c.e.atencao.some(x => /mortalidade em 1 ano/.test(x) && /não calcula nem mostra/.test(x)) && c.e.calculadora && c.e.calculadora.pmid === '41564299' && a.e.calculadora === null,
       c.e.nome + ' | ' + pap(c.e) + ' | ' + oc[0].linhas[0].texto + ' | ' + oc[1].linhas.map(l => l.texto.slice(0, 50)).join(' / '));
     const c100 = roda(Object.assign({}, mc, { nsa: 100 }), { partes: '4', fx_cc: true, fx_tm: true, fx_tme: true }, { idade: 84, demanda: 'baixa', indep: 'dependente', comorb: 'sim' });
@@ -1653,7 +1688,7 @@ async function testaSw() {
     const pl = C.planilhaResidentes([{ id: 3, nome: 'Bruno', ano: 'R1' }], [caso, { id: 'k2', residente_id: 3, criado: '2026-12-24T10:00:00Z', estudo: { antes: { partes: '2', luxacao: 'nao', conduta: 'nao_operatorio' } } }]).split('\r\n');
     const cab = pl[0].replace(/^\uFEFF/, '').split(';'), l1 = pl[1].split(';'), l2 = pl[2].split(';'), col = (l, k) => l[cab.indexOf(k)];
     const NOVAS29 = ['antes_fratura', 'antes_tracos', 'ia_oculta', 'fratura_final', 'ia_vistas', 'ia_fratura', 'ia_tracos', 'ia_partes', 'ia_luxacao', 'ia_headsplit', 'resultado_fratura', 'acerto_fratura', 'ia_motor', 'ia_nota', 'leitura_hora', 'conduta_apos_leitura', 'leitura_vistas', 'sem_traco_colo', 'fise'];
-    chk('0.27 estrato (20): a planilha ganha as 12 colunas novas, seguidas das 10 da 0.29 e das 9 da 0.30, no fim', cab.slice(-31).join() === NOVAS.concat(NOVAS29).join() && C.PLANILHA_COLUNAS.slice(-31).join() === NOVAS.concat(NOVAS29).join() && l1.length === cab.length && l2.length === cab.length, cab.slice(-26).join());
+    chk('0.27 estrato (20): a planilha ganha as 12 colunas novas, seguidas das 10 da 0.29, das 9 da 0.30 e das 44 da 0.31, no fim', cab.slice(-75, -44).join() === NOVAS.concat(NOVAS29).join() && cab.slice(-44)[0] === 'resultado_tracos' && C.PLANILHA_COLUNAS.slice(-75, -44).join() === NOVAS.concat(NOVAS29).join() && l1.length === cab.length && l2.length === cab.length, cab.slice(-44).join());
     chk('0.27 estrato (20): a linha do caso leva o estrato, a versão, os papéis mostrados, o papel da conduta de antes e da feita, a discordância, a TC e o head-split do resultado',
       col(l1, 'estrato') === 'complexa' && col(l1, 'estrato_versao') === 'E1' && col(l1, 'estrato_risco_completo') === 'sim' && col(l1, 'marcas_estrato') === 'alerta' && col(l1, 'opcoes_estrato') === comp.opcoes.replace(/;/g, ' ')
       && col(l1, 'papel_conduta_antes') === 'evitar' && col(l1, 'papel_conduta_servico') === 'alternativa' && col(l1, 'discordo_estrato') === 'sim' && col(l1, 'discordo_motivo') === 'reserva' && col(l1, 'tc_status') === 'sem_headsplit' && col(l1, 'resultado_headsplit') === 'nao',
@@ -1665,7 +1700,7 @@ async function testaSw() {
   chk('0.27 estrato (tela): o bloco do estrato está nas duas telas de resultado, com TC e "reduzida no PS" no formulário e no passo a passo',
     html.includes('id="gEstrato"') && html.includes('id="fEstrato"') && html.includes('id="tcBox"') && html.includes('id="gTcBox"') && html.includes('id="redBox"') && html.includes('id="gRedBox"')
     && html.includes("espelhoRadio('gTc', 'tc'); espelhoRadio('gRed', 'redps');") && html.includes("f.tc = tcVisivel(f) ? radio('tc') : null; f.reduzidaPS = redVisivel(f) ? radio('redps') : null;")
-    && html.includes('var ops = temEst ? [] : C.opcoesConduta(res)') && html.includes("if (duplaFecha() || estudoTick()) { refresh(); } else { if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); if (S.res)") && html.includes('    congelaEstrato(est);') && html.includes("frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?'"), '');
+    && html.includes('var ops = temEst ? [] : C.opcoesConduta(res)') && html.includes("if (duplaFecha() || estudoTick()) { refresh(); } else { if (congelaEstrato()) poeEstrato($('fEstrato'), S.est); if (S.res) congelaConduta(S.res);") && html.includes('    congelaEstrato(est);') && html.includes("frSeg('headSplit', 'Head-split confirmado, na TC ou na cirurgia?'"), '');
 }
 
 // --- 0.29: leitura automática de todas as fotos, proposta sem medidas, "Não vejo fratura" e fluxo de quatro telas
@@ -1767,7 +1802,8 @@ async function testaSw() {
       for (let j = 0; j < 40 && !furo; j++) {
         const mm = Object.assign({}, m); fal.forEach((k) => { mm[k] = V[k][r(V[k].length)]; }); if (mm.translPct && !mm.translDir) mm.translDir = r(2) ? 'medial' : 'lateral';
         const z = cx(f, c, mm); if (!z.e || z.e.semPapeis || z.e.osso !== q.e.osso) continue;
-        const mau = z.e.opcoes.find((o) => es.includes(o.id) && o.papel !== 'E'); if (mau) furo = { f, c, m, mm, op: mau.id, papel: mau.papel };
+        const comExc = (id) => /^Exceção: lesão arterial/.test(((q.e.opcoes.find((o) => o.id === id) || {}).detalhes || []).map((l) => l.texto).filter((t) => /^Exceção/.test(t))[0] || '');   /* 0.31: no idoso frágil a exceção arterial está escrita na opção */
+        const mau = z.e.opcoes.find((o) => es.includes(o.id) && o.papel !== 'E' && !comExc(o.id)); if (mau) furo = { f, c, m, mm, op: mau.id, papel: mau.papel };
       }
     }
     chk('0.29 EVITAR sem todas as medidas: em casos sorteados, completar o que falta nunca muda o papel; e a frase do que falta nunca sai vazia', nE > 100 && !furo && !vazio, nE + ' casos com EVITAR ' + JSON.stringify(furo) + ' vazios ' + vazio);
@@ -1805,7 +1841,7 @@ async function testaSw() {
     chk('0.29 leitura que chega depois de a pessoa responder: entram pontos e caixas, nunca impacção, cominuição, partes ou local', ui.includes("if (soLado && k !== 'lado') return;") && ui.includes('pr = preencheIA(l1, soMarca);') && ui.includes('soMarca = leituraConfirmada()'), '');
     chk('0.29 guardar: a barra acompanha o envio até o banco responder', ui.includes("if (m ? (!/Enviando/.test(m) || n > 720) : n > 40) clearInterval(t);"), '');
     chk('0.29 foto que a pessoa ainda não abriu é avisada na barra, antes de confirmar', ui.includes('GUIA.vistas[S.cur] = S.im[S.cur]') && ui.includes("'Você ainda não abriu ' + nv2"), '');
-    chk('0.29 tela: o que a barra do passo a passo lê já existe na partida do app', /var GUIA = \{[^\n]*vistas: \{\}, confVistas: \{\}, chegou: false, guardado: false, muda: false, mais: false, semPartes: false, naoSabia: false \};/.test(ui), '');
+    chk('0.29 tela: o que a barra do passo a passo lê já existe na partida do app', /var GUIA = \{[^\n]*vistas: \{\}, confVistas: \{\}, chegou: false, guardado: false, muda: false, mais: false, semPartes: false, semOnde: false, depoisVai: 0, naoSabia: false \};/.test(ui), '');
     chk('0.29 imagem limpa: fora da marcação, trocar de incidência não escolhe ponto nem mostra o modelo por cima da radiografia', ui.includes("S.active = (S.sample || !I() || guiaSemPonto()) ? null : nextPending(null, v);") && ui.includes('S.active = guiaSemPonto() ? null : nextPending(null, S.cur);'), '');
     chk('0.29 marcar pontos: o Desfazer não passa do começo da marcação', ui.includes("S.hist = []; GUIA.minha = null; refresh(); histPoe('poe');"), '');
     chk('0.29 residente: a exportação antes da leitura travada omite a leitura do app, nos dados e no resumo do estudo', ui.includes('leituraDoAppOmitida: true') && ui.includes("if (omite && c.estudo && typeof c.estudo === 'object' && c.estudo.ia) c.estudo = Object.assign({}, c.estudo, { ia: null });"), '');
@@ -1833,13 +1869,13 @@ async function testaSw() {
   chk('0.30 leitor: vê fratura sem região certa -> mostra a caixa mais provável sem dizer a região', semR.fratura === 'sim' && semR.tracos.length === 1 && semR.tracos[0].conf >= 0.3 && semR.tracos[0].conf < 0.5, JSON.stringify(semR.tracos));
   chk('0.30 leitor: partes de Neer e luxação não são inventadas (partes só com o corte medido; luxação nunca)', sim.partes === null && sim.lux === null && le([0.9, 0.8, 0.1, 0, 0], null, Object.assign({}, info, { cortes: Object.assign({}, info.cortes, { partes: true }) })).partes === '2', '');
   const pl = C.previaLimpa({ fratura: 'duvida', tracos: ['cc', 'zz'], partes: '9', luxacao: 'nao_avaliavel', headSplit: 'x', hora: 'ontem', extra: 1 });
-  chk('0.30 estudo: a resposta travada antes da leitura do app guarda só valores conhecidos', JSON.stringify(pl) === '{"fratura":"duvida","tracos":["cc"],"partes":null,"luxacao":"nao_avaliavel","headSplit":null,"partesNaoSabe":false,"vistas":[],"hora":null}' && C.previaLimpa('x') === null, JSON.stringify(pl));
+  chk('0.30 estudo: a resposta travada antes da leitura do app guarda só valores conhecidos', JSON.stringify(pl) === '{"fratura":"duvida","tracos":["cc"],"partes":null,"luxacao":"nao_avaliavel","headSplit":null,"partesNaoSabe":false,"ondeNaoSabe":false,"pulou":false,"vistas":[],"hora":null}' && C.previaLimpa('x') === null, JSON.stringify(pl));
   /* 0.30: contas do estudo com a pergunta "há fratura?" */
   const ac = (antes, des) => C.acertoCaso({ antes }, Object.assign({ fonte: 'tc' }, des));
   chk('0.30 estudo: resultado "havia fratura" sem as partes já conta o acerto de "há fratura?"', ac({ fratura: 'sim', versao: '0.30' }, { fratura: 'sim' }).fratura === true && ac({ fratura: 'nao', versao: '0.30' }, { fratura: 'sim' }).fratura === false && ac({ fratura: 'sim', versao: '0.30' }, { fratura: 'nao' }).fratura === false, '');
   chk('0.30 estudo: caso de antes da 0.29 vale pelas partes respondidas; sem elas, fica fora da conta (a pergunta não existia)', ac({ partes: '3', versao: '0.27' }, { partes: '3' }).fratura === true && ac({ partes: null, versao: '0.27' }, { partes: '3' }).fratura === null && ac({ versao: '0.30' }, { partes: '3' }).fratura === 'em_branco', '');
   chk('0.30 estudo: "não sei" nas partes não é resposta em branco, e não soma na conduta', ac({ fratura: 'sim', partesNaoSabe: true, versao: '0.30' }, { partes: '3' }).partes === 'nao_sabia' && ac({ fratura: 'sim', versao: '0.30' }, { partes: '3' }).partes === 'em_branco'
-    && (() => { const r = C.resumoAcertos([{ estudo: { antes: { fratura: 'sim', partesNaoSabe: true, versao: '0.30' } }, desfecho: { partes: '3', fonte: 'tc' } }]); return r.partes.naoSabia === 1 && r.conduta.naoSabia === 0 && C.textoAcertos(r).some((l) => /Partes de Neer: certas em 0 de 0; "não sei": 1/.test(l)); })(), '');
+    && (() => { const r = C.resumoAcertos([{ estudo: { antes: { fratura: 'sim', partesNaoSabe: true, versao: '0.30' } }, desfecho: { partes: '3', fonte: 'tc' } }]); return r.partes.naoSabia === 1 && r.conduta.naoSabia === 0 && C.textoAcertos(r).some((l) => /Partes de Neer: certas em 0 de 1; "não sei": 1/.test(l)); })(), '');
   const ePre = C.estudoCompacto({ achados: { fratura: 'sim', lux: 'nao_avaliavel' }, estudo: { luxPadrao: true, leituraPrevia: { fratura: 'sim', tracos: ['cc'], vistas: ['pf', 'ap', 'zz'], hora: '2026-12-24T12:00:00.000Z' } } });
   chk('0.30 estudo: a resposta travada vai para a coluna do servidor, com as incidências que ela viu; a luxação que o app preencheu sozinho não vira resposta', ePre.antes === null && ePre.previa.fratura === 'sim' && ePre.previa.vistas.join() === 'ap,pf' && ePre.luxacao === null, JSON.stringify(ePre.previa));
   const lp = C.planilhaResidentes([{ id: 1, nome: 'R' }], [{ id: 'k1', residente_id: 1, estudo: C.estudoCompacto({ estudo: { leituraPrevia: { fratura: 'sim', vistas: ['ap'], hora: '2026-12-24T12:00:00.000Z' }, leituraAntes: { fratura: 'sim', conduta: 'fixacao', condutaAposLeitura: true, horaLeitura: '2026-12-24T12:00:00.000Z', versao: '0.30' } } }) }]).split('\r\n');
@@ -1889,7 +1925,14 @@ async function testaSw() {
       var r = R({ lux: 'anterior', fx_tm: true, semColo: q }).r;
       chk('0.30 clínica 1: luxação com só a tuberosidade maior e colo não respondido (' + q + ') -> não reduzir no PS, TC antes, e diz o que falta', r.fired.includes('R02') && !r.fired.includes('R02b') && (q ? /não se sabe se há traço no colo/ : /falta responder se há traço no colo/).test(r.lead) && /não reduza no PS/.test(r.lead) && !/é aceitável/.test(r.lead), r.fired.join() + ' | ' + r.lead.slice(0, 200));
     });
-    chk('0.30 clínica 1: com "procurei, não há", a redução no PS volta a ser aceitável', R({ lux: 'posterior', fx_tm: true, semColo: 'sim' }).r.fired.includes('R02b'), '');
+    chk('0.30 clínica 1: com "procurei, não há", a redução no PS volta a ser aceitável', R({ lux: 'anterior', fx_tm: true, semColo: 'sim' }).r.fired.includes('R02b'), '');
+    { const po = R({ lux: 'posterior', fx_tm: true, semColo: 'sim' }).r, so = R({ lux: 'anterior', fx_tm: true, semColo: 'sim', v_y: false, v_ax: false }).r;
+      chk('0.31 clínica: luxação posterior com fratura da tuberosidade: não reduzir no PS sem o ortopedista, e a série de redução só aparece para dizer que não responde', po.fired.includes('R02f') && !po.fired.includes('R02b') && /não informa/.test(po.lead) && /não reduza no PS/.test(po.lead), po.fired.join() + ' | ' + po.lead.slice(0, 160));
+      const sp = R({ lux: 'anterior', fx_tm: true, semColo: 'sim', v_ap: false, v_y: true }).r, s0 = R({ lux: 'anterior', fx_tm: true, semColo: 'sim', v_ap: false, v_y: false }).r;
+      chk('0.31 clínica: uma incidência só, qualquer que seja, não libera a redução', sp.fired.includes('R02g') && !sp.fired.includes('R02b') && /uma incidência só/.test(sp.lead) && s0.fired.includes('R02g') && !/vista só no AP/.test(s0.lead), sp.lead.slice(0, 160));
+      const L = (f) => av(Object.assign({ fratura: 'nao', v_ap: true, rot: 'neutra' }, f), { idade: 45 }, {}).r, n1 = L({ lux: 'anterior' }), n2 = L({ lux: 'posterior', v_y: true }), n3 = L({ lux: 'anterior', v_y: true });
+      chk('0.31 clínica: luxação sem fratura vista: só com o AP pede a segunda incidência; a posterior não se reduz no PS sem o ortopedista', n1.fired.includes('R02c') && /Falta a segunda incidência/.test(n1.lead) && /sem o ortopedista/.test(n2.lead) && !/segunda incidência/.test(n2.lead) && !/segunda incidência|sem o ortopedista/.test(n3.lead), [n1.lead, n2.lead].join(' | ').slice(0, 300));
+      chk('0.31 clínica: só com o AP não se libera a redução: falta a segunda incidência', so.fired.includes('R02g') && !so.fired.includes('R02b') && /segunda incidência/.test(so.title + so.lead), so.fired.join() + ' | ' + so.title); }
     chk('0.30 clínica 1: "procurei, não há" não vale contra traço no colo marcado', !R({ lux: 'anterior', fx_tm: true, fx_cc: true, semColo: 'sim' }).r.fired.includes('R02b'), '');
 
     var u = function (f, motor, tr) { return { motor: motor || 'aparelho', fratura: f, nota: f === 'nao' ? 0.02 : 0.9, regioes: (tr || []).map(function (t) { return { traco: t, x1: 1, y1: 1, x2: 9, y2: 9, confianca: 0.8 }; }) }; };
@@ -1944,8 +1987,121 @@ async function testaSw() {
   })();
 }
 
+/* ---------- 0.31: o residente responde, o app mostra a dele, ele mantém ou muda, e o especialista fecha ---------- */
+{
+  const h = '2026-12-25T10:00:00.000Z', P = (o) => Object.assign({ fratura: 'sim', tracos: ['cc'], partes: '2', luxacao: null, vistas: ['ap'], hora: h }, o), A = (o) => Object.assign({ vistas: ['ap'], fratura: 'sim', tracos: ['cc'], partes: null, luxacao: null, headSplit: null, motor: 'aparelho', nota: 0.9 }, o);
+  const cmp = (p, a) => C.comparaLeitura(P(p), A(a)), it = (c, id) => (c.itens.find(x => x.id === id) || {}), txt = (c) => c.itens.map(x => x.id + ':' + x.selo).join(' ') + (c.pede ? ' PEDE' : '');
+  const D = (o) => Object.assign({ fratura: 'sim', tracos: ['cc'], partes: '2', luxacao: null, viu: true, hora: h }, o);
+  [
+    ['tudo igual', {}, {}, 'fratura:igual onde:igual partes:app_nao_le'],
+    ['a pessoa vê a tuberosidade e o app não: o silêncio dele não pede decisão', { tracos: ['cc', 'tm'], partes: '3' }, {}, 'fratura:igual onde:app_nao_viu partes:app_nao_le'],
+    ['o app aponta região que a pessoa não marcou: pede decisão', {}, { tracos: ['cc', 'tm'] }, 'fratura:igual onde:diferente partes:app_nao_le PEDE'],
+    ['a pessoa marca a tuberosidade menor, que o app não lê: não é diferença', { tracos: ['cc', 'tme'], partes: '3' }, {}, 'fratura:igual onde:igual_no_que_le partes:app_nao_le'],
+    ['não sabia, e o app não viu: a dúvida fica, sem nada a aceitar', { fratura: 'duvida', tracos: [], partes: null }, { fratura: 'nao', tracos: [] }, 'fratura:nao_sabia'],
+    ['o app conta outras partes: pede decisão', {}, { motor: 'servidor', partes: '3' }, 'fratura:igual onde:igual partes:diferente PEDE'],
+    ['a pessoa não via fratura, e a IA conta as partes: a linha das partes aparece', { fratura: 'nao', tracos: [], partes: null }, { motor: 'servidor', partes: '2' }, 'fratura:diferente onde:diferente partes:diferente PEDE'],
+    ['a pessoa vê fratura e o app não', {}, { fratura: 'nao', tracos: [] }, 'fratura:diferente onde:app_nao_viu partes:app_nao_le PEDE'],
+    ['a pessoa não vê e o app vê', { fratura: 'nao', tracos: [], partes: null }, {}, 'fratura:diferente onde:diferente PEDE'],
+    ['as duas sem fratura', { fratura: 'nao', tracos: [], partes: null }, { fratura: 'nao', tracos: [] }, 'fratura:igual'],
+    ['não sabia', { fratura: 'duvida', tracos: [], partes: null }, {}, 'fratura:nao_sabia onde:nao_sabia PEDE'],
+    ['suspeita do app contra "sim" não é diferença', {}, { fratura: 'duvida', tracos: [] }, 'fratura:app_duvida onde:app_nao_viu partes:app_nao_le'],
+    ['três partes só com o colo: a conta não bate, e isso é da regra, não do app', { partes: '3' }, {}, 'fratura:igual onde:igual partes:nao_bate'],
+    ['onde "não sei"', { tracos: [], ondeNaoSabe: true, partes: null, partesNaoSabe: true }, {}, 'fratura:igual onde:nao_sabia partes:app_nao_le PEDE'],
+  ].forEach(q => { const c = cmp(q[1], q[2]), g = txt(c); chk('0.31 comparação: ' + q[0], g === q[3], g); });
+  chk('0.31 comparação: sem a resposta de antes ou sem a leitura do app não há o que comparar', C.comparaLeitura(null, A()) === null && C.comparaLeitura(P(), null) === null && C.comparaLeitura(P(), A({ fratura: null })) === null, '');
+  const dec = (p, a, d) => C.decisaoLeitura(P(p), A(a), D(d));
+  [
+    ['nada a decidir', {}, {}, {}, 'nada_a_decidir'],
+    ['manteve', {}, { tracos: ['cc', 'tm'] }, { escolha: 'mantem' }, 'manteve'],
+    ['não tocou em nada', {}, { tracos: ['cc', 'tm'] }, {}, 'sem_decisao'],
+    ['mudou para a do app (soma a região)', {}, { tracos: ['cc', 'tm'] }, { tracos: ['cc', 'tm'], escolha: 'muda' }, 'mudou_para_app'],
+    ['mudou para outra coisa', {}, { tracos: ['cc', 'tm'] }, { tracos: ['ca'] }, 'mudou_outra'],
+    ['o app não viu e a pessoa ficou em dúvida', {}, { fratura: 'nao', tracos: [] }, { fratura: 'duvida', tracos: [], partes: null }, 'ficou_em_duvida'],
+    ['pulou a própria leitura', { fratura: null, tracos: [], partes: null, pulou: true }, {}, {}, 'sem_resposta_antes'],
+    ['a leitura do app não chegou antes do resultado', {}, { tracos: ['cc', 'tm'] }, { viu: false }, 'sem_leitura'],
+  ].forEach(q => { const g = dec(q[1], q[2], q[3]); chk('0.31 decisão: ' + q[0], g === q[4], g); });
+  /* o efeito do app */
+  const ef = C.efeitoDe;
+   chk('0.31 efeito: só é do app quando ele respondeu e a pessoa foi na direção dele', ef(false, true, 'nao_le') === 'acertou_sozinho' && ef(true, false, 'nao_le') === 'errou_sozinho' && ef('nao_sabia', false, true, false) === 'errou_sozinho' && ef(false, true, false, false) === 'acertou_sozinho' && ef(false, 'nao_sabia', false, true) === 'errado_para_duvida' && ef(true, 'nao_sabia', false, true) === 'certo_para_duvida' && ef(true, 'nao_sabia', 'nao_le') === 'duvidou_sozinho', '');
+  chk('0.31 efeito: errado para certo ajudou; certo para errado atrapalhou; não sabia e errou com o app errado foi induzido', ef(false, true, true) === 'ajudou' && ef('nao_sabia', true, true) === 'ajudou' && ef(true, false, false) === 'atrapalhou' && ef('nao_sabia', false, false) === 'induziu_ao_erro' && ef(true, true, false) === 'certo_antes_e_depois' && ef(false, false, false) === 'errado_antes_e_depois' && ef('em_branco', true, true) === null && ef(true, null, true) === null && ef('parcial', true, true) === 'ajudou' && ef(true, 'parcial', false) === 'atrapalhou', '');
+  const est = (p, a, d, extra) => Object.assign({ antes: Object.assign({}, P(p), { conduta: 'fixacao', certeza: 3, iaOculta: true, iaUsada: false, versao: '0.31', hora: h, horaLeitura: h }), previa: P(p), ia: A(a), depois: D(d), condutaApp: { base: 'lista', topo: ['nao_operatorio', 'reversa'], ordem: 'naoop:A;reversa:A;placa:D;hemi:E', hora: h }, condutaDepois: { conduta: 'reversa', hora: h } }, extra || {});
+  const des = { fratura: 'sim', tracos: ['cc', 'tm'], partes: '3', luxacao: 'nao', conduta: 'reversa', condutaDe: 'especialista', fonte: 'tc' };
+  const k = C.comparaCaso(est({}, { tracos: ['cc', 'tm'] }, { tracos: ['cc', 'tm'], partes: '3', escolha: 'muda' }), des);
+  chk('0.31 caso: o app somou a tuberosidade e o residente acertou; o tratamento também mudou para o do app e bateu com o do especialista', k.efeito === 'ajudou' && k.itens.onde.efeito === 'ajudou' && k.itens.onde.acertoAntes === 'parcial' && k.itens.onde.acertoApp === true && k.itens.partes.efeito === 'acertou_sozinho' && k.itens.partes.acertoApp === 'nao_le' && k.itens.conduta.concorda === 'diferente' && k.itens.conduta.acertoAntes === false && k.itens.conduta.acertoApp === 'entre_apoiadas' && k.itens.conduta.efeito === 'ajudou' && k.decisaoConduta === 'mudou_para_app' && k.itens.fratura.efeito === 'certo_antes_e_depois', JSON.stringify(k));
+  const k2 = C.comparaCaso(est({}, { tracos: ['cc', 'tm'] }, { tracos: ['cc', 'tm'], escolha: 'muda' }), Object.assign({}, des, { tracos: ['cc'], partes: '2', conduta: 'placa' }));
+  chk('0.31 caso: o app apontou a tuberosidade sem haver e o residente seguiu: atrapalhou, na leitura e no tratamento', k2.efeito === 'atrapalhou' && k2.itens.onde.efeito === 'atrapalhou' && k2.itens.conduta.efeito === 'atrapalhou' && k2.itens.conduta.acertoApp === false, JSON.stringify(k2.itens.onde));
+  chk('0.31 efeito: melhorar em parte é "chegou perto", piorar em parte é "ficou mais longe", nunca "ajudou" nem "atrapalhou"', ef(false, 'parcial', true, true) === 'chegou_perto' && ef(false, 'parcial', true, false) === 'chegou_perto_sozinho' && ef('parcial', false, false, true) === 'ficou_mais_longe' && ef('parcial', false, 'nao_le') === 'ficou_mais_longe_sozinho' && ef('parcial', true, true) === 'ajudou', '');
+  { const um = C.comparaCaso(est({}, {}, {}, { condutaApp: { base: 'lista', topo: ['reversa'], ordem: 'reversa:P', hora: h } }), des);
+    chk('0.31 conduta: com uma opção só no alto da lista, igual à do especialista, o app acertou', um.itens.conduta.acertoApp === true && um.itens.conduta.efeito === 'ajudou', JSON.stringify(um.itens.conduta)); }
+  { const r = C.resumoEfeito([{ estudo: { previa: P(), ia: A() }, desfecho: des, desfecho_quem: 'responsavel' }, { estudo: est({}, {}, { viu: false }), desfecho: des, desfecho_quem: 'responsavel' }, { estudo: Object.assign(est({}, {}, { viu: false }), { ia: null }), desfecho: des, desfecho_quem: 'responsavel' }]);
+    chk('0.31 resumo: conta quem parou na conferência e quem não viu a leitura do app, tenha ela existido ou não', r.pararam === 1 && r.semVer === 2, JSON.stringify([r.pararam, r.semVer])); }
+  { const emp = (de, para, esp) => C.comparaCaso(est({}, {}, {}, { antes: Object.assign({}, est({}, {}, {}).antes, { conduta: de }), condutaDepois: { conduta: para, hora: h } }), Object.assign({}, des, { conduta: esp }));
+    const e1 = emp('nao_operatorio', 'reversa', 'nao_operatorio'), e2 = emp('nao_operatorio', 'reversa', 'reversa'), e3 = emp('nao_sei', 'reversa', 'reversa');
+    chk('0.31 conduta: trocar entre duas empatadas do app não é efeito dele', e1.itens.conduta.efeito === 'errou_sozinho' && e2.itens.conduta.efeito === 'acertou_sozinho' && e1.decisaoConduta === 'mudou_entre_apoiadas' && e1.efeito === 'sem_efeito' && e3.itens.conduta.efeito === 'ajudou' && e3.decisaoConduta === 'mudou_para_app' && C.linhasComparacao(est({}, {}, {}, { antes: Object.assign({}, est({}, {}, {}).antes, { conduta: 'nao_operatorio' }) }), des).filter(l => l.item === 'conduta')[0].decisao === 'trocou entre as empatadas do app', JSON.stringify([e1.itens.conduta, e1.decisaoConduta])); }
+  { const vaz = { estudo: est({}, {}, {}, { ia: null }), desfecho: des, desfecho_quem: 'responsavel', id: 'v', residente_id: 3, criado: h }; let ok = true, m = ''; try { C.resumoEfeito([vaz]); C.planilhaComparacao([], [vaz]); C.planilhaResidentes([], [vaz]); } catch (e) { ok = false; m = e.message; }
+    chk('0.31 painel: um caso sem a leitura do app guardada não derruba a conta nem as planilhas', ok, m); }
+  { const ia2 = { ap: { quando: '2026-12-25T10:00:00.000Z' }, pf: { quando: '2026-12-25T11:00:00.000Z' } }, tr = (d) => Object.keys(C.iaAteTrava(ia2, d)).join();
+    chk('0.31 estudo: a incidência lida depois da trava não entra na leitura que valeu na conferência; quem não viu nenhuma fica com todas', tr(D({ viu: true, hora: '2026-12-25T10:30:00.000Z' })) === 'ap' && tr(D({ viu: true, hora: '2026-12-25T12:00:00.000Z' })) === 'ap,pf' && tr(D({ viu: false, hora: '2026-12-25T10:30:00.000Z' })) === 'ap,pf' && tr(null) === 'ap,pf', tr(D({ viu: true, hora: '2026-12-25T10:30:00.000Z' }))); }
+  { const li = (p, a, d) => { const o = {}; C.linhasComparacao(est(p, a, d), null).forEach(l => { o[l.item] = l.decisao; }); return o; };
+    const l1 = li({ luxacao: null }, { luxacao: 'anterior', motor: 'ia' }, { luxacao: null, escolha: 'mantem' }), l2 = li({ luxacao: null }, { luxacao: 'nao', motor: 'ia' }, { luxacao: null }), l3 = li({ fratura: 'duvida', tracos: [], partes: null }, { fratura: 'nao', tracos: [] }, { fratura: 'nao', tracos: [], partes: null, escolha: 'muda' });
+    chk('0.31 comparação: "nada a decidir" só onde o app não pediu decisão', l1.luxacao === 'manteve a sua' && l2.luxacao === 'nada a decidir' && !l3.onde && !l3.partes, JSON.stringify([l1, l2, l3])); }
+  { const sus = C.resumoEfeito([{ estudo: est({}, { fratura: 'duvida', tracos: [] }, {}), desfecho: des, desfecho_quem: 'responsavel' }]);
+    chk('0.31 resumo: a suspeita do app não é contada como "não lê"', sus.fratura.appN === 0 && sus.fratura.naoLe === 0 && sus.partes.naoLe === 1 && sus.luxacao.naoLe === 1, JSON.stringify([sus.fratura.naoLe, sus.partes.naoLe])); }
+  { const vis = { id: 'q1', residente_id: 3, criado: h, estudo: est({}, {}, {}), desfecho: Object.assign({}, des, { condutaDe: undefined }), desfecho_quem: 'responsavel', desfecho_em: h, respostas_vistas_em: h }, res = Object.assign({}, vis, { id: 'q2', desfecho_quem: 'residente', desfecho_em: '2026-12-26T10:00:00.000Z', desfecho_residente: Object.assign({}, des, { em: '2026-12-21T10:00:00.000Z' }) });
+    const g = C.planilhaResidentes([], [vis, res]).replace(/^\uFEFF/, '').trim().split('\r\n').map(l => l.split(';')), v = (i, n) => g[i][g[0].indexOf(n)];
+    chk('0.31 planilha: conduta da 0.30 não é opinião de especialista; hora em que viu as respostas só quando viu; e a data do residente quando vale a dele', v(1, 'acerto_conduta') === '' && v(1, 'respostas_vistas_em') === '' && /2026-12-21/.test(v(2, 'resultado_em')), JSON.stringify([v(1, 'acerto_conduta'), v(1, 'respostas_vistas_em'), v(2, 'resultado_em')])); }
+  { const o = (id, p, s) => ({ id, papel: p, semEnsaio: s }), u1 = [o('naoop', 'A', true), o('fixtm', 'E')], u2 = [o('naoop', 'A', true), o('fixtm', 'A', true)];
+    chk('0.31 conduta: sem ensaio e sozinha no alto da lista, é a primeira opção do app; com duas, é a discutir', C.degrausDe(u1)[0] === 'Primeira opção, sem ensaio' && C.condutaDoApp({ opcoes: u1 }, null, h).topo.join() === 'nao_operatorio' && C.degrausDe(u2)[0] === 'Sem ensaio: a discutir' && !C.condutaDoApp({ opcoes: u2 }, null, h).topo.length, C.degrausDe(u1).join()); }
+  const semD = C.comparaCaso(est({}, {}, {}), null);
+  chk('0.31 caso: sem o resultado do especialista, há concordância mas não há acerto nem efeito', semD.efeito === null && semD.itens.fratura.concorda === 'igual' && semD.itens.fratura.acertoAntes === null, JSON.stringify(semD.itens.fratura));
+  const parou = { previa: P({ fratura: 'duvida', tracos: [], partes: null }), ia: A() };
+  chk('0.31 caso: quem parou na conferência entra com a leitura travada, e não em branco', C.antesDe(parou).parou === true && C.acertoCaso(parou, des).fratura === 'nao_sabia' && C.antesDe({}) === null && C.antesDe(null) === null, '');
+  chk('0.31 resultado: as regiões confirmadas valem fratura, e a conduta diz de quem é a opinião', C.desfechoLimpo({ tracos: ['cc', 'hs', 'x'] }).fratura === 'sim' && C.desfechoLimpo({ tracos: ['cc', 'hs', 'x'] }).tracos.join() === 'cc' && C.desfechoLimpo({ fratura: 'nao', tracos: ['cc'] }).tracos === undefined && C.desfechoLimpo({ conduta: 'placa', condutaDe: 'especialista' }).condutaDe === 'especialista' && C.desfechoLimpo({ conduta: 'placa' }).condutaDe === undefined, '');
+  /* o app sozinho */
+  const so = (a, d) => C.comparaCaso(est({}, a, {}), Object.assign({}, des, d)).itens;
+  chk('0.31 app: o que ele não lê não conta como erro dele', so({}, { tracos: ['ca'] }).onde.acertoApp === false && so({ tracos: [] }, { tracos: ['ca'] }).onde.acertoApp === 'nao_le' && so({}, {}).luxacao.acertoApp === 'nao_le' && so({}, {}).onde.acertoApp === 'parcial' && so({ fratura: 'duvida', tracos: [] }, {}).fratura.acertoApp === 'suspeita', JSON.stringify(so({}, { tracos: ['ca'] }).onde));
+  /* a conduta do app: o que está no degrau de cima da lista */
+  const op = (id, p) => ({ id, papel: p }), cA = C.condutaDoApp({ opcoes: [op('naoop', 'A'), op('reversa', 'A'), op('placa', 'D'), op('hemi', 'E')] }, null, h), cB = C.condutaDoApp(null, { linhas: [{ est: null }, { est: null }] }, h), cC = C.condutaDoApp({ opcoes: [op('fix', 'D'), op('hemi', 'E')] }, null, h);
+  chk('0.31 conduta do app: as opções do degrau de cima; sem partes, "depende das partes"; sem nenhuma apoiada, nenhuma', cA.base === 'lista' && cA.topo.join() === 'nao_operatorio,reversa' && cA.ordem === 'naoop:A;reversa:A;placa:D;hemi:E' && cB.base === 'por_partes' && !cB.topo.length && !cC.topo.length, JSON.stringify([cA, cB, cC]));
+  /* planilhas */
+  const casos = [{ id: 'z1', codigo: 'A1', residente_id: 3, criado: h, ano_no_caso: 'R1', estudo: est({}, { tracos: ['cc', 'tm'], modelo: 'umero_v1' }, { tracos: ['cc', 'tm'], partes: '3', escolha: 'muda' }), desfecho: des, desfecho_quem: 'responsavel' }, { id: 'z2', residente_id: 3, criado: h, estudo: parou }, { id: 'z3', residente_id: 3, criado: h, estudo: {} },
+    { id: 'z4', residente_id: 3, criado: h, estudo: est({ fratura: 'duvida', tracos: [], partes: null }, { tracos: ['cc'] }, { partes: null, escolha: 'muda' }), desfecho: { fratura: 'nao', fonte: 'tc' }, desfecho_quem: 'responsavel' }, { id: 'z5', residente_id: 3, criado: h, estudo: est({}, {}, {}), desfecho: des, desfecho_quem: 'residente' }];
+  const RES3 = [{ id: 3, nome: 'Bruno; o "R"', ano: 'R1' }], cel = (l) => { const o = []; let s = '', q = false; for (const ch of l) { if (ch === '"') { q = !q; } else if (ch === ';' && !q) { o.push(s); s = ''; } else s += ch; } o.push(s); return o; };
+  const L1 = C.planilhaResidentes(RES3, casos).replace(/^\uFEFF/, '').trim().split('\r\n').map(cel), cx = (i, n) => L1[i][L1[0].indexOf(n)];
+  chk('0.31 planilha do estudo: toda linha tem o mesmo número de colunas', L1.length === 6 && L1.every(l => l.length === L1[0].length), L1.map(l => l.length).join());
+  chk('0.31 planilha do estudo: antes, app, decisão, depois, especialista e efeito', cx(1, 'antes_tracos') === 'cc' && cx(1, 'ia_tracos') === 'cc+tm' && cx(1, 'leitura_decisao') === 'mudou_para_app' && cx(1, 'depois_tracos') === 'cc+tm' && cx(1, 'resultado_tracos') === 'cc+tm' && cx(1, 'efeito_onde') === 'ajudou' && cx(1, 'antes_conduta') === 'fixacao' && cx(1, 'app_conduta') === 'nao_operatorio+reversa' && cx(1, 'depois_conduta') === 'reversa' && cx(1, 'conduta_decisao') === 'mudou_para_app' && cx(1, 'resultado_conduta_de') === 'especialista' && cx(1, 'efeito_conduta') === 'ajudou' && cx(1, 'efeito_caso') === 'ajudou' && cx(1, 'ia_modelo') === 'umero_v1', JSON.stringify(L1[1].slice(-35)));
+  chk('0.31 planilha do estudo: o caso que parou na conferência sai com o que foi respondido; o vazio continua vazio', cx(2, 'antes_fratura') === 'duvida' && cx(2, 'parou_na_conferencia') === 'sim' && cx(3, 'parou_na_conferencia') === '' && cx(3, 'antes_fratura') === '', cx(2, 'antes_fratura') + '|' + cx(2, 'parou_na_conferencia') + '|' + cx(3, 'parou_na_conferencia'));
+  chk('0.31 planilha do estudo: não sabia, seguiu o app errado e errou = induziu ao erro', cx(4, 'efeito_fratura') === 'induziu_ao_erro' && cx(4, 'efeito_caso') === 'induziu_ao_erro', cx(4, 'efeito_fratura') + '|' + cx(4, 'efeito_caso'));
+  const L2 = C.planilhaComparacao(RES3, casos).replace(/^\uFEFF/, '').trim().split('\r\n').map(cel), cy = (l, n) => l[L2[0].indexOf(n)], doZ1 = L2.filter(l => l[0] === 'A1');
+  chk('0.31 planilha para ler: uma linha por item, por extenso, com as quatro respostas', L2.every(l => l.length === C.COMPARACAO_COLUNAS.length) && doZ1.length === 5 && doZ1.map(l => cy(l, 'item')).join() === 'Fratura,Onde,Partes de Neer,Luxação,Tratamento' && cy(doZ1[1], 'residente_antes') === 'colo cirúrgico' && cy(doZ1[1], 'app') === 'colo cirúrgico + tuberosidade maior' && cy(doZ1[1], 'decisao_do_residente') === 'mudou para a do app' && cy(doZ1[1], 'efeito_do_app') === 'ajudou' && cy(doZ1[4], 'residente_antes') === 'fixação' && cy(doZ1[4], 'app') === 'não operatório ou reversa' && cy(doZ1[4], 'residente_depois') === 'reversa' && cy(doZ1[4], 'especialista') === 'reversa' && cy(doZ1[4], 'confirmado_por') === 'TC' && cy(doZ1[2], 'decisao_do_residente') === 'mudou para outra' && cy(doZ1[2], 'efeito_do_app') === 'passou a acertar por conta própria' && cy(doZ1[0], 'caso_id') === 'z1' && cy(doZ1[0], 'residente_id') === '3', JSON.stringify(doZ1));
+  chk('0.31 planilha para ler: nada de id interno, "undefined" nem "null"', !/undefined|null|\[object/.test(C.planilhaComparacao(RES3, casos) + C.planilhaResidentes(RES3, casos)), '');
+  const R1 = C.resumoEfeito(casos), T1 = C.textoEfeito(R1);
+  chk('0.31 resumo: conta só o resultado do responsável, separa app certo de app errado e conta a indução', R1.fora.doResidente === 1 && R1.fratura.pares === 2 && R1.fratura.antes === 1 && R1.fratura.depois === 1 && R1.fratura.induziu === 1 && R1.fratura.appErrado.n === 1 && R1.fratura.appCerto.n === 1 && R1.onde.ajudou === 1 && R1.conduta.ajudou === 1 && R1.conduta.app === 0 && R1.conduta.appEntre === 1 && T1.length === 4 && /entre as empatadas do app, o residente acertava 0 e passou a acertar 1/.test(T1[3]) && /ficou com a resposta errada do app 1 vez/.test(T1[0]) && /no caso em que o app errou, acertava 0 e passou a acertar 0/.test(T1[0]) && R1.partes.ajudou === 0 && R1.partes.sozinho === 1, T1.join(' | '));
+  const ida = C.estudoCompacto({ estudo: { leituraAntes: est({}, {}, {}).antes, leituraPrevia: P(), leituraDepois: D({ escolha: 'mantem' }), condutaApp: { base: 'lista', topo: ['reversa', 'x'], ordem: 'a:P' }, condutaDepois: { conduta: 'reversa', hora: h } }, achados: {}, paciente: {} });
+  chk('0.31 estudo: o que vai para o servidor leva a resposta de depois, a conduta do app e a de depois, só com valores conhecidos', ida.depois && ida.depois.escolha === 'mantem' && ida.condutaApp.topo.join() === 'reversa' && ida.condutaDepois.conduta === 'reversa' && C.condutaDepoisLimpa({ conduta: 'xx' }) === null && C.depoisLimpo([]) === null, JSON.stringify(ida.depois));
+}
+
+{ // 0.31: o tratamento depois da revisão clínica
+  const T0 = C.T, vai = (m, f, c) => { const x = { m, f: Object.assign({ fratura: 'sim', lux: 'nao', headsplit: 'nao', v_ap: true, v_y: true, fx_cc: true }, f), c, T: T0 }, r = C.evaluate(x); return { r, e: C.estratoDo(r, x), se: C.propostaSe(r, x) }; };
+  const med = { nsa: 130, translPct: 30, pfAng: 15, pfTranslPct: 20, gtMm: 3, dti: 1.2, calcarMm: 6, hingeMm: 3 }, sau = { indep: 'independente', cog: 'preservada', comorb: 'nao', demanda: 'alta' }, op = (e, id) => e.opcoes.find(o => o.id === id), G = (e) => C.degrausDe(e.opcoes).join('|');
+  const a1 = vai(Object.assign({}, med, { translPct: 110, translDir: 'medial' }), { partes: '2' }, Object.assign({ idade: 72 }, sau));
+  chk('0.31 tratamento: com critério de exceção, a caixa diz qual, e a frase à vista da fixação é o motivo', /translação de 100% ou mais/.test(a1.r.lead) && /^Motivo para discutir/.test(C.frasesDe(op(a1.e, 'fix'))[0].texto) && /^Pesa contra/.test(C.frasesDe(op(a1.e, 'fix'))[1].texto), a1.r.lead + ' | ' + C.frasesDe(op(a1.e, 'fix')).map(l => l.texto).join(' || '));
+  const a2 = vai(Object.assign({}, med, { nsa: 85, translPct: 60, translDir: 'lateral' }), { partes: '2' }, Object.assign({ idade: 72 }, sau)), v2 = C.frasesDe(op(a2.e, 'naoop'));
+  chk('0.31 tratamento: na mais apoiada, a frase que apoia vem primeiro e a que pesa contra fica à vista', !/^Pesa contra/.test(v2[0].texto) && v2.length === 2 && /^Pesa contra: ângulo até 90/.test(v2[1].texto), v2.map(l => l.texto).join(' || '));
+  const fr = vai({}, { partes: '4', fx_tm: true, fx_tme: true }, { idade: 85, indep: 'dependente', cog: 'comprometida', comorb: 'sim', demanda: 'baixa' }), vf = C.frasesDe(op(fr.e, 'placa'));
+  chk('0.31 tratamento: idoso frágil sem medidas: a placa fica em Evitar, com os 45% e a exceção à vista', op(fr.e, 'placa').papel === 'E' && /45% de complicações/.test(vf[0].texto) && /^Exceção: lesão arterial/.test(vf[1].texto), G(fr.e) + ' | ' + vf.map(l => l.texto).join(' || '));
+  const mj = Object.assign({}, med, { nsa: 95, translPct: 60, translDir: 'medial', gtMm: 8 }), j2 = vai(Object.assign({}, mj, { gtMm: 3 }), { partes: '2' }, { idade: 45 }), j3 = vai(mj, { partes: '3', fx_tm: true }, { idade: 45 });
+  if (!j2.e || !j3.e) console.log('SEM GRUPO', j2.r.estado, j2.r.title, '|', j3.r.estado, j3.r.title);
+  chk('0.31 tratamento: abaixo de 60 anos a introdução não chama a ordem de preferência; empate só quando há', !/preferência/.test(j2.e.intro) && /98% deles operariam/.test(j2.e.intro) && /empatadas/.test(j2.e.nota) && j3.e.nota === '' && G(j3.e) === 'Mais apoiada|Só em caso escolhido|Último recurso', j2.e.intro + ' | ' + j3.e.nota + ' | ' + G(j3.e));
+  const tm = vai(Object.assign({}, med, { gtMm: 12 }), { partes: '2', fx_cc: false, fx_tm: true }, Object.assign({ idade: 72 }, sau));
+  chk('0.31 tratamento: tuberosidade acima de 10 mm, sem ensaio: nenhuma é "mais apoiada", e as frases são diferentes', G(tm.e) === 'Sem ensaio: a discutir|Sem ensaio: a discutir' && C.frasesDe(tm.e.opcoes[0])[0].texto !== C.frasesDe(tm.e.opcoes[1])[0].texto && !C.condutaDoApp(tm.e, null, null).topo.length, G(tm.e) + ' | ' + tm.e.opcoes.map(o => C.frasesDe(o)[0].texto).join(' || '));
+  const se = vai({}, { partes: null, lux: null }, { idade: 45 }), l34 = se.se && se.se.linhas.find(l => l.partes === '3+4');
+  chk('0.31 tratamento: na linha de três ou quatro partes do jovem, a faixa "95% a 100%"', !!l34 && /95% a 100% operariam/.test(op(l34.est, 'fix').linhas[0].texto), JSON.stringify(l34 && l34.est && op(l34.est, 'fix').linhas[0].texto));
+  chk('0.31 tratamento: "papéis" e "papel" não aparecem em texto da tela', !/pap(el|éis)/i.test([a1, a2, fr, j2, j3, tm].map(x => x.r.title + x.r.lead + x.e.intro + x.e.nota).join(' ')), '');
+}
+
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.30', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.31', C.VERSAO);
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

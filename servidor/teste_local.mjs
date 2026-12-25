@@ -577,7 +577,7 @@ if (process.argv.includes("--serve")) {
     x = await t("/api/residente/desfecho", { token: tokA2, id: "caso-res-1", desfecho: null });
     confere("0.26b resultado: nem apaga", x.status === 409 && x.json.erro === "corrigido_pelo_responsavel" && envR.DB.db.prepare("SELECT desfecho_quem FROM casos WHERE id = 'caso-res-1'").get().desfecho_quem === "responsavel", x.status + " " + x.json.erro);
     x = await t("/api/casos/listar", { token: tokA2 });
-    confere("0.26b resultado: o residente vê que o resultado é do responsável", x.json.casos[0].desfechoQuem === "responsavel" && x.json.casos[0].desfecho.fonte === "dois_staff", JSON.stringify(x.json.casos[0].desfecho));
+    confere("0.31 resultado: do que o responsável marcou, o residente só recebe que existe", x.json.casos[0].desfechoQuem === "responsavel" && x.json.casos[0].desfecho === null && x.json.casos[0].desfechoEm === null, JSON.stringify(x.json.casos[0].desfecho));
     const antesEm0 = envR.DB.db.prepare("SELECT antes_em FROM casos WHERE id = 'caso-res-1'").get().antes_em;
     x = await t("/api/casos/salvar", { token: tokA2, caso: { ...casoR, alterado: "2026-12-24T12:00:00.000Z", dados: { ...casoR.dados, estudo: { ...casoR.dados.estudo, leituraAntes: { ...casoR.dados.estudo.leituraAntes, partes: "4", conduta: "reversa" } } } }, imagens: {} });
     const ln3 = envR.DB.db.prepare("SELECT estudo, dados, antes_em FROM casos WHERE id = 'caso-res-1'").get();
@@ -590,6 +590,7 @@ if (process.argv.includes("--serve")) {
       const P1 = { fratura: "duvida", tracos: [], partes: null, luxacao: null, headSplit: null, partesNaoSabe: true, vistas: ["ap"], hora: "2026-12-24T12:00:00.000Z" };
       const P2 = { fratura: "sim", tracos: ["cc", "tm"], partes: "3", luxacao: "nao", headSplit: null, vistas: ["ap", "pf"], hora: "2026-12-24T12:30:00.000Z" };
       const A2 = { conduta: "reversa", certeza: 4, fratura: "sim", tracos: ["cc", "tm"], partes: "3", luxacao: "nao", headSplit: null, iaUsada: false, iaOculta: true, condutaAposLeitura: true, horaLeitura: P2.hora, hora: "2026-12-24T12:31:00.000Z", versao: "0.30" };
+      const A31 = { ...A2, versao: "0.31" };
       const manda = (id, estudo) => t("/api/casos/salvar", { token: tokA2, caso: { ...casoR, id, dados: { ...casoR.dados, estudo } }, imagens: { ap: imagem } });
       const nReg = (acao, n) => envR.DB.db.prepare("SELECT COUNT(*) AS k FROM registro WHERE acao = ? AND n = ?").get(acao, n).k;
       x = await manda("caso-previa-1", { nivelLeitor: "R2", leituraPrevia: P1 });
@@ -619,6 +620,124 @@ if (process.argv.includes("--serve")) {
       x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-previa-4", desfecho: { partes: "3", luxacao: "nao", fonte: "tc" } });
       const l4 = envR.DB.db.prepare("SELECT desfecho_quem, desfecho_trocas FROM casos WHERE id = 'caso-previa-4'").get();
       confere("0.30 resultado: o responsável que confirma o resultado de uma versão anterior não conta como troca", x.status === 200 && l4.desfecho_quem === "responsavel" && l4.desfecho_trocas === 0, JSON.stringify(l4));
+      confere("0.31 às cegas: em caso de versão anterior não se sabe se ele viu as respostas, e o campo fica vazio", x.json.desfecho.viuRespostas === undefined, JSON.stringify(x.json.desfecho));
+      /* 0.31: a resposta de depois trava com a de antes; marcado o resultado, a conduta de depois e a do app param de mudar; o responsável marca também quem parou na conferência */
+      const D1 = { fratura: "sim", tracos: ["cc"], partes: "2", viu: true, escolha: "muda", hora: "2026-12-25T10:01:00.000Z" }, app = (t) => ({ base: "lista", topo: [t], ordem: "naoop:P", hora: "2026-12-25T10:02:00.000Z" }), cd = (c) => ({ conduta: c, hora: "2026-12-25T10:03:00.000Z" });
+      await manda("caso-previa-5", { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A31, leituraDepois: D1, condutaApp: app("nao_operatorio"), condutaDepois: cd("fixacao"), certezaDepois: 3 });
+      await manda("caso-previa-5", { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A31, leituraDepois: { ...D1, tracos: ["cc", "tm"], partes: "3" }, condutaApp: app("nao_operatorio"), condutaDepois: cd("nao_operatorio"), certezaDepois: 4 });
+      l = lin("caso-previa-5");
+      confere("0.31 trava: a resposta de depois do app é a primeira; a conduta de depois ainda muda até o resultado ser marcado", J(l.estudo).depois.partes === "2" && J(l.estudo).depois.tracos.join() === "cc" && J(l.dados).estudo.leituraDepois.partes === "2" && J(l.estudo).condutaDepois.conduta === "nao_operatorio" && J(l.dados).estudo.condutaDepois.conduta === "nao_operatorio" && J(l.estudo).antes.conduta === "reversa", l.estudo.slice(0, 700));
+      x = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-previa-5", desfecho: { partes: "2", tracos: ["cc"], conduta: "placa", condutaDe: "especialista", fonte: "tc", viuRespostas: false } });
+      confere("0.31 resultado: guarda onde era, a opinião do especialista e se ele abriu as respostas antes", x.status === 200 && x.json.desfecho.tracos.join() === "cc" && x.json.desfecho.condutaDe === "especialista" && x.json.desfecho.viuRespostas === false && x.json.desfecho.fratura === "sim", JSON.stringify(x.json));
+      await manda("caso-previa-5", { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A31, leituraDepois: D1, condutaApp: app("fixacao"), condutaDepois: cd("fixacao"), certezaDepois: 5 });
+      l = lin("caso-previa-5");
+      confere("0.31 trava: com o resultado marcado, a conduta de depois, a certeza e a do app não mudam mais (coluna e dados)", J(l.estudo).condutaDepois.conduta === "nao_operatorio" && J(l.estudo).condutaApp.topo[0] === "nao_operatorio" && J(l.estudo).certezaDepois === 4 && J(l.dados).estudo.condutaDepois.conduta === "nao_operatorio" && J(l.dados).estudo.certezaDepois === 4, l.estudo.slice(0, 700));
+      await manda("caso-previa-6", { nivelLeitor: "R2", leituraPrevia: P2 });
+      x = await t("/api/residente/desfecho", { token: tokA2, id: "caso-previa-6", desfecho: { partes: "2", fonte: "tc" } });
+      const x6 = await t("/api/painel/desfecho", { codigo: "admin-teste-9", id: "caso-previa-6", desfecho: { partes: "2", fonte: "tc" } }), l6 = await t("/api/casos/listar", { token: tokA2 }), c6 = l6.json.casos.find((c) => c.id === "caso-previa-6");
+      confere("0.31 resultado: no caso que parou na conferência o responsável marca, o residente não marca nem vê", x.status === 409 && x.json.erro === "sem_leitura" && x6.status === 200 && !!c6 && c6.desfecho === null, JSON.stringify([x.status, x6.status, c6 && c6.desfecho]));
+      /* 0.31, depois da revisão: o que chega tarde ou incompleto, quem viu o quê e quando, e a radiografia repetida */
+      {
+        const ADM = "admin-teste-9", col = (id, c) => envR.DB.db.prepare(`SELECT ${c} AS v FROM casos WHERE id = ?`).get(id).v, marca = (id, d) => t("/api/painel/desfecho", { codigo: ADM, id, desfecho: d }), caso = async (id) => (await t("/api/painel/dados", { codigo: ADM })).json.casos.find((c) => c.id === id);
+        const outra = (n) => imagem.slice(0, 400) + String(n).padStart(4, "A") + imagem.slice(404), mandaImg = (id, estudo, img, extra) => t("/api/casos/salvar", { token: tokA2, caso: { ...casoR, id, ...(extra || {}), dados: { ...casoR.dados, ...((extra && extra.dados) || {}), estudo } }, imagens: { ap: img } });
+        const ia = (tr) => ({ ap: { tem_fratura: "sim", modelo: "x" } , marca: tr }), base = { nivelLeitor: "R2", leituraPrevia: P2, leituraAntes: A31, leituraDepois: D1 };
+        /* a conduta de depois que chega depois do resultado marcado entra uma vez; campo que faltou não apaga */
+        await mandaImg("caso-previa-7", base, outra(7));
+        await marca("caso-previa-7", { partes: "2", fonte: "tc" });
+        await mandaImg("caso-previa-7", { ...base, condutaApp: app("reversa"), condutaDepois: cd("reversa"), certezaDepois: 4 }, outra(7));
+        await mandaImg("caso-previa-7", { ...base, condutaDepois: cd("fixacao"), certezaDepois: 1 }, outra(7));
+        l = lin("caso-previa-7");
+        confere("0.31 trava: a conduta de depois que chega com o resultado já marcado entra, e a segunda não troca a primeira", J(l.estudo).condutaDepois.conduta === "reversa" && J(l.estudo).certezaDepois === 4 && J(l.dados).estudo.condutaDepois.conduta === "reversa" && J(l.estudo).condutaApp.topo[0] === "reversa", l.estudo.slice(0, 900));
+        await mandaImg("caso-previa-8", { ...base, condutaApp: app("reversa"), condutaDepois: cd("reversa"), certezaDepois: 4 }, outra(8));
+        await mandaImg("caso-previa-8", base, outra(8));
+        l = lin("caso-previa-8");
+        confere("0.31 trava: pedido sem a conduta de depois e sem a do app não apaga as guardadas (coluna e dados)", J(l.estudo).condutaDepois.conduta === "reversa" && J(l.estudo).condutaApp.topo[0] === "reversa" && J(l.estudo).certezaDepois === 4 && J(l.dados).estudo.condutaDepois.conduta === "reversa" && typeof J(l.estudo).condutaApp === "object", l.estudo.slice(0, 900));
+        await mandaImg("caso-previa-8", { ...base, condutaApp: app("fixacao") }, outra(8));
+        confere("0.31 trava: a conduta do app que vale é a primeira que ele listou", J(lin("caso-previa-8").estudo).condutaApp.topo[0] === "reversa", "");
+        /* a leitura do app na conferência */
+        envR.DB.db.prepare("UPDATE casos SET estudo = json_set(estudo, '$.ia', json(?)) WHERE id = 'caso-previa-8'").run(JSON.stringify({ fratura: "sim", tracos: ["cc"], motor: "aparelho" }));
+        await mandaImg("caso-previa-8", base, outra(8));
+        confere("0.31 trava: a leitura do app que valeu na conferência não muda depois", J(lin("caso-previa-8").estudo).ia.tracos.join() === "cc", JSON.stringify(J(lin("caso-previa-8").estudo).ia));
+        /* às cegas */
+        x = await t("/api/painel/fotos", { codigo: ADM, id: "caso-previa-8" });
+        const fr = await t("/api/painel/fotos", { token: tokA2, id: "caso-previa-8" });
+        confere("0.31 painel: a radiografia vem sozinha, sem resposta nenhuma, não conta como ter visto, e o residente não usa a rota", x.status === 200 && Object.keys(x.json).sort().join() === "imagens,ok" && !!x.json.imagens.ap && col("caso-previa-8", "visto_em") === null && fr.status !== 200, Object.keys(x.json).join() + " " + fr.status);
+        x = await marca("caso-previa-8", { partes: "3", conduta: "placa", condutaDe: "especialista", fonte: "tc", viuRespostas: true });
+        confere("0.31 às cegas: quem diz se as respostas estavam à vista é o servidor", x.json.desfecho.viuRespostas === false && typeof col("caso-previa-8", "visto_em") === "string", JSON.stringify(x.json.desfecho));
+        x = await marca("caso-previa-8", { partes: "2", conduta: "placa", condutaDe: "especialista", fonte: "tc" });
+        let c8 = await caso("caso-previa-8");
+        confere("0.31 às cegas: a opinião trocada depois de ver não é mais às cegas, e a primeira fica guardada", x.json.desfecho.viuRespostas === true && c8.desfecho.partes === "2" && c8.desfecho_cego.partes === "3" && c8.desfecho_cego.viuRespostas === false, JSON.stringify(c8.desfecho_cego));
+        await mandaImg("caso-previa-9", base, outra(9));
+        await t("/api/casos/abrir", { codigo: ADM, id: "caso-previa-9", exportar: true });
+        const e0 = col("caso-previa-9", "visto_em"); await t("/api/casos/abrir", { token: tokA2, id: "caso-previa-9" }); const e1 = col("caso-previa-9", "visto_em");
+        await t("/api/casos/abrir", { codigo: ADM, id: "caso-previa-9" }); const e2 = col("caso-previa-9", "visto_em");
+        x = await marca("caso-previa-9", { partes: "2", fonte: "tc" });
+        confere("0.31 às cegas: abrir o caso antes de marcar fica anotado (a exportação e o próprio residente não contam)", e0 === null && e1 === null && typeof e2 === "string" && x.json.desfecho.viuRespostas === true, [e0, e1, e2].join());
+        /* o que o residente tinha marcado */
+        await mandaImg("caso-previa-10", base, outra(10));
+        x = await t("/api/residente/desfecho", { token: tokA2, id: "caso-previa-10", desfecho: { partes: "3", conduta: "haste", condutaDe: "especialista", fonte: "cirurgia" } });
+        confere("0.31 resultado: o residente não assina opinião de especialista", x.status === 200 && !x.json.desfecho.condutaDe, JSON.stringify(x.json.desfecho));
+        x = await marca("caso-previa-10", { partes: "2", conduta: "placa", condutaDe: "especialista", fonte: "tc" });
+        let c10 = await caso("caso-previa-10");
+        confere("0.31 resultado: o do residente e a conduta do primeiro atendimento ficam guardados à parte", c10.desfecho.conduta === "placa" && c10.desfecho.feita === "haste" && c10.desfecho_residente.partes === "3" && c10.desfecho_quem === "responsavel", JSON.stringify([c10.desfecho, c10.desfecho_residente]));
+        x = await marca("caso-previa-10", null); c10 = await caso("caso-previa-10");
+        confere("0.31 resultado: apagado o do responsável, volta o do residente", x.status === 200 && x.json.desfechoQuem === "residente" && c10.desfecho.partes === "3" && c10.desfecho_quem === "residente", JSON.stringify(x.json));
+        /* a conduta e a certeza de depois andam juntas, e o app do residente fica sabendo que o resultado existe, sem saber qual é */
+        await mandaImg("caso-previa-12", { ...base, condutaDepois: cd("fixacao") }, outra(12));
+        const s0 = await t("/api/casos/listar", { token: tokA2 });
+        await marca("caso-previa-12", { partes: "4", conduta: "reversa", condutaDe: "especialista", fonte: "tc" });
+        x = await mandaImg("caso-previa-12", { ...base, condutaDepois: cd("reversa"), certezaDepois: 5 }, outra(12));
+        confere("0.31 trava: faltando a certeza quando o resultado foi marcado, a resposta de depois ainda entra inteira, conduta e certeza", J(lin("caso-previa-12").estudo).condutaDepois.conduta === "reversa" && J(lin("caso-previa-12").estudo).certezaDepois === 5 && s0.status === 200, lin("caso-previa-12").estudo.slice(-300));
+        x = await mandaImg("caso-previa-12", { ...base, condutaDepois: cd("nao_operatorio"), certezaDepois: 1 }, outra(12));
+        confere("0.31 trava: com as duas no banco, nada muda, e a resposta do envio diz que está marcado e o que vale, sem o resultado", x.json.marcado === "responsavel" && x.json.condutaDepois.conduta === "reversa" && x.json.certezaDepois === 5 && x.json.fechado === true && !/desfecho|partes|especialista/.test(JSON.stringify(x.json)) && J(lin("caso-previa-12").dados).estudo.condutaDepois.conduta === "reversa", JSON.stringify(x.json));
+        x = await mandaImg("caso-previa-13", { nivelLeitor: "R2", leituraPrevia: P2 }, outra(13)); await marca("caso-previa-13", { partes: "2", fonte: "tc" });
+        x = await mandaImg("caso-previa-13", { nivelLeitor: "R2", leituraPrevia: P2 }, outra(13));
+        confere("0.31 trava: quem ainda não abriu o resultado não fica sabendo que o caso já foi marcado", x.status === 200 && x.json.marcado === undefined, JSON.stringify(x.json));
+        /* o que conta como troca do resultado */
+        await mandaImg("caso-previa-14", base, outra(14));
+        const d14 = { partes: "3", conduta: "placa", condutaDe: "especialista", fonte: "staff" };
+        x = await marca("caso-previa-14", d14); const v1 = x.json.desfecho.viuRespostas;
+        x = await marca("caso-previa-14", { ...d14, fonte: "tc" }); let c14 = await caso("caso-previa-14");
+        confere("0.31 às cegas: mudar só a fonte (staff e depois TC) não é troca, e a resposta continua às cegas", v1 === false && x.json.desfecho.viuRespostas === false && x.json.desfecho.fonte === "tc" && x.json.trocas === 0 && c14.desfecho.fonte === "tc" && c14.desfecho_trocas === 0 && !c14.desfecho_cego, JSON.stringify(x.json));
+        x = await marca("caso-previa-14", { ...d14, fonte: "tc", partes: "4" });
+        confere("0.31 às cegas: mudar a resposta é troca, e a primeira fica guardada", x.json.desfecho.viuRespostas === true && x.json.trocas === 1 && x.json.cego && x.json.cego.partes === "3", JSON.stringify(x.json));
+        await mandaImg("caso-previa-15", base, outra(15));
+        await t("/api/residente/desfecho", { token: tokA2, id: "caso-previa-15", desfecho: { partes: "3", conduta: "placa", fonte: "tc" } });
+        envR.DB.db.prepare("UPDATE casos SET desfecho_em = '2026-12-21T10:00:00.000Z' WHERE id = 'caso-previa-15'").run();
+        x = await marca("caso-previa-15", { partes: "3", conduta: "placa", condutaDe: "especialista", fonte: "tc" });
+        let c15 = await caso("caso-previa-15");
+        confere("0.31 resultado: o responsável que confirma o do residente e assina a conduta não conta como troca", c15.desfecho_trocas === 0 && c15.desfecho.condutaDe === "especialista" && c15.desfecho_quem === "responsavel", JSON.stringify([c15.desfecho_trocas, c15.desfecho]));
+        x = await marca("caso-previa-15", null); c15 = await caso("caso-previa-15");
+        confere("0.31 resultado: apagado o do responsável, o do residente volta com a hora da mudança (para o caso ser exportado de novo), e a data dele fica guardada", c15.desfecho_quem === "residente" && c15.desfecho_em > "2026-12-24" && c15.desfecho_residente.em === "2026-12-21T10:00:00.000Z" && x.json.em === c15.desfecho_em && c15.desfecho.em === undefined, JSON.stringify([c15.desfecho_em, c15.desfecho_residente]));
+        await marca("caso-previa-15", { partes: "2", fonte: "tc" }); c15 = await caso("caso-previa-15");
+        confere("0.31 resultado: marcado de novo, a data do residente continua a primeira", c15.desfecho_residente.em === "2026-12-21T10:00:00.000Z" && c15.desfecho_residente.partes === "3", JSON.stringify(c15.desfecho_residente));
+        await marca("caso-previa-15", null); await t("/api/residente/desfecho", { token: tokA2, id: "caso-previa-15", desfecho: null });
+        await marca("caso-previa-15", { partes: "2", fonte: "tc" }); await marca("caso-previa-15", null); c15 = await caso("caso-previa-15");
+        confere("0.31 resultado: o que o residente apagou não volta quando o responsável apaga o dele", !c15.desfecho && !c15.desfecho_residente && !c15.desfecho_quem, JSON.stringify([c15.desfecho, c15.desfecho_residente]));
+        /* quem marcou o próprio resultado já sabe a resposta */
+        await mandaImg("caso-previa-16", { ...base, certezaDepois: 3 }, outra(16));
+        await t("/api/residente/desfecho", { token: tokA2, id: "caso-previa-16", desfecho: { partes: "3", conduta: "placa", fonte: "cirurgia" } });
+        x = await mandaImg("caso-previa-16", { ...base, condutaDepois: cd("fixacao"), certezaDepois: 5 }, outra(16)); const v16 = J(lin("caso-previa-16").estudo);
+        confere("0.31 trava: depois de o residente marcar o próprio resultado, a conduta e a certeza de depois não entram nem mudam", !v16.condutaDepois && v16.certezaDepois === 3 && x.json.fechado === true, JSON.stringify([v16.condutaDepois, v16.certezaDepois, x.json]));
+        await marca("caso-previa-16", { partes: "3", conduta: "placa", condutaDe: "especialista", fonte: "tc" });
+        x = await mandaImg("caso-previa-16", { ...base, condutaDepois: cd("fixacao"), certezaDepois: 5 }, outra(16)); const w16 = J(lin("caso-previa-16").estudo);
+        confere("0.31 trava: e continua assim quando o responsável marca por cima", !w16.condutaDepois && w16.certezaDepois === 3 && x.json.fechado === true, JSON.stringify(w16.condutaDepois));
+        /* resultado da 0.30: a conduta era a do primeiro atendimento */
+        await mandaImg("caso-previa-17", base, outra(17));
+        envR.DB.db.prepare("UPDATE casos SET desfecho = ?, desfecho_quem = 'responsavel', desfecho_em = '2026-12-20T10:00:00.000Z', visto_em = '2026-12-20T10:00:00.000Z' WHERE id = 'caso-previa-17'").run(JSON.stringify({ partes: "3", conduta: "placa", fonte: "staff" }));
+        await marca("caso-previa-17", { partes: "3", fonte: "staff" }); let c17 = await caso("caso-previa-17"); const n17 = c17.desfecho_trocas;
+        await marca("caso-previa-17", { partes: "3", fonte: "tc" }); c17 = await caso("caso-previa-17"); const m17 = c17.desfecho_trocas;
+        await marca("caso-previa-17", { partes: "4", fonte: "tc" }); const k17 = await caso("caso-previa-17");
+        confere("0.31 resultado: guardar de novo um resultado da 0.30, com a conduta do especialista ainda em branco, não é troca; mudar as partes é", n17 === 0 && m17 === 0 && c17.desfecho.feita === "placa" && c17.desfecho.fonte === "tc" && k17.desfecho_trocas === 1, JSON.stringify([n17, m17, c17.desfecho, k17.desfecho_trocas]));
+        /* planilha com as respostas de todos, e a radiografia repetida */
+        await mandaImg("caso-previa-11", base, outra(10), { criado: "2026-12-25T23:00:00.000Z" });
+        const a11 = col("caso-previa-11", "visto_em"); await t("/api/painel/viu", { codigo: ADM, todos: true });
+        const c11 = await caso("caso-previa-11"), nega = await t("/api/painel/viu", { token: tokA2, todos: true });
+        confere("0.31 às cegas: baixar a planilha com os casos sem resultado anota todos eles; o residente não usa a rota", a11 === null && typeof c11.respostas_vistas_em === "string" && nega.status !== 200, String(c11.respostas_vistas_em));
+        confere("0.31 repetida: a mesma radiografia em outro caso do mesmo residente aponta o primeiro", c11.repete_de === "caso-previa-10" && (await caso("caso-previa-10")).repete_de === null && (await caso("caso-previa-9")).repete_de === null, String(c11.repete_de));
+        await t("/api/casos/apagar", { token: tokA2, id: "caso-previa-10" });
+        confere("0.31 repetida: continua apontando depois que o primeiro caso é retirado da lista", (await caso("caso-previa-11")).repete_de === "caso-previa-10", "");
+      }
       envR.DB.db.prepare("DELETE FROM casos WHERE id LIKE 'caso-previa-%'").run(); envR.DB.db.prepare("DELETE FROM registro WHERE n LIKE 'caso-previa-%'").run();   // os testes seguintes contam casos e registros
     }
     x = await t("/api/painel/ano", { codigo: "admin-teste-9", residente: idA, ano: "R9" });
@@ -871,7 +990,7 @@ if (process.argv.includes("--serve")) {
       // o responsável confirma o que viu enquanto o residente troca: vale o que o responsável confirmou
       await salva(gil.token, casoDe("seg-g3", "3"), { ap: foto() });
       await marcaRes("seg-g3", dRes);
-      [a, b, entrou] = await noMeio((sql, args) => /^UPDATE casos SET (desfecho = \?, )?desfecho_quem = \? WHERE id/.test(sql) && args.includes("responsavel"), () => marcaRes("seg-g3", { ...dRes, partes: "2" }), () => marcaAdm("seg-g3", dRes));
+      [a, b, entrou] = await noMeio((sql, args) => sql.startsWith("UPDATE casos SET desfecho_residente = CASE") && args.includes("responsavel"), () => marcaRes("seg-g3", { ...dRes, partes: "2" }), () => marcaAdm("seg-g3", dRes));
       l1 = linha("seg-g3");
       confere("seg resultado: o responsável confirma enquanto o residente troca: fica o resultado que o responsável viu e confirmou", entrou && a.status === 200 && campo(l1, "desfecho_quem") === "responsavel" && resultado(l1) === "3", a.status + " " + b.status + " | partes " + resultado(l1) + " do " + campo(l1, "desfecho_quem"));
 

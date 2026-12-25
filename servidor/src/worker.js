@@ -30,6 +30,8 @@
 //   A leitura de antes da caixa, depois de travada, não muda mais: vale a primeira que chegou ao banco, e o administrador nunca a regrava.
 // Painel do responsável (só com o código de administrador):
 //   POST /api/painel/dados       residentes e casos deles, com a leitura de antes da caixa e o resultado (sem imagem, senha nem sessão)
+//   POST /api/painel/fotos       só as radiografias de um caso, sem a resposta do residente nem a do app (o responsável dá a opinião antes de ver as duas)
+//   POST /api/painel/viu         anota a hora em que as respostas de um caso (ou de todos os que faltam marcar, ao baixar a planilha) ficaram à vista do responsável
 //   POST /api/painel/desfecho    marca, confirma ou corrige o resultado de um caso de residente (o do responsável prevalece)
 //   POST /api/painel/zerar       zera a senha de um residente e devolve o código de troca, de uso único, para passar só a ele
 //   POST /api/painel/ano         corrige o ano de um residente (os casos já gravados ficam com o ano do dia do caso)
@@ -52,7 +54,7 @@
 // Ligações (wrangler.toml):            DB (D1), FOTOS (KV) e MODELOS (KV, o leitor que roda no celular)
 // Variáveis (wrangler.toml):           ORIGENS (outros endereços do site, como o do GitHub), ESFORCO, IA_DIA_PESSOA, IA_DIA_RESIDENTES, IA_DIA_TOTAL
 import Anthropic from "@anthropic-ai/sdk";
-import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, ANOS_RES, desfechoLimpo, estudoCompacto } from "./nucleo.js";
+import { iaPergunta1, iaPergunta2, VERSAO, treinoLeitura, treinoFalta, treinoOrdem, ANOS_RES, desfechoLimpo, estudoCompacto, versaoAntes } from "./nucleo.js";
 
 const MODELO = "claude-opus-5-5";
 const VISTAS = ["ap", "pf", "ax"];
@@ -117,7 +119,10 @@ const SQL_RES = [
 // antes_em: hora do servidor em que a leitura de antes chegou travada (a do aparelho fica em estudo.antes.hora);
 // apagado_em e apagado_por ("residente" ou "responsavel"): o caso foi retirado da lista depois da leitura travada
 const COLUNAS_CASOS = [["residente_id", "INTEGER"], ["ano_no_caso", "TEXT"], ["estudo", "TEXT"], ["desfecho", "TEXT"], ["desfecho_em", "TEXT"], ["desfecho_quem", "TEXT"],
-  ["desfecho_trocas", "INTEGER NOT NULL DEFAULT 0"], ["antes_em", "TEXT"], ["apagado_em", "TEXT"], ["apagado_por", "TEXT"]];
+  ["desfecho_trocas", "INTEGER NOT NULL DEFAULT 0"], ["antes_em", "TEXT"], ["apagado_em", "TEXT"], ["apagado_por", "TEXT"],
+  // 0.31: quando as respostas do caso ficaram à vista do responsável; o resultado que o residente tinha marcado; a primeira opinião do responsável, dada às cegas e depois trocada;
+  // e as chaves das imagens (o resumo do conteúdo) do caso retirado, para achar a mesma radiografia refeita
+  ["visto_em", "TEXT"], ["desfecho_residente", "TEXT"], ["desfecho_cego", "TEXT"], ["sha_fotos", "TEXT"]];
 
 function lista(v) {
   return String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -291,6 +296,8 @@ function resumo(x) {
    0.29: a leitura do app, que vai no resumo do estudo, também só volta para ele depois da trava */
 function semResultadoAntesDaLeitura(x) {
   if (!(x.estudo && x.estudo.antes)) { x.desfecho = null; x.desfechoEm = null; x.desfechoQuem = null; if (x.estudo && x.estudo.ia) x.estudo = { ...x.estudo, ia: null }; }
+  // 0.31: só o responsável vê acertos e erros: do resultado marcado por ele, o residente recebe apenas que existe
+  if (x.desfechoQuem === "responsavel") { x.desfecho = null; x.desfechoEm = null; x.desfechoTrocas = 0; }
   return x;
 }
 
@@ -352,18 +359,33 @@ const DA_PREVIA = ["fratura", "tracos", "partes", "luxacao", "headSplit"];
 const sqlComPrevia = (doc, previa, antes) => { const p = `json_set(${doc}, '$.${previa}', json_extract(casos.estudo, '$.previa'))`;
   return `CASE WHEN json_type(${doc}, '$.${antes}') = 'object' THEN json_set(${p}, ${DA_PREVIA.map((k) => `'$.${antes}.${k}', json_extract(casos.estudo, '$.previa.${k}')`).join(", ")}) ELSE ${p} END`; };
 const sqlDaTrava = (antes, nivel, segundos) => `'$.${antes}', json_extract(casos.estudo, '$.antes'), '$.${nivel}', json_extract(casos.estudo, '$.nivel'), '$.${segundos}', json_extract(casos.estudo, '$.segundos')`;
+/* 0.31: com a leitura de antes travada, a resposta de depois do app (depois) também é a do banco, e a leitura do app que valeu na conferência também (ia).
+   A conduta do app é a primeira que listou alguma opção. A conduta de depois segue mudando até o resultado ser marcado; marcado, vale a que está no banco.
+   Campo que não veio no pedido (o app aberto em outro aparelho, por exemplo) não apaga o que já estava guardado. */
+const sqlPosTrava = (doc, depois, novo, comIA) => {
+  const banco = (k) => `json_extract(casos.estudo, '$.${k}')`;
+  // a conduta e a certeza de depois andam juntas: só travam quando as duas já estavam no banco (sem fratura, só a certeza é perguntada)
+  const livre = `(casos.desfecho IS NULL OR ${banco("certezaDepois")} IS NULL OR (${banco("condutaDepois")} IS NULL AND COALESCE(${banco("fratura")}, '') <> 'nao'))`;
+  // o residente que marcou ele mesmo o resultado já sabe a resposta: daí em diante a conduta e a certeza de depois são só as que já estavam no banco, mesmo em branco
+  const sabe = "(casos.desfecho_quem = 'residente' OR casos.desfecho_residente IS NOT NULL)";
+  return `json_set(${doc}, '$.${depois}', ${banco("depois")}, ` +
+    `'$.condutaApp', json(CASE WHEN COALESCE(json_array_length(casos.estudo, '$.condutaApp.topo'), 0) > 0 THEN ${banco("condutaApp")} ELSE COALESCE(${novo("condutaApp")}, ${banco("condutaApp")}) END), ` +
+    `'$.condutaDepois', json(CASE WHEN ${sabe} THEN ${banco("condutaDepois")} WHEN ${livre} THEN COALESCE(${novo("condutaDepois")}, ${banco("condutaDepois")}) ELSE COALESCE(${banco("condutaDepois")}, ${novo("condutaDepois")}) END), ` +
+    `'$.certezaDepois', CASE WHEN ${sabe} THEN ${banco("certezaDepois")} WHEN ${livre} THEN COALESCE(${novo("certezaDepois")}, ${banco("certezaDepois")}) ELSE COALESCE(${banco("certezaDepois")}, ${novo("certezaDepois")}) END` +
+    (comIA ? `, '$.ia', json(COALESCE(${banco("ia")}, ${novo("ia")}))` : "") + ")";
+};
 const SQL_SALVAR =
   "INSERT INTO casos (id, dono, codigo, criado, alterado, exportado, conferido, vistas, n_pontos, n_caixas, mini, dados, imagens, residente_id, ano_no_caso, estudo, antes_em) " +
   "VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16) " +
   "ON CONFLICT (id) DO UPDATE SET codigo = excluded.codigo, alterado = excluded.alterado, conferido = excluded.conferido, vistas = excluded.vistas, n_pontos = excluded.n_pontos, " +
   "n_caixas = excluded.n_caixas, mini = COALESCE(excluded.mini, casos.mini), imagens = excluded.imagens, " +
   `dados = CASE WHEN ${SQL_ALHEIO} THEN CASE WHEN json_type(casos.dados, '$.estudo') IS NULL THEN json_remove(excluded.dados, '$.estudo') ELSE json_set(excluded.dados, '$.estudo', json_extract(casos.dados, '$.estudo')) END ` +
-  `WHEN ${SQL_TRAVADA} THEN json_set(excluded.dados, '$.estudo', json_set(CASE WHEN json_type(excluded.dados, '$.estudo') = 'object' THEN json_extract(excluded.dados, '$.estudo') ELSE '{}' END, ` +
-  `${sqlDaTrava("leituraAntes", "nivelLeitor", "segundosAteResultado")}, '$.leituraPrevia', json_extract(casos.estudo, '$.previa'))) ` +
+  `WHEN ${SQL_TRAVADA} THEN json_set(excluded.dados, '$.estudo', json(${sqlPosTrava(`json_set(CASE WHEN json_type(excluded.dados, '$.estudo') = 'object' THEN json_extract(excluded.dados, '$.estudo') ELSE '{}' END, ` +
+    `${sqlDaTrava("leituraAntes", "nivelLeitor", "segundosAteResultado")}, '$.leituraPrevia', json_extract(casos.estudo, '$.previa'))`, "leituraDepois", (k) => `json_extract(excluded.dados, '$.estudo.${k}')`, false)})) ` +
   `WHEN ${SQL_PREVIA} THEN json_set(excluded.dados, '$.estudo', json(${sqlComPrevia("(CASE WHEN json_type(excluded.dados, '$.estudo') = 'object' THEN json_extract(excluded.dados, '$.estudo') ELSE '{}' END)", "leituraPrevia", "leituraAntes")})) ELSE excluded.dados END, ` +
-  `estudo = CASE WHEN ${SQL_ALHEIO} THEN casos.estudo WHEN ${SQL_TRAVADA} THEN json_set(COALESCE(excluded.estudo, '{}'), ${sqlDaTrava("antes", "nivel", "segundos")}, '$.previa', json_extract(casos.estudo, '$.previa')) WHEN ${SQL_PREVIA} THEN ${sqlComPrevia("COALESCE(excluded.estudo, '{}')", "previa", "antes")} ELSE excluded.estudo END, ` +
+  `estudo = CASE WHEN ${SQL_ALHEIO} THEN casos.estudo WHEN ${SQL_TRAVADA} THEN ${sqlPosTrava(`json_set(COALESCE(excluded.estudo, '{}'), ${sqlDaTrava("antes", "nivel", "segundos")}, '$.previa', json_extract(casos.estudo, '$.previa'))`, "depois", (k) => `json_extract(excluded.estudo, '$.${k}')`, true)} WHEN ${SQL_PREVIA} THEN ${sqlComPrevia("COALESCE(excluded.estudo, '{}')", "previa", "antes")} ELSE excluded.estudo END, ` +
   `antes_em = CASE WHEN ${SQL_ALHEIO} THEN casos.antes_em ELSE COALESCE(casos.antes_em, excluded.antes_em) END ` +
-  "WHERE casos.apagado_em IS NULL RETURNING estudo";
+  "WHERE casos.apagado_em IS NULL RETURNING estudo, desfecho_quem, desfecho_residente";
 
 async function salvar(env, q, p) {
   const c = p.caso;
@@ -433,7 +455,11 @@ async function salvar(env, q, p) {
   const ficou = lerJson(gravado.estudo, null) || {};
   if (res && (leituraMudou(ficou.antes, estudo && estudo.antes) || previaMudou(ficou.previa, estudo && estudo.previa))) await anota(env, quemRes(res), "tentou_trocar_leitura", c.id);
   for (const k of velhas) await env.FOTOS.delete(k); // a imagem trocada (por exemplo, depois da tarja) sai do banco
-  return [200, { ok: true, vistas }];
+  // 0.31: o app do residente fica sabendo que o resultado já foi marcado (nunca qual é) e qual conduta de depois vale
+  // fechado: o par já não muda (as mesmas regras do sqlPosTrava); enquanto não está, o app deixa a pessoa corrigir
+  const marcado = res && ficou.antes && typeof gravado.desfecho_quem === "string" ? { marcado: gravado.desfecho_quem, condutaDepois: ficou.condutaDepois || null, certezaDepois: ficou.certezaDepois ?? null,
+    fechado: gravado.desfecho_quem === "residente" || gravado.desfecho_residente != null || (ficou.certezaDepois != null && Boolean(ficou.condutaDepois || ficou.fratura === "nao")) } : {};
+  return [200, { ok: true, vistas, ...marcado }];
 }
 
 async function listar(env, q) {
@@ -470,6 +496,8 @@ async function abrir(env, q, p) {
     const b = await env.FOTOS.get(chaves[v], { type: "arrayBuffer" });
     if (b) imagens[v] = paraBase64(b);
   }
+  // 0.31: o caso aberto mostra a resposta do residente e a do app: a hora fica no banco (a exportação para o HD não é leitura de caso)
+  if (q.admin && x.residente_id != null && p.exportar !== true) await env.DB.prepare("UPDATE casos SET visto_em = COALESCE(visto_em, ?) WHERE id = ?").bind(new Date().toISOString(), x.id).run();
   const caso = { ...resumo(x), dados: lerJson(x.dados, {}) };
   return [200, { ok: true, caso: q.residente ? semResultadoAntesDaLeitura(caso) : caso, imagens }];
 }
@@ -486,7 +514,7 @@ async function apagar(env, q, p) {
   // a leitura que trava enquanto o pedido anda não se perde. O caso de residente fica no registro, no mesmo lote.
   const lote = [
     env.DB.prepare("SELECT imagens FROM casos WHERE id = ?").bind(x.id),
-    env.DB.prepare("UPDATE casos SET apagado_em = ?, apagado_por = ?, imagens = '{}', mini = NULL, dados = '{}' WHERE id = ? AND apagado_em IS NULL AND residente_id IS NOT NULL AND (json_extract(estudo, '$.antes') IS NOT NULL OR json_extract(estudo, '$.previa') IS NOT NULL)")
+    env.DB.prepare("UPDATE casos SET apagado_em = ?, apagado_por = ?, sha_fotos = imagens, imagens = '{}', mini = NULL, dados = '{}' WHERE id = ? AND apagado_em IS NULL AND residente_id IS NOT NULL AND (json_extract(estudo, '$.antes') IS NOT NULL OR json_extract(estudo, '$.previa') IS NOT NULL)")
       .bind(agora, q.residente ? "residente" : "responsavel", x.id),
     env.DB.prepare("DELETE FROM casos WHERE id = ? AND apagado_em IS NULL").bind(x.id),
   ];
@@ -761,10 +789,11 @@ async function quemResidente(env, token) {
 }
 
 /* Grava o resultado confirmado. null apaga. A troca de um resultado já marcado fica contada e no registro.
-   Só depois da leitura de antes travada: marcar antes mostraria o resultado ao residente antes da leitura dele (x precisa de estudo e desfecho_quem). */
+   Só depois da leitura de antes travada: marcar antes mostraria o resultado ao residente antes da leitura dele (x precisa de estudo e desfecho_quem).
+   0.31: o responsável marca também o caso que parou na conferência com o app (a resposta já travou); o residente só vê esse resultado depois de abrir o dele. */
 async function gravaDesfecho(env, x, d, quem, papel) {
   const est = lerJson(x.estudo, null);
-  if (!est || !est.antes) return [409, { ok: false, erro: "sem_leitura" }];
+  if (!est || !(est.antes || (papel === "responsavel" && est.previa))) return [409, { ok: false, erro: "sem_leitura" }];
   let limpo = null;
   if (d !== null) {
     limpo = desfechoLimpo(d);
@@ -772,26 +801,46 @@ async function gravaDesfecho(env, x, d, quem, papel) {
     if (!limpo.fonte) return [400, { ok: false, erro: "falta_fonte" }];
   }
   // o guardado passa pela mesma limpeza: resultado marcado numa versão anterior, sem o campo novo, não conta como troca
-  const velho = desfechoLimpo(lerJson(x.desfecho, null)), antes = velho ? JSON.stringify(velho) : (x.desfecho || null), agora = limpo ? JSON.stringify(limpo) : null;
-  if (antes === agora) {
-    // o responsável confirma o resultado que o residente marcou: passa a valer como do responsável (e o residente não muda mais)
-    if (limpo && papel === "responsavel" && x.desfecho_quem !== "responsavel") {
-      // grava também o resultado que ele viu e confirmou: se o residente trocou no mesmo instante, vale o que o responsável confirmou
-      await env.DB.prepare("UPDATE casos SET desfecho = ?, desfecho_quem = ? WHERE id = ?").bind(agora, papel, x.id).run();
-      await anota(env, quem, "confirmar_resultado", x.id);
-      return [200, { ok: true, desfecho: limpo, desfechoQuem: papel }];
-    }
-    return [200, { ok: true, desfecho: limpo, desfechoQuem: limpo ? x.desfecho_quem || papel : null }];
+  const resp = papel === "responsavel", velho = desfechoLimpo(lerJson(x.desfecho, null)), eraDele = resp && x.desfecho_quem === "responsavel";
+  // a conduta marcada pelo residente é a do primeiro atendimento, e a do responsável, a opinião dele: a mesma opção, com outro rótulo, não é troca
+  const nota = (o) => JSON.stringify({ ...o, viuRespostas: undefined, feita: undefined, condutaDe: undefined });
+  const semFonte = (o) => nota({ ...o, fonte: undefined, viuApp: undefined });
+  // resultado da 0.30: a conduta era a do primeiro atendimento, e o formulário de hoje abre com a do especialista em branco. Deixar em branco não é trocar.
+  const base = eraDele && velho && limpo && !limpo.conduta && velho.condutaDe !== "especialista" ? { ...velho, conduta: null } : velho;
+  const soFonte = Boolean(velho && limpo && eraDele && semFonte(base) === semFonte(limpo));   // mudou só "confirmado por" ou "quem confirmou viu": a resposta é a mesma
+  const igual = velho && limpo ? nota(base) === nota(limpo) : !limpo && !x.desfecho, assinou = Boolean(velho && limpo && (velho.condutaDe || null) !== (limpo.condutaDe || null));
+  if (igual && (!limpo || !resp || (eraDele && !assinou))) return [200, { ok: true, desfecho: limpo ? velho : null, desfechoQuem: limpo ? x.desfecho_quem || papel : null }];
+  const hora = new Date().toISOString();
+  if (limpo) {
+    // 0.31: se o responsável já tinha visto as respostas é o servidor que diz, pela hora em que elas foram abertas. Depois de marcar, elas ficam à vista: resposta trocada não é mais às cegas.
+    delete limpo.viuRespostas; delete limpo.feita;
+    if (resp) {
+      if (eraDele && (igual || soFonte)) { if (velho.viuRespostas !== undefined) limpo.viuRespostas = velho.viuRespostas; }   // a resposta é a mesma: continua às cegas, se era
+      else if (eraDele || x.visto_em) limpo.viuRespostas = true;
+      else if (!est.antes || !versaoAntes(est.antes.versao, "0.31")) limpo.viuRespostas = false;   // caso de versão anterior: o painel antigo mostrava as respostas e não anotava, então não se sabe
+      const feita = velho && (velho.feita || (velho.condutaDe !== "especialista" ? velho.conduta : null));
+      if (feita && (!limpo.conduta || limpo.condutaDe === "especialista")) limpo.feita = feita;   // a conduta do primeiro atendimento não se perde
+    } else delete limpo.condutaDe;   // opinião de especialista é só a do responsável
   }
-  const troca = antes !== null ? 1 : 0;
-  // O resultado do responsável prevalece também quando os dois marcam ao mesmo tempo: a regra vai no próprio UPDATE do residente,
-  // que não grava por cima do que o responsável marcou depois de este pedido ter lido o caso. (IS NOT: desfecho_quem pode estar vazio em dado antigo.)
-  const u = await env.DB.prepare("UPDATE casos SET desfecho = ?, desfecho_em = ?, desfecho_quem = ?, desfecho_trocas = desfecho_trocas + ? WHERE id = ?" +
-    (papel === "residente" ? " AND (desfecho IS NULL OR desfecho_quem IS NOT 'responsavel')" : ""))
-    .bind(agora, limpo ? new Date().toISOString() : null, limpo ? papel : null, troca, x.id).run();
-  if (papel === "residente" && !(u && u.meta && u.meta.changes)) return [409, { ok: false, erro: "corrigido_pelo_responsavel" }];
-  if (troca) await anota(env, quem, limpo ? "trocar_resultado" : "apagar_resultado", x.id);
-  return [200, { ok: true, desfecho: limpo, desfechoQuem: limpo ? papel : null }];
+  if (!resp) {
+    // O resultado do responsável prevalece também quando os dois marcam ao mesmo tempo: a regra vai no próprio UPDATE do residente,
+    // que não grava por cima do que o responsável marcou depois de este pedido ter lido o caso. (IS NOT: desfecho_quem pode estar vazio em dado antigo.)
+    const u = await env.DB.prepare("UPDATE casos SET desfecho = ?, desfecho_em = ?, desfecho_quem = ?, desfecho_residente = NULL, desfecho_trocas = desfecho_trocas + ? WHERE id = ? AND (desfecho IS NULL OR desfecho_quem IS NOT 'responsavel')")
+      .bind(limpo ? JSON.stringify(limpo) : null, limpo ? hora : null, limpo ? papel : null, x.desfecho ? 1 : 0, x.id).run();
+    if (!(u && u.meta && u.meta.changes)) return [409, { ok: false, erro: "corrigido_pelo_responsavel" }];
+    if (x.desfecho) await anota(env, quem, limpo ? "trocar_resultado" : "apagar_resultado", x.id);
+    return [200, { ok: true, desfecho: limpo, desfechoQuem: limpo ? papel : null }];
+  }
+  // o que o residente tinha marcado fica guardado à parte; a primeira opinião dada às cegas também, quando é trocada
+  const trocou = eraDele && !igual && !soFonte;
+  const cego = trocou && velho && velho.viuRespostas === false ? x.desfecho : null;
+  const doRes = !limpo && eraDele ? lerJson(x.desfecho_residente, null) : null, volta = desfechoLimpo(doRes);   // apagado o do responsável, volta o do residente
+  const fica = limpo || volta, em = fica ? hora : null;   // a hora da mudança: é por ela que o caso volta a ser exportado. A data em que o residente marcou segue em desfecho_residente.em
+  const u = await env.DB.prepare("UPDATE casos SET desfecho_residente = CASE WHEN desfecho_quem = 'residente' THEN COALESCE(desfecho_residente, json_set(desfecho, '$.em', desfecho_em)) ELSE desfecho_residente END, desfecho_cego = COALESCE(desfecho_cego, ?), visto_em = COALESCE(visto_em, ?), " +
+    "desfecho = ?, desfecho_em = ?, desfecho_quem = ?, desfecho_trocas = desfecho_trocas + ? WHERE id = ? RETURNING desfecho_trocas, desfecho_cego")
+    .bind(cego, hora, fica ? JSON.stringify(fica) : null, em, limpo ? papel : (volta ? "residente" : null), trocou ? 1 : 0, x.id).first();
+  if (x.desfecho) await anota(env, quem, igual || soFonte ? "confirmar_resultado" : (limpo ? "trocar_resultado" : "apagar_resultado"), x.id);
+  return [200, { ok: true, desfecho: fica, desfechoQuem: limpo ? papel : (volta ? "residente" : null), em, trocas: (u && u.desfecho_trocas) || 0, cego: lerJson(u && u.desfecho_cego, null) }];
 }
 
 async function residenteRota(env, rota, p, rede) {
@@ -815,22 +864,52 @@ async function residenteRota(env, rota, p, rede) {
   return [404, { ok: false, erro: "nao_encontrado" }];
 }
 
+/* 0.31: a mesma radiografia (o mesmo conteúdo, byte a byte) em mais de um caso do mesmo residente: na segunda vez ele já viu a leitura do app.
+   Devolve o caso repetido -> o primeiro. Só conta caso com a resposta travada. */
+function repetidas(linhas) {
+  const visto = new Map(), out = new Map();
+  for (const x of [...linhas].sort((a, b) => (String(a.criado) < String(b.criado) ? -1 : 1))) {
+    const est = lerJson(x.estudo, null); if (!est || !(est.antes || est.previa)) continue;
+    const chaves = Object.values({ ...lerJson(x.sha_fotos, {}), ...lerJson(x.imagens, {}) }).filter((k) => typeof k === "string").map((k) => x.residente_id + ":" + k.split("/").pop());
+    const primeiro = chaves.map((k) => visto.get(k)).find(Boolean);
+    if (primeiro) out.set(x.id, primeiro);
+    for (const k of chaves) if (!visto.has(k)) visto.set(k, primeiro || x.id);
+  }
+  return out;
+}
+
 /* ---------- painel do responsável: só o código de administrador ---------- */
 async function painelRota(env, q, rota, p) {
   await preparaBanco(env);
   if (rota === "/api/painel/dados") {
     const res = await env.DB.prepare("SELECT id, nome, ano, criado, CASE WHEN hash = '' THEN 1 ELSE 0 END AS zerada FROM residentes ORDER BY nome").all();
     const cs = await env.DB.prepare("SELECT id, codigo, residente_id, ano_no_caso, criado, alterado, conferido, vistas, estudo, desfecho, desfecho_em, desfecho_quem, desfecho_trocas, antes_em, " +
-      "apagado_em, apagado_por FROM casos WHERE residente_id IS NOT NULL ORDER BY criado DESC LIMIT 5000").all();
+      "apagado_em, apagado_por, visto_em, desfecho_residente, desfecho_cego, imagens, sha_fotos FROM casos WHERE residente_id IS NOT NULL ORDER BY criado DESC LIMIT 5000").all();
+    const repete = repetidas(cs.results || []);
     const casos = (cs.results || []).map((x) => ({ id: x.id, codigo: x.codigo || "", residente_id: x.residente_id, ano_no_caso: x.ano_no_caso || null, criado: x.criado, alterado: x.alterado,
       conferido: x.conferido === 1, vistas: lerJson(x.vistas, []), estudo: lerJson(x.estudo, null), desfecho: lerJson(x.desfecho, null), desfecho_em: x.desfecho_em || null,
-      desfecho_quem: x.desfecho_quem || null, desfecho_trocas: x.desfecho_trocas || 0, antes_em: x.antes_em || null, retirado_em: x.apagado_em || null, retirado_por: x.apagado_por || null }));
+      desfecho_quem: x.desfecho_quem || null, desfecho_trocas: x.desfecho_trocas || 0, antes_em: x.antes_em || null, retirado_em: x.apagado_em || null, retirado_por: x.apagado_por || null,
+      respostas_vistas_em: x.visto_em || null, desfecho_residente: lerJson(x.desfecho_residente, null), desfecho_cego: lerJson(x.desfecho_cego, null), repete_de: repete.get(x.id) || null }));
     await anota(env, q.nome, "abrir_painel", casos.length);
     return [200, { ok: true, versao: VERSAO, gerado: new Date().toISOString(), avisos: { codigoAdminCurto: q.curto === true },
       residentes: (res.results || []).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano, criado: r.criado, senhaZerada: r.zerada === 1 })), casos }];
   }
+  if (rota === "/api/painel/fotos") {   // 0.31: só as imagens: nem a resposta do residente, nem a do app, nem caixa desenhada
+    const x = typeof p.id === "string" && RE_ID.test(p.id) ? await env.DB.prepare("SELECT imagens FROM casos WHERE id = ? AND residente_id IS NOT NULL AND apagado_em IS NULL").bind(p.id).first() : null;
+    if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
+    const chaves = lerJson(x.imagens, {}), imagens = {};
+    for (const v of VISTAS) { const b = chaves[v] ? await env.FOTOS.get(chaves[v], { type: "arrayBuffer" }) : null; if (b) imagens[v] = paraBase64(b); }
+    return [200, { ok: true, imagens }];
+  }
+  if (rota === "/api/painel/viu") {   // 0.31: as respostas ficaram à vista antes da opinião dele: vale a primeira hora
+    const hora = new Date().toISOString(), falta = "residente_id IS NOT NULL AND visto_em IS NULL AND (desfecho IS NULL OR desfecho_quem IS NOT 'responsavel')";
+    if (p.todos === true) { const u = await env.DB.prepare(`UPDATE casos SET visto_em = ? WHERE ${falta}`).bind(hora).run(); await anota(env, q.nome, "ver_respostas_de_todos", (u.meta && u.meta.changes) || 0); return [200, { ok: true, em: hora }]; }
+    if (typeof p.id !== "string" || !RE_ID.test(p.id)) return [400, { ok: false, erro: "dados_invalidos" }];
+    await env.DB.prepare(`UPDATE casos SET visto_em = ? WHERE id = ? AND ${falta}`).bind(hora, p.id).run();
+    return [200, { ok: true, em: hora }];
+  }
   if (rota === "/api/painel/desfecho") {   // também no caso retirado da lista: ele continua no estudo
-    const x = typeof p.id === "string" && RE_ID.test(p.id) ? await env.DB.prepare("SELECT id, desfecho, desfecho_quem, estudo FROM casos WHERE id = ? AND residente_id IS NOT NULL").bind(p.id).first() : null;
+    const x = typeof p.id === "string" && RE_ID.test(p.id) ? await env.DB.prepare("SELECT id, desfecho, desfecho_quem, estudo, visto_em, desfecho_residente FROM casos WHERE id = ? AND residente_id IS NOT NULL").bind(p.id).first() : null;
     if (!x) return [404, { ok: false, erro: "nao_encontrado" }];
     return gravaDesfecho(env, x, p.desfecho === null ? null : p.desfecho, q.nome, "responsavel");
   }

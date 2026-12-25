@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.30';
+  var VERSAO = '0.31';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -116,8 +116,8 @@ var Core = (function () {
      Cada item tem a sua conta e o seu denominador; nada é somado entre itens (0.26b).
      Partes: as quatro de Neer, iguais; em branco conta à parte. Luxação: não, anterior ou posterior, iguais; "não avaliável" e em branco contam à parte,
      e as luxações confirmadas têm conta própria (reconhecidas antes em X de Y). Conduta: três grupos, não operatório, fixação (placa, haste, percutânea e
-     fixação da tuberosidade) e artroplastia (hemiartroplastia e reversa); acerta quem marcou o grupo da conduta feita. "Não sei" e em branco contam à parte;
-     conduta feita "outra" fica fora da comparação. A planilha guarda a conduta marcada e a feita por extenso. */
+     fixação da tuberosidade) e artroplastia; acerta quem marcou a mesma opção. Desde a 0.31, hemiartroplastia e reversa são opções diferentes: uma no lugar
+     da outra sai como "em parte". "Não sei" e em branco contam à parte; conduta "outra" fica fora da comparação. A planilha guarda a conduta marcada e a feita por extenso. */
   var ANOS_RES = ['R1', 'R2', 'R3', 'R4', 'outro'];
   var PARTES_NEER = ['1', '2', '3', '4'];
   var LUX_ANTES = ['nao', 'anterior', 'posterior', 'nao_avaliavel'];
@@ -134,24 +134,59 @@ var Core = (function () {
     if (v === 'hemiartroplastia' || v === 'reversa' || v === 'artroplastia') return 'artroplastia';
     return v === 'nao_operatorio' ? v : null;
   }
+  /* 0.31: a mesma conduta? true; duas próteses diferentes: 'parcial'; null quando uma das duas não entra na comparação ("outra", "não sei") */
+  function mesmaConduta(x, y) {
+    var gx = grupoConduta(x), gy = grupoConduta(y); if (!gx || !gy) return null; if (gx !== gy) return false;
+    return gx !== 'artroplastia' || x === y || x === 'artroplastia' || y === 'artroplastia' ? true : 'parcial';
+  }
   /* o resultado confirmado, limpo; null quando não há partes, luxação nem conduta. "fonte" (como foi confirmado) é obrigatória para guardar. */
   function desfechoLimpo(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
     var o = { partes: umDe(d.partes, PARTES_NEER), luxacao: umDe(d.luxacao, LUX_CONF), conduta: umDe(d.conduta, CONDUTAS_FEITAS), fonte: umDe(d.fonte, FONTES_RES), viuApp: umDe(d.viuApp, VIU_APP), headSplit: umDe(d.headSplit, HS_RES), fratura: umDe(d.fratura, ['sim', 'nao']) };
     if (o.partes) o.fratura = 'sim';   /* 0.30: "sem fratura" só vale sem partes */
+    /* 0.31: onde era a fratura, e se a conduta é a opinião definitiva do especialista (até a 0.30 o campo guardava a conduta decidida no primeiro atendimento) */
+    var on = tracosLimpos(d.tracos); on = on ? on.filter(function (t) { return t !== 'hs'; }) : [];
+    if (on.length && o.fratura !== 'nao') { o.fratura = 'sim'; o.tracos = on; }
+    if (o.conduta && d.condutaDe === 'especialista') o.condutaDe = 'especialista';
+    if (umDe(d.feita, CONDUTAS_FEITAS)) o.feita = d.feita;   /* a conduta do primeiro atendimento que o residente marcou, quando o responsável deu a opinião dele por cima */
+    if (d.viuRespostas === true || d.viuRespostas === false) o.viuRespostas = d.viuRespostas;   /* o responsável abriu as respostas do residente e do app antes de dar a dele? */
     return (o.partes || o.luxacao || o.conduta || o.fratura) ? o : null;
   }
   function tracosLimpos(l) { return Array.isArray(l) ? REGIOES.map(function (d) { return d.id; }).filter(function (id) { return l.indexOf(id) >= 0; }) : null; }
   function iaResumo(ia) {
     var L = iaLeitura(ia); if (!L.vistas.length) return null;
-    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota };
+    return { vistas: L.vistas, fratura: L.fratura, tracos: tracosLimpos(L.tracos), partes: L.partes, luxacao: L.lux, headSplit: L.headsplit, motor: L.motor, nota: L.nota, modelo: iaModelo(ia) };
   }
+  /* 0.31: a leitura do app que estava na tela quando a pessoa seguiu: a incidência lida depois da trava fica de fora. Quem não viu nenhuma fica com todas. */
+  function iaAteTrava(ia, depois) {
+    var D = depoisLimpo(depois), o = {}, n = 0; if (!D || !D.viu || !D.hora || !ia || typeof ia !== 'object') return ia;
+    ['ap', 'pf', 'ax'].forEach(function (v) { if (ia[v] && !(typeof ia[v].quando === 'string' && ia[v].quando > D.hora)) { o[v] = ia[v]; n++; } });
+    return n ? o : ia;
+  }
+  /* 0.31: qual versão do leitor leu este caso */
+  function iaModelo(ia) { var m = ['ap', 'pf', 'ax'].map(function (v) { return ia && ia[v] && typeof ia[v].modelo === 'string' ? ia[v].modelo.slice(0, 40) : ''; }).filter(Boolean); return m[0] || null; }
   /* o que o servidor guarda à parte de cada caso (coluna estudo), para a lista e o painel sem abrir o caso inteiro. Nada identifica o paciente. */
   /* 0.30: a leitura do residente, travada antes de ele ver a do app */
   function previaLimpa(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
     return { fratura: umDe(p.fratura, ['sim', 'nao', 'duvida']), tracos: tracosLimpos(p.tracos) || [], partes: umDe(p.partes, PARTES_NEER), luxacao: umDe(p.luxacao, LUX_ANTES), headSplit: umDe(p.headSplit, ['nao', 'suspeita']),
-      partesNaoSabe: p.partesNaoSabe === true, vistas: ['ap', 'pf', 'ax'].filter(function (v) { return Array.isArray(p.vistas) && p.vistas.indexOf(v) >= 0; }), hora: isoOuNada(p.hora) };
+      partesNaoSabe: p.partesNaoSabe === true, ondeNaoSabe: p.ondeNaoSabe === true, pulou: p.pulou === true, vistas: ['ap', 'pf', 'ax'].filter(function (v) { return Array.isArray(p.vistas) && p.vistas.indexOf(v) >= 0; }), hora: isoOuNada(p.hora) };
+  }
+  /* 0.31: a resposta do caso depois de ver a leitura do app, guardada quando o resultado abre; "escolha" é o botão que a pessoa tocou */
+  function depoisLimpo(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    return { fratura: umDe(p.fratura, ['sim', 'nao', 'duvida']), tracos: tracosLimpos(p.tracos) || [], partes: umDe(p.partes, PARTES_NEER), luxacao: umDe(p.luxacao, LUX_ANTES), headSplit: umDe(p.headSplit, ['nao', 'suspeita']),
+      partesNaoSabe: p.partesNaoSabe === true, ondeNaoSabe: p.ondeNaoSabe === true, viu: p.viu !== false, escolha: umDe(p.escolha, ['muda', 'mantem']), hora: isoOuNada(p.hora) };
+  }
+  /* a conduta que o app apoia mais, como apareceu na tela, e a que a pessoa indicou depois de ver as opções */
+  var CONDUTA_BASES = ['lista', 'condicao', 'por_partes', 'sem_papeis', 'sem'], GRUPOS_APP = ['nao_operatorio', 'fixacao', 'hemiartroplastia', 'reversa', 'artroplastia'];
+  function condutaAppLimpa(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    return { base: umDe(p.base, CONDUTA_BASES) || 'sem', topo: GRUPOS_APP.filter(function (g) { return Array.isArray(p.topo) && p.topo.indexOf(g) >= 0; }), ordem: typeof p.ordem === 'string' ? p.ordem.slice(0, 120) : '', hora: isoOuNada(p.hora) };
+  }
+  function condutaDepoisLimpa(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    var c = umDe(p.conduta, CONDUTA_ANTES); return c ? { conduta: c, hora: isoOuNada(p.hora) } : null;
   }
   function estudoCompacto(d) {
     var ob = function (x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : null; };
@@ -160,23 +195,34 @@ var Core = (function () {
     return { v: 1,
       antes: a ? { conduta: umDe(a.conduta, CONDUTA_ANTES), certeza: intEntre(a.certeza, 1, 5), partes: umDe(a.partes, PARTES_NEER), luxacao: umDe(a.luxacao, LUX_ANTES),
         headSplit: umDe(a.headSplit, ['nao', 'suspeita']), iaUsada: a.iaUsada === true, iaOculta: a.iaOculta === true, condutaAposLeitura: a.condutaAposLeitura === true, horaLeitura: isoOuNada(a.horaLeitura),
-        fratura: umDe(a.fratura, ['sim', 'nao', 'duvida']), tracos: tracosLimpos(a.tracos), partesNaoSabe: a.partesNaoSabe === true,   /* 0.29; 0.30: 'duvida' = não sabia */
+        fratura: umDe(a.fratura, ['sim', 'nao', 'duvida']), tracos: tracosLimpos(a.tracos), partesNaoSabe: a.partesNaoSabe === true, ondeNaoSabe: a.ondeNaoSabe === true, pulou: a.pulou === true,   /* 0.29; 0.30: 'duvida' = não sabia */
+        condutaHora: isoOuNada(a.condutaHora), semLeitura: a.semLeitura === true,   /* 0.31: quando a conduta foi marcada; e se a leitura do app nem tinha rodado quando ele respondeu */
         hora: isoOuNada(a.hora), versao: typeof a.versao === 'string' ? a.versao.slice(0, 12) : null, partesSugeridas: umDe(a.partesSugeridas, PARTES_NEER) } : null,
       previa: previaLimpa(e.leituraPrevia),   /* 0.30: respondeu, travou e viu a leitura do app; com "antes" vazio, ainda não abriu o resultado */
+      depois: depoisLimpo(e.leituraDepois), condutaApp: condutaAppLimpa(e.condutaApp), condutaDepois: condutaDepoisLimpa(e.condutaDepois),   /* 0.31 */
       certezaDepois: intEntre(e.certezaDepois, 1, 5), nivel: umDe(e.nivelLeitor, NIVEIS), segundos: intEntre(e.segundosAteResultado, 0, 2592000), legado: e.legado === true,
       partes: umDe(f.partes, PARTES_NEER), luxacao: e.luxPadrao === true ? null : umDe(f.lux, LUX_ANTES), condutaServico: umDe(b.conduta, CONDUTAS_FEITAS), idade: intEntre(p.idade, 16, 110),
       sugestao: typeof d.sugestao === 'string' ? d.sugestao.slice(0, 160) : null, estadoCaixa: typeof d.estadoCaixa === 'string' ? d.estadoCaixa.slice(0, 40) : null,
       dupla: (md && typeof md.diferenca === 'number' && isFinite(md.diferenca)) ? Math.round(md.diferenca * 10) / 10 : null,
-      fotoTrocada: isoOuNada(e.fotoTrocada),
+      fotoTrocada: isoOuNada(e.fotoTrocada), leituraVista: isoOuNada(e.viuLeitura),
       /* 0.27: o estrato congelado quando o resultado abriu, a TC e a redução no PS */
       estrato: estratoLimpo(e.estrato), tc: umDe(f.tc, TC_STATUS), reduzidaPS: umDe(f.reduzidaPS, ['sim', 'nao']), semColo: umDe(f.semColo, SEM_COLO), fise: umDe(p.fise, FISE),
       /* 0.29: a resposta final sobre haver fratura e a leitura automática do caso (null quando ela não rodou), para medir as duas contra o resultado */
-      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: iaResumo(d.sugestaoIA) };
+      fratura: umDe(f.fratura, ['sim', 'nao', 'duvida']), ia: iaResumo(iaAteTrava(d.sugestaoIA, e.leituraDepois)) };
   }
   /* em cada item: certo (true), errado (false), ou o motivo de não comparar: 'nao_sabia' (conduta "não sei"), 'nao_avaliavel' (luxação),
      'em_branco' (o residente não respondeu e o resultado tem o item); null quando o resultado não tem o item ou a conduta feita foi "outra" */
-  function acertoCaso(est, des) {
-    var a = est && est.antes, r = { fratura: null, partes: null, luxacao: null, conduta: null };
+  /* 0.31: a leitura de antes; no caso que parou na conferência, antes de abrir o resultado, vale a que ficou travada (sem conduta nem certeza) */
+  function antesDe(est) {
+    if (!est || est.antes || !est.previa) return (est && est.antes) || null;
+    var p = previaLimpa(est.previa); return p ? Object.assign(p, { parou: true, iaOculta: !p.pulou, iaUsada: p.pulou, versao: '0.31', hora: null, horaLeitura: p.hora }) : null;
+  }
+  function acertoCaso(est, des) { return acertoDe(antesDe(est), des); }
+  /* 0.31: a é a resposta de antes, a de depois ou a do app (esta com le = o que ele lê): a conta é a mesma para as três */
+  /* as mesmas regiões: certo; só parte delas, sem nenhuma a mais: em parte; qualquer região que não é: errado */
+  function acertoOnde(on, ds) { var fora = on.some(function (t) { return ds.indexOf(t) < 0; }); return fora ? false : (on.length === ds.length ? true : 'parcial'); }
+  function acertoDe(a, des) {
+    var r = { fratura: null, onde: null, partes: null, luxacao: null, conduta: null };
     des = desfechoLimpo(des);
     if (!a || !des) return r;
     /* 0.29: quem respondeu "não vejo fratura" num caso com partes confirmadas errou; não é resposta em branco */
@@ -184,36 +230,229 @@ var Core = (function () {
     /* 0.30: há fratura? Antes da 0.29 a pergunta não existia: quem respondeu as partes disse que há; quem não respondeu fica fora da conta */
     var fx = a.fratura || (a.partes ? 'sim' : null), mudo = parseFloat(a.versao) >= 0.29 ? 'em_branco' : null;
     if (des.fratura) r.fratura = fx === 'duvida' ? 'nao_sabia' : (fx ? fx === des.fratura : mudo);
+    /* 0.31: onde: as mesmas regiões, nem a mais nem a menos */
+    if (des.tracos) { var on = (a.tracos || []).filter(function (t) { return t !== 'hs'; });
+      r.onde = on.length ? acertoOnde(on, des.tracos) : (a.fratura === 'nao' ? false : (a.ondeNaoSabe || a.fratura === 'duvida' ? 'nao_sabia' : (a.tracos ? 'em_branco' : null))); }
     if (des.luxacao) r.luxacao = LUX_CONF.indexOf(a.luxacao) >= 0 ? a.luxacao === des.luxacao : (a.luxacao === 'nao_avaliavel' ? 'nao_avaliavel' : 'em_branco');
     if (des.conduta) {
       var g = grupoConduta(des.conduta);
-      if (a.conduta === 'nao_sei') r.conduta = 'nao_sabia';
-      else if (g) r.conduta = a.conduta ? grupoConduta(a.conduta) === g : 'em_branco';
+      if (g) r.conduta = a.conduta === 'nao_sei' ? 'nao_sabia' : (a.conduta ? mesmaConduta(a.conduta, des.conduta) : 'em_branco');
     }
     return r;
+  }
+  /* o leitor do aparelho só aponta duas regiões; partes, luxação e as outras duas ele não lê */
+  var APP_REGIOES = ['cc', 'tm'];
+  /* conduta: só é acerto quando o app aponta uma conduta só. Com duas ou mais empatadas, e uma delas é a do especialista: 'entre_apoiadas' (entra no total, não nos certos) */
+  function acertoApp(ia, cApp, des) {
+    var r = { fratura: null, onde: null, partes: null, luxacao: null, conduta: null }; des = desfechoLimpo(des); if (!des) return r;
+    if (ia && ia.fratura) {
+      var apar = ia.motor === 'aparelho', on = (ia.tracos || []).filter(function (t) { return t !== 'hs'; });
+      if (des.fratura) r.fratura = ia.fratura === 'duvida' ? 'suspeita' : ia.fratura === des.fratura;
+      /* a mesma conta do residente: parte das regiões, sem nenhuma a mais, é "em parte". O leitor do aparelho só procura duas: calado diante de outra, "não lê" */
+      if (des.tracos) r.onde = on.length ? acertoOnde(on, des.tracos) : (!apar || des.tracos.some(function (t) { return APP_REGIOES.indexOf(t) >= 0; }) ? false : 'nao_le');
+      if (des.partes) r.partes = ia.partes ? ia.partes === des.partes : (!apar && ia.fratura === 'nao' ? false : 'nao_le');
+      if (des.luxacao) r.luxacao = apar ? 'nao_le' : (LUX_CONF.indexOf(ia.luxacao) >= 0 ? ia.luxacao === des.luxacao : 'nao_avaliavel');
+    }
+    if (des.conduta && cApp) { var g = grupoConduta(des.conduta); if (g) { var ms = cApp.topo.map(function (t) { return mesmaConduta(t, des.conduta); }); r.conduta = !ms.length ? 'sem_proposta' : (ms.indexOf(true) >= 0 ? (cApp.topo.length > 1 ? 'entre_apoiadas' : true) : (ms.indexOf('parcial') >= 0 ? 'parcial' : false)); } }
+    return r;
+  }
+  /* 0.31: a resposta travada de quem leu contra a leitura do app, item por item. O silêncio do app não é erro de ninguém: ele deixa passar região
+     (acha o colo em 68 e a tuberosidade maior em 44 de cada 100, em foto de tela simulada). Só pede decisão ("pede") o que o app afirma e a pessoa não respondeu igual.
+     L: iaLeitura(ia) ou o resumo guardado (iaResumo). Selos: igual, diferente, app_duvida, app_nao_viu, app_nao_le, nao_bate, nao_sabia, em_branco. */
+  function comparaLeitura(P, L) {
+    P = previaLimpa(P); if (!P || !L || !L.fratura) return null;
+    var ap = (L.tracos || []).filter(function (t) { return t !== 'hs'; }), apar = L.motor === 'aparelho', lx = L.luxacao !== undefined ? L.luxacao : L.lux, it = [], eu = P.tracos.filter(function (t) { return t !== 'hs'; });
+    var poe = function (id, selo, pede, nota) { it.push({ id: id, selo: selo, pede: !!pede, nota: nota || '' }); };
+    var sf = !P.fratura ? 'em_branco' : P.fratura === L.fratura ? 'igual' : P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'sim' && L.fratura === 'duvida' ? 'app_duvida' : 'diferente');
+    poe('fratura', sf, sf === 'diferente' || ((sf === 'nao_sabia' || sf === 'em_branco') && L.fratura !== 'nao'));   /* quem não sabia, e o app não viu: não há o que aceitar, a dúvida fica */
+    if (P.fratura !== 'nao' || L.fratura !== 'nao') {
+      var faltam = ap.filter(function (t) { return eu.indexOf(t) < 0; }), sobram = eu.filter(function (t) { return ap.indexOf(t) < 0; }), naoLe = sobram.filter(function (t) { return apar && APP_REGIOES.indexOf(t) < 0; });
+      if (P.fratura !== 'sim') { if (ap.length) poe('onde', P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura ? 'diferente' : 'em_branco'), false); }
+      else if (L.fratura === 'nao') { if (eu.length) poe('onde', 'app_nao_viu', false); }
+      else if (!eu.length) poe('onde', !ap.length ? 'app_nao_viu' : (P.ondeNaoSabe ? 'nao_sabia' : 'em_branco'), ap.length > 0);
+      else if (faltam.length) poe('onde', 'diferente', true, naoLe.length ? 'nao_le' : '');
+      else if (sobram.length > naoLe.length) poe('onde', 'app_nao_viu', false, naoLe.length ? 'nao_le' : '');
+      else poe('onde', ap.length ? (naoLe.length ? 'igual_no_que_le' : 'igual') : 'app_nao_le', false, naoLe.length ? 'nao_le' : '');
+      if (P.fratura === 'sim' || P.partes || (L.partes && L.fratura !== 'nao')) {
+        var co = coerencia({ partes: P.partes, fx_cc: eu.indexOf('cc') >= 0, fx_tm: eu.indexOf('tm') >= 0, fx_tme: eu.indexOf('tme') >= 0, fx_ca: eu.indexOf('ca') >= 0 }, null);
+        poe('partes', co ? 'nao_bate' : (L.partes ? (!P.partes ? (P.partesNaoSabe || P.fratura === 'duvida' ? 'nao_sabia' : (P.fratura === 'nao' ? 'diferente' : 'em_branco')) : (P.partes === L.partes ? 'igual' : 'diferente')) : 'app_nao_le'), !co && !!L.partes && !!P.partes && P.partes !== L.partes, co);
+      }
+    }
+    var luxApp = lx === 'anterior' || lx === 'posterior';
+    if (!apar && lx === 'nao_avaliavel' && P.luxacao && P.luxacao !== lx) poe('luxacao', 'app_duvida', false);   /* o app não conseguiu avaliar: não há o que decidir */
+    else if (!apar && lx) poe('luxacao', P.luxacao === lx ? 'igual' : (!P.luxacao ? 'em_branco' : (P.luxacao === 'nao_avaliavel' ? 'nao_sabia' : 'diferente')), luxApp && P.luxacao !== lx);
+    else if (P.luxacao) poe('luxacao', 'app_nao_le', false);
+    return { itens: it, pede: it.some(function (x) { return x.pede; }) };
+  }
+  /* as frases embaixo da comparação: o limite do app no ponto em que os dois diferem. ac: o acerto medido do leitor (info.json) */
+  function notasComparacao(c, P, L, ac) {
+    var o = [], s = {}, n = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 1; }, de100 = function (x) { return Math.round(100 * x) + ' de cada 100'; }; if (!c) return o; ac = ac && L.motor === 'aparelho' ? ac : {};
+    c.itens.forEach(function (x) { s[x.id] = x; });
+    var app = (L.tracos || []), eu = (P.tracos || []), falta = eu.filter(function (t) { return APP_REGIOES.indexOf(t) >= 0 && app.indexOf(t) < 0; }), soApp = app.filter(function (t) { return t !== 'hs' && eu.indexOf(t) < 0; });
+    var lux = P.luxacao === 'anterior' || P.luxacao === 'posterior', naoLe = eu.filter(function (t) { return L.motor === 'aparelho' && t !== 'hs' && APP_REGIOES.indexOf(t) < 0; });
+    if (lux && app.indexOf('cc') >= 0 && eu.indexOf('cc') < 0) o.push('O app aponta traço no colo. Com luxação, isso muda a conduta: TC antes de reduzir. Se já reduziu, procure o traço no raio-X de depois e, na dúvida, peça TC.');
+    if (app.indexOf('hs') >= 0 && P.headSplit !== 'suspeita') o.push('O app suspeita de head-split: procure o duplo contorno da cabeça e, na dúvida, peça TC. Quem responde é você.');
+    if (P.fratura === 'sim' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Se você vê o traço, a fratura fica; na dúvida, nova incidência ou TC.');
+    else if (P.fratura === 'duvida' && L.fratura === 'nao') o.push('O app não viu fratura' + (n(ac.sens) ? ', e ele deixa passar ' + de100(1 - ac.sens) : '') + '. Isso não exclui: a dúvida fica. Peça nova incidência ou TC.');
+    else if (P.fratura === 'duvida' && L.fratura === 'duvida') o.push('Os dois ficaram em dúvida: peça nova incidência ou TC.');
+    else if (P.fratura !== 'sim' && L.fratura !== 'nao') o.push('Olhe a caixa na imagem antes de decidir' + (n(ac.espec) ? ': o app também dá alerta em ' + de100(1 - ac.espec) + ' ombros sem fratura' : '') + '.');
+    else if (s.onde && s.onde.pede) o.push(soApp.indexOf('tm') >= 0 ? 'A tuberosidade maior é a região que o app mais erra: olhe a caixa antes de decidir.' : 'Olhe a caixa na imagem e procure o traço antes de decidir.');
+    if (naoLe.length) o.push('O app só procura o colo cirúrgico e a tuberosidade maior: ' + naoLe.map(function (t) { return { tme: 'a tuberosidade menor', ca: 'o colo anatômico' }[t]; }).join(' e ') + (naoLe.length > 1 ? ' são só leitura sua.' : ' é só leitura sua.'));
+    if (L.fratura !== 'nao' && s.onde && P.fratura === 'sim' && falta.length) o.push('O app não apontou ' + (falta.length > 1 ? 'duas das suas regiões' : { cc: 'o colo cirúrgico', tm: 'a tuberosidade maior' }[falta[0]]) + ', e isso não quer dizer que não haja' + (falta.length === 1 && n(ac[falta[0]]) ? ': ele deixa passar ' + de100(1 - ac[falta[0]]) : '') + '. A sua resposta fica.');
+    if (s.partes && s.partes.selo === 'nao_bate') o.push(s.partes.nota + ' Parte é o segmento desviado mais de 1 cm ou 45°.');
+    if (s.partes && !L.partes) o.push('O app não conta as partes: quem confirma é a TC, a cirurgia ou o staff.');
+    if (!o.length || (P.fratura === L.fratura && P.fratura !== 'duvida' && !c.pede && !falta.length && !naoLe.length)) o.unshift('Igual não é confirmação: os dois podem errar juntos.');
+    return o.slice(0, 3);
+  }
+  /* o que a pessoa fez com a leitura do app: nada_a_decidir, manteve, mudou_para_app, mudou_outra, sem_decisao (não tocou em nenhum botão) ou sem_leitura */
+  function decisaoLeitura(P, L, D) {
+    P = previaLimpa(P); D = depoisLimpo(D); if (!P || !D) return null; if (P.pulou) return 'sem_resposta_antes'; if (!D.viu) return 'sem_leitura';
+    var c = comparaLeitura(P, L); if (!c) return 'sem_leitura';
+    var j = function (l) { return (l || []).filter(function (t) { return t !== 'hs'; }).slice().sort().join(); }, lx = L.luxacao !== undefined ? L.luxacao : L.lux;
+    var igual = P.fratura === D.fratura && j(P.tracos) === j(D.tracos) && P.partes === D.partes && (P.luxacao || null) === (D.luxacao || null);
+    if (!igual) {
+      if (P.fratura === 'sim' && D.fratura === 'duvida' && L.fratura === 'nao') return 'ficou_em_duvida';   /* o app não viu, e a pessoa ficou em dúvida: o silêncio dele nunca vira "sem fratura" */
+      var doApp = D.fratura === L.fratura && (L.fratura === 'nao' || (L.tracos || []).every(function (t) { return t === 'hs' || D.tracos.indexOf(t) >= 0; })) && (P.luxacao === D.luxacao || !D.luxacao || D.luxacao === 'nao_avaliavel' || D.luxacao === lx);
+      return c.pede && doApp && D.tracos.every(function (t) { return P.tracos.indexOf(t) >= 0 || (L.tracos || []).indexOf(t) >= 0; }) ? 'mudou_para_app' : 'mudou_outra';
+    }
+    return !c.pede ? 'nada_a_decidir' : (D.escolha === 'mantem' ? 'manteve' : 'sem_decisao');
+  }
+  /* as opções que o app mais apoia, como estão na tela: a lista do estrato, a lista com condição (luxação por excluir), por número de partes ou sem papéis */
+  var OP_GRUPO = { naoop: 'nao_operatorio', fix: 'fixacao', placa: 'fixacao', haste: 'fixacao', fixtm: 'fixacao', reversa: 'reversa', hemi: 'hemiartroplastia', artro: 'artroplastia' };
+  function condutaDoApp(est, se, hora) {
+    var base = 'sem', ops = [];
+    if (est && est.opcoes && est.opcoes.length) { ops = est.opcoes; base = est.semPapeis ? 'sem_papeis' : 'lista'; }
+    else if (se && se.linhas && se.linhas.length === 1 && se.linhas[0].est) { ops = se.linhas[0].est.opcoes; base = se.linhas[0].est.semPapeis ? 'sem_papeis' : 'condicao'; }
+    else if (se && se.linhas && se.linhas.length > 1) base = 'por_partes';
+    var melhor = ['P', 'A'].filter(function (p) { return ops.some(function (o) { return o.papel === p; }); })[0], topo = [];
+    var so = ops.filter(function (o) { return o.papel === melhor; }).length === 1;   /* sem ensaio, mas sozinha no degrau de cima: é a que o app põe em primeiro */
+    if (melhor) ops.forEach(function (o) { var g = OP_GRUPO[o.id]; if ((!o.semEnsaio || o.papel === 'P' || so) && o.papel === melhor && g && topo.indexOf(g) < 0) topo.push(g); });
+    return { base: base, topo: topo, ordem: papeisTexto(ops), hora: hora || null };
+  }
+  /* o efeito do app em cada item. Só é do app quando ele respondeu aquele item e a pessoa mudou na direção dele (foi):
+       ajudou (passou a acertar), atrapalhou (deixou de acertar), chegou_perto e ficou_mais_longe (entre errado e acerto em parte), induziu_ao_erro (não sabia, e ficou com a resposta errada dele), errado_para_duvida ou certo_para_duvida (passou a "não sei").
+     Mudança por conta própria: acertou_sozinho, errou_sozinho ou duvidou_sozinho. Sem mudança que conte: certo_antes_e_depois ou errado_antes_e_depois.
+     null quando não dá para comparar (sem resultado, sem resposta, ou sem ter visto a leitura) */
+  function efeitoDe(antes, depois, app, foi) {
+    var peso = function (v) { return v === true ? 3 : (v === 'parcial' ? 2 : (v === false ? 0 : 1)); }, a, b;
+    if (antes === null || antes === undefined || depois === null || depois === undefined || antes === 'em_branco' || (depois === 'em_branco' && antes !== true)) return null;
+    a = peso(antes); b = peso(depois); foi = foi !== false && (app === true || app === false || app === 'parcial' || app === 'suspeita' || app === 'entre_apoiadas');
+    if (b === 1 && a !== 1) return !foi ? 'duvidou_sozinho' : (a === 0 ? 'errado_para_duvida' : 'certo_para_duvida');
+    if (b === 3 && a !== 3) return foi ? 'ajudou' : 'acertou_sozinho';
+    if (b === 2 && a < 2) return foi ? 'chegou_perto' : 'chegou_perto_sozinho';
+    if (a === 3 && b !== 3) return foi ? 'atrapalhou' : 'errou_sozinho';
+    if (a === 2 && b < 2) return foi ? 'ficou_mais_longe' : 'ficou_mais_longe_sozinho';
+    if (a === 1 && b === 0) return foi ? 'induziu_ao_erro' : 'errou_sozinho';
+    return a === 3 ? 'certo_antes_e_depois' : 'errado_antes_e_depois';
+  }
+  /* a pessoa mudou este item na direção da resposta do app? null quando não mudou */
+  function foiParaOApp(q, P, L, D) {
+    var j = function (l) { return (l || []).filter(function (t) { return t !== 'hs'; }).slice().sort().join(); }, lx = L.luxacao !== undefined ? L.luxacao : L.lux;
+    if (q === 'fratura') return P.fratura === D.fratura ? null : D.fratura === L.fratura || (P.fratura === 'sim' && D.fratura === 'duvida' && L.fratura === 'nao') || (P.fratura === 'nao' && D.fratura === 'duvida' && L.fratura !== 'nao');
+    if (q === 'onde') { if (j(P.tracos) === j(D.tracos) && P.fratura === D.fratura) return null;
+      var novas = (D.tracos || []).filter(function (t) { return t !== 'hs' && P.tracos.indexOf(t) < 0; }), ap = L.tracos || [];
+      return novas.length ? novas.every(function (t) { return ap.indexOf(t) >= 0; }) : (!j(D.tracos) && L.fratura === 'nao') || j(D.tracos) === j(ap); }
+    if (q === 'partes') return P.partes === D.partes && P.fratura === D.fratura ? null : !!L.partes && D.partes === L.partes;
+    return P.luxacao === D.luxacao ? null : !!lx && D.luxacao === lx;
+  }
+  var ITENS_COMPARA = ['fratura', 'onde', 'partes', 'luxacao', 'conduta'];
+  /* a conduta só entra na comparação quando é a opinião do especialista: a do primeiro atendimento, marcada pelo residente, não é referência */
+  function soEspecialista(des) { var d = desfechoLimpo(des); if (d && d.conduta && d.condutaDe !== 'especialista') { d.feita = d.feita || d.conduta; d.conduta = null; } return d; }
+  /* 0.31: por que um caso com resultado fica fora das contas: marcado só pelo próprio residente (que já tinha visto o app), a mesma radiografia de outro caso dele,
+     ou a radiografia trocada depois da resposta travada. null quando entra. */
+  function foraDaConta(c) {
+    var e = (c && c.estudo && typeof c.estudo === 'object') ? c.estudo : {};
+    return c.desfecho_quem === 'residente' ? 'doResidente' : (c.repete_de ? 'repetidas' : (e.fotoTrocada ? 'fotoTrocada' : null));
+  }
+  function textoFora(f) {
+    var o = [], q = function (n, um, dois) { if (n) o.push(n + ' ' + (n === 1 ? um : dois)); };
+    q(f.doResidente, 'caso marcado só pelo residente', 'casos marcados só pelo residente'); q(f.repetidas, 'com a mesma radiografia de outro caso dele', 'com a mesma radiografia de outro caso dele'); q(f.fotoTrocada, 'com a radiografia trocada depois da resposta', 'com a radiografia trocada depois da resposta');
+    return o.length ? 'Fora da conta: ' + o.join('; ') + '.' : '';
+  }
+  /* 0.31: residente antes, app, residente depois e especialista, item por item, para o painel e as planilhas */
+  function comparaCaso(est, desfecho) {
+    var e = (est && typeof est === 'object') ? est : {}, a = antesDe(e), i = e.ia || null, d = soEspecialista(desfecho), dp = depoisLimpo(e.depois), cD = condutaDepoisLimpa(e.condutaDepois), cA = condutaAppLimpa(e.condutaApp), temLeit = !!(a && (a.iaOculta || a.semLeitura) && i && i.fratura);
+    var P = e.previa || (a ? { fratura: a.fratura, tracos: a.tracos, partes: a.partes, luxacao: a.luxacao, partesNaoSabe: a.partesNaoSabe, ondeNaoSabe: a.ondeNaoSabe, pulou: a.pulou } : null);
+    var kA = acertoDe(a, d), kD = acertoDe(dp || cD ? Object.assign({ versao: a && a.versao }, dp || {}, { conduta: cD ? cD.conduta : null }) : null, d), kP = acertoApp(i, cA, d), cmp = temLeit ? comparaLeitura(P, i) : null, dec = !dp ? null : (temLeit ? decisaoLeitura(P, i, dp) : (a && !a.pulou && !(i && i.fratura) ? 'sem_leitura' : null));
+    var cond = function (c) { return !!(c && cA && cA.topo.length && cA.topo.some(function (t) { return mesmaConduta(t, c) === true; })); };
+    var o = { decisaoLeitura: dec, decisaoConduta: a && a.conduta && cD ? (a.conduta === cD.conduta ? 'manteve' : (!cond(cD.conduta) ? 'mudou_outra' : (cond(a.conduta) ? 'mudou_entre_apoiadas' : 'mudou_para_app'))) : null, itens: {} };
+    ITENS_COMPARA.forEach(function (q) {
+      var ehC = q === 'conduta', se = cmp ? cmp.itens.filter(function (x) { return x.id === q; })[0] : null, depois = ehC ? (cD ? kD.conduta : null) : (dp && temLeit ? kD[q] : null), viu = dp && dp.viu && a && a.iaOculta;   /* quem seguiu sem ver a leitura do app não entra no efeito dela */
+      var foi = ehC ? (a && cD && a.conduta !== cD.conduta ? cond(cD.conduta) && !cond(a.conduta) : null)   /* trocar entre duas empatadas do app não é ir para a dele: ele não deu preferência */ : (viu && P && temLeit ? foiParaOApp(q, P, i, dp) : null);
+      o.itens[q] = { acertoAntes: kA[q], acertoApp: kP[q], acertoDepois: depois, efeito: (a && a.pulou || !viu) && !ehC ? null : efeitoDe(kA[q], depois, kP[q], foi === null ? undefined : foi), foi: foi, pede: !!(se && se.pede),
+        concorda: ehC ? (a && a.conduta && a.conduta !== 'nao_sei' && cA && cA.topo.length ? (cond(a.conduta) ? 'igual' : 'diferente') : (a && a.conduta === 'nao_sei' ? 'nao_sabia' : (a && cA ? 'sem_proposta' : null))) : (se ? se.selo : null) };
+    });
+    var ef = ITENS_COMPARA.map(function (q) { return o.itens[q].efeito; }), aj = ef.indexOf('ajudou') >= 0, at = ef.indexOf('atrapalhou') >= 0, ind = ef.indexOf('induziu_ao_erro') >= 0, pt = ef.indexOf('chegou_perto') >= 0, lg = ef.indexOf('ficou_mais_longe') >= 0;
+    o.efeito = aj && (at || ind) ? 'misto' : (aj ? 'ajudou' : (at ? 'atrapalhou' : (ind ? 'induziu_ao_erro' : (pt && lg ? 'misto' : (pt ? 'chegou_perto' : (lg ? 'ficou_mais_longe' : (ef.some(Boolean) ? 'sem_efeito' : null)))))));
+    return o;
+  }
+  /* a soma, item por item: quantos certos antes e depois nos mesmos casos, quantas vezes ajudou ou atrapalhou, e o app sozinho */
+  /* Só entra o resultado marcado pelo responsável: o que o próprio residente marcou, já tendo visto o app, não serve de referência. */
+  /* Fora da conta também: a foto trocada depois da resposta travada, a mesma imagem refeita em outro caso, e quem seguiu sem ver a leitura do app. */
+  function resumoEfeito(casos) {
+    var r = { fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, semVer: 0, pararam: 0 }; ITENS_COMPARA.forEach(function (q) { r[q] = { pares: 0, antes: 0, depois: 0, ajudou: 0, atrapalhou: 0, induziu: 0, sozinho: 0, perto: 0, longe: 0, certoDuvida: 0, erradoDuvida: 0, app: 0, appN: 0, naoLe: 0, appEntre: 0, appCerto: { n: 0, antes: 0, depois: 0 }, appEmpate: { n: 0, antes: 0, depois: 0 }, appErrado: { n: 0, antes: 0, depois: 0 } }; });
+    (casos || []).forEach(function (c) {
+      if (!c || !desfechoLimpo(c.desfecho)) return;
+      var e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, dp = depoisLimpo(e.depois), fr = foraDaConta(c);
+      if (fr) { r.fora[fr]++; return; }
+      var aa = antesDe(e); if (dp && !dp.viu && !(aa && aa.pulou)) r.semVer++; if (aa && aa.parou) r.pararam++;
+      var k = comparaCaso(e, c.desfecho);
+      ITENS_COMPARA.forEach(function (q) {
+        var x = k.itens[q], s = r[q], par = x.acertoApp === true ? s.appCerto : (x.acertoApp === false ? s.appErrado : (x.acertoApp === 'entre_apoiadas' ? s.appEmpate : null));
+        if (x.efeito) {
+          s.pares++; if (x.acertoAntes === true) s.antes++; if (x.acertoDepois === true) s.depois++;
+          if (x.efeito === 'ajudou') s.ajudou++; if (x.efeito === 'atrapalhou') s.atrapalhou++; if (x.efeito === 'induziu_ao_erro') s.induziu++; if (x.efeito === 'chegou_perto') s.perto++; if (x.efeito === 'ficou_mais_longe') s.longe++;
+          if (/_sozinho$/.test(x.efeito)) s.sozinho++; if (x.efeito === 'certo_para_duvida') s.certoDuvida++; if (x.efeito === 'errado_para_duvida') s.erradoDuvida++;
+          if (par) { par.n++; if (x.acertoAntes === true) par.antes++; if (x.acertoDepois === true) par.depois++; }
+        }
+        if (x.acertoApp === 'nao_le') s.naoLe++;
+        if (x.acertoApp === true || x.acertoApp === false || x.acertoApp === 'parcial' || x.acertoApp === 'entre_apoiadas') { s.appN++; if (x.acertoApp === true) s.app++; if (x.acertoApp === 'entre_apoiadas') s.appEntre++; }
+      });
+    });
+    return r;
+  }
+  var ITEM_NOME = { fratura: 'Fratura', onde: 'Onde', partes: 'Partes de Neer', luxacao: 'Luxação', conduta: 'Tratamento' };
+  /* por extenso, o que a tabela do painel não mostra: uma frase por item */
+  function textoEfeito(r) {
+    var out = [], v = function (n) { return n + (n === 1 ? ' vez' : ' vezes'); };
+    ITENS_COMPARA.forEach(function (q) { var s = r[q]; if (!s.pares) return;
+      var c = s.appCerto, e = s.appErrado, x = [];
+      if (c.n) x.push((c.n === 1 ? 'no caso' : 'nos ' + c.n + ' casos') + ' em que o app acertou, o residente acertava ' + c.antes + ' e passou a acertar ' + c.depois);
+      if (s.appEmpate.n) x.push((s.appEmpate.n === 1 ? 'no caso' : 'nos ' + s.appEmpate.n + ' casos') + ' em que a do especialista estava entre as empatadas do app, o residente acertava ' + s.appEmpate.antes + ' e passou a acertar ' + s.appEmpate.depois);
+      if (e.n) x.push((e.n === 1 ? 'no caso' : 'nos ' + e.n + ' casos') + ' em que o app errou, acertava ' + e.antes + ' e passou a acertar ' + e.depois);
+      if (s.induziu) x.push('não sabia e ficou com a resposta errada do app ' + v(s.induziu));
+      if (s.perto) x.push('com o app, passou a acertar em parte ' + v(s.perto));
+      if (s.longe) x.push('com o app, deixou de acertar em parte ' + v(s.longe));
+      if (s.certoDuvida) x.push('acertava e passou a "não sei" ' + v(s.certoDuvida));
+      if (s.erradoDuvida) x.push('errava e passou a "não sei" ' + v(s.erradoDuvida));
+      if (s.sozinho) x.push('mudou por conta própria ' + v(s.sozinho));
+      if (x.length) out.push(ITEM_NOME[q] + ': ' + x.join('; ') + '.'); });
+    return out;
   }
   /* conta de um residente (ou de todos), item por item: só os casos com resultado confirmado e com a leitura de antes entram.
      acertos e erros (a soma dos itens) ficam só para compatibilidade: o app não os mostra (0.26b). */
   function resumoAcertos(casos) {
-    var r = { casos: 0, retirados: 0, comResultado: 0, semLeitura: 0, comIA: 0, acertos: 0, erros: 0,
+    var r = { casos: 0, retirados: 0, fora: { doResidente: 0, fotoTrocada: 0, repetidas: 0 }, comResultado: 0, semLeitura: 0, comIA: 0, acertos: 0, erros: 0,
       fratura: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, naoViu: 0, aMais: 0 },   /* 0.30 */
       partes: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, naoViu: 0 },
       luxacao: { certo: 0, errado: 0, naoAvaliavel: 0, emBranco: 0, luxadas: 0, luxadasVistas: 0, luxadasNaoAvaliavel: 0, aMais: 0 },
-      conduta: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, outra: 0 } };
+      conduta: { certo: 0, errado: 0, naoSabia: 0, emBranco: 0, outra: 0, parcial: 0, semOpiniao: 0 } };
     (casos || []).forEach(function (c) {
       r.casos++;
       if (c && c.retirado_em) r.retirados++;
-      var des = desfechoLimpo(c && c.desfecho), est = c && c.estudo;
+      var des = soEspecialista(c && c.desfecho), est = c && c.estudo;
       if (!des) return;
-      r.comResultado++;
-      if (!est || !est.antes) { r.semLeitura++; return; }
-      var a = est.antes;
+      var fr = foraDaConta(c); if (fr) { r.fora[fr]++; return; }   /* 0.31: a mesma regra da conta de antes e depois */
+      r.comResultado++; if (!des.conduta) r.conduta.semOpiniao++;
+      var a = antesDe(est);
+      if (!a) { r.semLeitura++; return; }
       if (a.iaUsada) r.comIA++;
       var k = acertoCaso(est, des);
       ['partes', 'luxacao', 'conduta'].forEach(function (q) {
         var v = k[q];
         if (v === true) { r[q].certo++; r.acertos++; }
         else if (v === false) { r[q].errado++; r.erros++; }
+        else if (v === 'parcial') r.conduta.parcial++;
         else if (v === 'nao_sabia') r[q].naoSabia++;
         else if (v === 'nao_avaliavel') r.luxacao.naoAvaliavel++;
         else if (v === 'em_branco') r[q].emBranco++;
@@ -233,18 +472,21 @@ var Core = (function () {
     });
     return r;
   }
+  /* quantos o responsável marcou, e quantos desses ficam fora da conta (foto repetida ou trocada) */
+  function marcadosPorVoce(r) { var f = r.fora || {}, n = (f.repetidas || 0) + (f.fotoTrocada || 0); return (r.comResultado + n) + ' com o resultado marcado por você' + (n ? ', ' + n + ' fora da conta' : ''); }
   function textoAcertos(r) {
-    var cs = function (n) { return n + (n === 1 ? ' caso' : ' casos'); }, de = function (q) { return q.certo + ' de ' + (q.certo + q.errado); };
+    var cs = function (n) { return n + (n === 1 ? ' caso' : ' casos'); }, de = function (q) { return q.certo + ' de ' + (q.certo + q.errado + (q.naoSabia || 0) + (q.naoAvaliavel || 0) + (q.parcial || 0)); };   /* o mesmo denominador do título do residente */
     if (!r || !r.casos) return ['Nenhum caso guardado ainda.'];
-    var out = [cs(r.casos) + (r.retirados ? ' (' + r.retirados + (r.retirados === 1 ? ' retirado da lista do residente, que continua na conta)' : ' retirados da lista do residente, que continuam na conta)') : '') + ', ' + r.comResultado + ' com resultado confirmado.'];
-    if (!r.comResultado) { out.push('Os acertos aparecem quando o resultado (TC, cirurgia ou staff) for marcado nos casos.'); return out; }
+    var out = [cs(r.casos) + (r.retirados ? ' (' + r.retirados + (r.retirados === 1 ? ' retirado da lista do residente, que continua na conta)' : ' retirados da lista do residente, que continuam na conta)') : '') + ', ' + marcadosPorVoce(r) + '.'];
+    if (textoFora(r.fora)) out.push(textoFora(r.fora));
+    if (!r.comResultado) { out.push('Os acertos aparecem quando você marcar o resultado (TC, cirurgia ou staff) dos casos.'); return out; }
     var P = r.partes, L = r.luxacao, K = r.conduta, X = r.fratura;
     if (X && (X.certo || X.errado || X.naoSabia)) out.push('Há fratura? Certo em ' + de(X) + (X.naoViu ? '; fratura não vista: ' + X.naoViu : '') + (X.aMais ? '; viu fratura onde não havia: ' + X.aMais : '') + (X.naoSabia ? '; "não sei": ' + X.naoSabia : '') + (X.emBranco ? '; em branco: ' + X.emBranco : '') + '.');
     out.push('Partes de Neer: certas em ' + de(P) + (P.naoViu ? '; fratura não vista: ' + P.naoViu + (P.naoViu === 1 ? ' (contada como erro)' : ' (contadas como erro)') : '') + (P.naoSabia ? '; "não sei": ' + P.naoSabia : '') + (P.emBranco ? '; em branco: ' + P.emBranco : '') + '.');
     out.push('Luxação: certa em ' + de(L) + (L.naoAvaliavel ? '; "não avaliável": ' + L.naoAvaliavel : '') + (L.emBranco ? '; em branco: ' + L.emBranco : '') + '.');
     if (L.luxadas) out.push('Luxações confirmadas: reconhecidas antes em ' + L.luxadasVistas + ' de ' + L.luxadas + (L.luxadasNaoAvaliavel ? ' (' + L.luxadasNaoAvaliavel + ' marcadas como "não avaliável")' : '') + '.');
     if (L.aMais) out.push('Luxação marcada antes, sem luxação no resultado: ' + cs(L.aMais) + '.');
-    out.push('Conduta igual à feita: ' + de(K) + (K.naoSabia ? '; "não sei": ' + K.naoSabia : '') + (K.emBranco ? '; não respondida: ' + K.emBranco : '') + (K.outra ? '; conduta feita "outra", fora da comparação: ' + K.outra : '') + '.');
+    if (K.certo || K.errado || K.parcial || K.naoSabia || K.emBranco || K.outra) out.push('Conduta igual à do especialista: ' + de(K) + (K.parcial ? '; a outra prótese (hemiartroplastia no lugar da reversa, ou o contrário): ' + K.parcial : '') + (K.naoSabia ? '; "não sei": ' + K.naoSabia : '') + (K.emBranco ? '; não respondida: ' + K.emBranco : '') + (K.outra ? '; conduta "outra", fora da comparação: ' + K.outra : '') + '.');
     if (r.comIA) out.push(cs(r.comIA) + ' com a sugestão da IA usada antes da leitura.');
     if (r.semLeitura) out.push(cs(r.semLeitura) + ' com resultado, mas sem a leitura de antes da caixa: fora da conta.');
     return out;
@@ -266,7 +508,14 @@ var Core = (function () {
     'estrato', 'estrato_versao', 'estrato_risco_completo', 'marcas_estrato', 'opcoes_estrato', 'papel_conduta_antes', 'papel_conduta_servico', 'discordo_estrato', 'discordo_motivo',
     'tc_status', 'resultado_headsplit', 'reduzida_ps',
     'antes_fratura', 'antes_tracos', 'ia_oculta', 'fratura_final', 'ia_vistas', 'ia_fratura', 'ia_tracos', 'ia_partes', 'ia_luxacao', 'ia_headsplit',   /* 0.29 */
-    'resultado_fratura', 'acerto_fratura', 'ia_motor', 'ia_nota', 'leitura_hora', 'conduta_apos_leitura', 'leitura_vistas', 'sem_traco_colo', 'fise'];   /* 0.30 */
+    'resultado_fratura', 'acerto_fratura', 'ia_motor', 'ia_nota', 'leitura_hora', 'conduta_apos_leitura', 'leitura_vistas', 'sem_traco_colo', 'fise',   /* 0.30 */
+    /* 0.31: residente antes, app, residente depois e especialista; decisão e efeito */
+    'resultado_tracos', 'resultado_conduta_de', 'acerto_onde', 'antes_pulou', 'depois_fratura', 'depois_tracos', 'depois_partes', 'depois_luxacao', 'depois_hora', 'leitura_decisao',
+    'app_conduta', 'app_conduta_base', 'conduta_no_app_antes', 'depois_conduta', 'depois_conduta_hora', 'conduta_decisao',
+    'app_acerto_fratura', 'app_acerto_onde', 'app_acerto_partes', 'app_acerto_luxacao', 'app_acerto_conduta',
+    'depois_acerto_fratura', 'depois_acerto_onde', 'depois_acerto_partes', 'depois_acerto_luxacao', 'depois_acerto_conduta',
+    'efeito_fratura', 'efeito_onde', 'efeito_partes', 'efeito_luxacao', 'efeito_conduta', 'efeito_caso', 'ia_modelo', 'parou_na_conferencia', 'resultado_viu_respostas',
+    'conduta_primeiro_atendimento', 'respostas_vistas_em', 'primeira_resposta_do_especialista', 'resultado_do_residente', 'foto_repetida', 'leitura_vista_em', 'antes_conduta_hora', 'respondeu_sem_leitura', 'fora_da_conta'];
   function celula(v) {
     if (v === null || v === undefined) return '';
     if (typeof v === 'boolean') return v ? 'sim' : 'nao';
@@ -281,21 +530,72 @@ var Core = (function () {
     var ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (typeof v === 'string' ? v : '')); };   /* nao_sabia, nao_avaliavel ou em_branco */
     var linhas = [PLANILHA_COLUNAS.join(';')];
     (casos || []).forEach(function (c) {
-      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = e.antes || {}, i = e.ia || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, c.desfecho);
+      var r = porId[c.residente_id] || {}, e = (c.estudo && typeof c.estudo === 'object') ? c.estudo : {}, a = antesDe(e) || {}, i = e.ia || {}, d = desfechoLimpo(c.desfecho) || {}, k = acertoCaso(e, soEspecialista(c.desfecho)), leu = !!antesDe(e);   /* 0.31: o caso que parou na conferência sai com a leitura travada */
       if (e.previa && !Array.isArray(e.previa.vistas)) e = Object.assign({}, e, { previa: previaLimpa(e.previa) });
       var temRes = !!(d.partes || d.luxacao || d.conduta || d.fratura);
       var es = (e.estrato && typeof e.estrato === 'object') ? e.estrato : null, PN = { P: 'padrao', A: 'alternativa', D: 'discutir', E: 'evitar', nao_listada: 'nao_listada' };
       linhas.push([c.id, c.residente_id, r.nome || '', r.ano || '', r.criado || null, c.ano_no_caso || '', e.nivel, c.codigo || '', horaLocal(c.criado), c.criado, a.hora, c.antes_em, a.versao,
-        e.segundos, e.antes ? a.iaUsada === true : null, Array.isArray(c.vistas) ? c.vistas.filter(function (v) { return typeof v === 'string'; }).join('+') : '',
+        e.segundos, leu ? a.iaUsada === true : null, Array.isArray(c.vistas) ? c.vistas.filter(function (v) { return typeof v === 'string'; }).join('+') : '',
         a.partes, a.luxacao, a.headSplit, a.conduta, a.certeza, a.partesSugeridas, e.certezaDepois,
         e.partes, e.luxacao, e.condutaServico, e.idade, e.sugestao, e.estadoCaixa, e.dupla, e.fotoTrocada,
-        d.partes, d.luxacao, d.conduta, d.fonte, d.viuApp, temRes ? c.desfecho_quem : null, temRes ? c.desfecho_em : null, c.desfecho_trocas || 0,
+        d.partes, d.luxacao, d.conduta, d.fonte, d.viuApp, temRes ? c.desfecho_quem : null, temRes ? (c.desfecho_quem === 'residente' && c.desfecho_residente && c.desfecho_residente.em) || c.desfecho_em : null,   /* apagado o do responsável, vale a data em que o residente marcou */  c.desfecho_trocas || 0,
         ac(k.partes), ac(k.luxacao), ac(k.conduta), c.retirado_em || null, c.retirado_por || null,
         es ? es.id : null, es ? es.versao : null, es ? es.riscoCompleto : null, es ? (es.marcas || []).join('+') : null, es ? String(es.opcoes || '').replace(/;/g, ' ') : null,   /* os papéis separados por espaço: a célula não leva ponto e vírgula */
         PN[papelDe(a.conduta, es)] || null, PN[papelDe(d.conduta || e.condutaServico, es)] || null, es ? !!es.discordo : null, (es && es.discordo) ? es.discordo.motivo : null,
         e.tc, d.headSplit, e.reduzidaPS,
-        a.fratura, (a.tracos || []).join('+'), e.antes ? a.iaOculta === true : null, e.fratura, i.vistas ? i.vistas.join('+') : null, i.fratura, i.tracos ? i.tracos.join('+') : null, i.partes, i.luxacao, i.headSplit,
-        d.fratura, ac(k.fratura), i.motor, i.nota, a.horaLeitura || (e.previa && e.previa.hora) || null, e.antes ? a.condutaAposLeitura === true : null, e.previa ? e.previa.vistas.join('+') : null, e.semColo, e.fise].map(celula).join(';'));
+        a.fratura, (a.tracos || []).join('+'), leu ? a.iaOculta === true : null, e.fratura, i.vistas ? i.vistas.join('+') : null, i.fratura, i.tracos ? i.tracos.join('+') : null, i.partes, i.luxacao, i.headSplit,
+        d.fratura, ac(k.fratura), i.motor, i.nota, a.horaLeitura || (e.previa && e.previa.hora) || null, e.antes ? a.condutaAposLeitura === true : null, e.previa ? e.previa.vistas.join('+') : null, e.semColo, e.fise].concat(colunas031(e, a, d, k, c)).map(celula).join(';'));
+    });
+    return linhas.join('\r\n') + '\r\n';
+  }
+  /* um resultado inteiro numa célula só: "fratura=sim onde=cc+tm partes=3 conduta=reversa fonte=tc" */
+  function desfechoTexto(x) {
+    var d = desfechoLimpo(x); if (!d) return null;
+    return [['fratura', d.fratura], ['onde', d.tracos ? d.tracos.join('+') : null], ['partes', d.partes], ['luxacao', d.luxacao], ['headsplit', d.headSplit], ['conduta', d.conduta], ['fonte', d.fonte]].filter(function (q) { return !!q[1]; }).map(function (q) { return q.join('='); }).join(' ');
+  }
+  function colunas031(e, a, d, k, c) {
+    var desfecho = c.desfecho, ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (typeof v === 'string' ? v : '')); }, x = comparaCaso(e, desfecho), p = depoisLimpo(e.depois) || {}, cA = condutaAppLimpa(e.condutaApp), cD = condutaDepoisLimpa(e.condutaDepois) || {}, it = x.itens;
+    var de = function (campo) { return ITENS_COMPARA.map(function (q) { return campo === 'efeito' ? it[q].efeito : ac(it[q][campo]); }); };
+    return [d.tracos ? d.tracos.join('+') : null, d.condutaDe || (d.conduta ? 'primeiro_atendimento' : null), ac(k.onde), antesDe(e) ? a.pulou === true : null, p.fratura, (p.tracos || []).join('+'), p.partes, p.luxacao, p.hora, x.decisaoLeitura,
+      cA ? cA.topo.join('+') : null, cA ? cA.base : null, it.conduta.concorda, cD.conduta, cD.hora, x.decisaoConduta].concat(de('acertoApp'), de('acertoDepois'), de('efeito'), [x.efeito, e.ia ? e.ia.modelo : null, antesDe(e) ? a.parou === true : null, d.viuRespostas,
+      d.feita || (d.condutaDe !== 'especialista' ? d.conduta : null), c.desfecho_quem === 'responsavel' && d.viuRespostas !== true ? null : c.respostas_vistas_em, desfechoTexto(c.desfecho_cego), desfechoTexto(c.desfecho_residente || (c.desfecho_quem === 'residente' ? c.desfecho : null)), c.repete_de ? true : false, e.leituraVista || null, a.condutaHora, antesDe(e) ? a.semLeitura === true : null,
+      { doResidente: 'marcado_so_pelo_residente', repetidas: 'foto_repetida', fotoTrocada: 'foto_trocada' }[desfechoLimpo(desfecho) ? foraDaConta(c) : ''] || null]);
+  }
+  /* 0.31: a planilha para ler: uma linha por item de cada caso, com as quatro respostas lado a lado, por extenso */
+  var COMPARACAO_COLUNAS = ['caso', 'criado', 'residente', 'ano', 'item', 'residente_antes', 'app', 'residente_x_app', 'decisao_do_residente', 'residente_depois', 'especialista', 'confirmado_por', 'residente_antes_acertou', 'app_acertou', 'residente_depois_acertou', 'efeito_do_app', 'especialista_viu_as_respostas', 'foto_trocada', 'foto_repetida', 'residente_id', 'caso_id'];
+  var CMP_TX = { sim: 'há fratura', nao: 'não há fratura', duvida: 'não sabe', igual: 'igual', diferente: 'diferente', app_duvida: 'app em dúvida', app_nao_viu: 'app não apontou', app_nao_le: 'app não lê', igual_no_que_le: 'igual no que o app lê', nao_bate: 'partes não batem com o local', nao_sabia: 'não sabia', em_branco: 'em branco', sem_proposta: 'app sem proposta única',
+    nada_a_decidir: 'nada a decidir', manteve: 'manteve a sua', mudou_para_app: 'mudou para a do app', mudou_entre_apoiadas: 'trocou entre as empatadas do app', mudou_outra: 'mudou para outra', ficou_em_duvida: 'ficou em dúvida', sem_decisao: 'não decidiu', sem_leitura: 'não viu a leitura do app antes', sem_resposta_antes: 'pulou a sua leitura',
+    ajudou: 'ajudou', atrapalhou: 'atrapalhou', induziu_ao_erro: 'induziu ao erro', chegou_perto: 'chegou mais perto', ficou_mais_longe: 'ficou mais longe', chegou_perto_sozinho: 'chegou mais perto por conta própria', ficou_mais_longe_sozinho: 'ficou mais longe por conta própria', entre_apoiadas: 'entre as mais apoiadas', acertou_sozinho: 'passou a acertar por conta própria', errou_sozinho: 'passou a errar por conta própria', duvidou_sozinho: 'passou a não saber por conta própria', errado_para_duvida: 'errava e passou a não saber', certo_para_duvida: 'acertava e passou a não saber', parcial: 'em parte', certo_antes_e_depois: 'já acertava', errado_antes_e_depois: 'continuou sem acertar', nao_avaliavel: 'não avaliável', nao_le: 'app não lê', suspeita: 'só suspeitou' };
+  var REG_TX = { cc: 'colo cirúrgico', tm: 'tuberosidade maior', tme: 'tuberosidade menor', ca: 'colo anatômico', hs: 'head-split' }, LUX_TX = { nao: 'sem luxação', anterior: 'luxação anterior', posterior: 'luxação posterior', nao_avaliavel: 'não sabe' };
+  var COND_TX = { nao_operatorio: 'não operatório', fixacao: 'fixação', placa: 'placa', haste: 'haste', percutanea: 'osteossíntese percutânea', fixacao_tuberosidade: 'fixação da tuberosidade', hemiartroplastia: 'hemiartroplastia', reversa: 'reversa', artroplastia: 'artroplastia', outra: 'outra', nao_sei: 'não sabe' };
+  function respostaTx(q, r, app) {
+    if (!r) return '';
+    if (q === 'fratura') return r.fratura ? (app && r.fratura === 'duvida' ? 'suspeita de fratura' : CMP_TX[r.fratura]) : '';
+    if (q === 'onde') { var on = (r.tracos || []).filter(function (t) { return t !== 'hs'; }); return on.length ? on.map(function (t) { return REG_TX[t]; }).join(' + ') : (r.ondeNaoSabe ? 'não sabe' : (app && r.fratura && r.fratura !== 'nao' ? 'não definiu' : '')); }
+    if (q === 'partes') return r.partes ? (r.partes === '1' ? '1 parte' : r.partes + ' partes') : (r.partesNaoSabe ? 'não sabe' : (app && r.fratura ? 'não lê' : ''));
+    if (q === 'luxacao') return r.luxacao ? LUX_TX[r.luxacao] : (app && r.motor === 'aparelho' ? 'não lê' : '');
+    return '';
+  }
+  function linhasComparacao(est, desfecho) {
+    var e = (est && typeof est === 'object') ? est : {}, a = antesDe(e), i = e.ia || null, d = soEspecialista(desfecho), dp = depoisLimpo(e.depois), cA = condutaAppLimpa(e.condutaApp), cD = condutaDepoisLimpa(e.condutaDepois), k = comparaCaso(e, desfecho);
+    var ac = function (v) { return v === true ? 'certo' : (v === false ? 'errado' : (CMP_TX[v] || '')); }, out = [];
+    ITENS_COMPARA.forEach(function (q) {
+      var x = k.itens[q], c = q === 'conduta', batida = x.concorda === 'nao_bate' && a && a.partes && i && i.partes ? (a.partes === i.partes ? 1 : 2) : 0, l = { item: q, nome: ITEM_NOME[q], antes: c ? (a && a.conduta ? COND_TX[a.conduta] : '') : respostaTx(q, a), app: c ? (cA ? (cA.topo.length ? cA.topo.map(function (t) { return COND_TX[t]; }).join(' ou ') : (cA.base === 'por_partes' ? 'depende das partes' : 'sem proposta única')) : '') : respostaTx(q, i, true),
+        depois: c ? (cD ? COND_TX[cD.conduta] : '') : respostaTx(q, dp), especialista: c ? (d && d.conduta ? COND_TX[d.conduta] : '') : respostaTx(q, d), concorda: batida ? (batida === 1 ? 'igual' : 'diferente') + ' (partes não batem com o local)' : CMP_TX[x.concorda] || '', acertoAntes: ac(x.acertoAntes), acertoApp: ac(x.acertoApp), acertoDepois: ac(x.acertoDepois), efeito: CMP_TX[x.efeito] || '', bruto: x };
+      /* a decisão é uma só para a leitura; na linha do item ela diz se aquele item mudou */
+      var mexeu = c ? k.decisaoConduta : (!k.decisaoLeitura || !dp || !a ? null : (respostaTx(q, a) === l.depois ? (dp.viu && (batida === 2 || x.pede || ['diferente', 'nao_sabia', 'app_nao_viu'].indexOf(x.concorda) >= 0) && k.decisaoLeitura !== 'sem_resposta_antes' ? 'manteve' : (['sem_leitura', 'sem_resposta_antes'].indexOf(k.decisaoLeitura) >= 0 ? k.decisaoLeitura : ((q === 'onde' || q === 'partes') && a.fratura !== dp.fratura ? null : 'nada_a_decidir'))) : (k.decisaoLeitura === 'ficou_em_duvida' ? k.decisaoLeitura : (x.foi === true || (x.foi === null && l.depois === l.app) ? 'mudou_para_app' : 'mudou_outra'))));
+      l.decisao = CMP_TX[mexeu] || ''; if (l.antes || l.app || l.depois || l.especialista) out.push(l);
+    });
+    return out;
+  }
+  function planilhaComparacao(residentes, casos) {
+    var porId = {}; (residentes || []).forEach(function (r) { if (r && r.id !== undefined) porId[r.id] = r; });
+    var FT = { tc: 'TC', cirurgia: 'cirurgia', staff: 'staff', dois_staff: 'dois staffs', outro: 'outro' }, linhas = [COMPARACAO_COLUNAS.join(';')];
+    (casos || []).forEach(function (c) {
+      var r = porId[c.residente_id] || {}, d = desfechoLimpo(c.desfecho);
+      linhasComparacao(c.estudo, c.desfecho).forEach(function (l) {
+        linhas.push([c.codigo || c.id, horaLocal(c.criado), r.nome || '', c.ano_no_caso || r.ano || '', l.nome, l.antes, l.app, l.concorda, l.decisao, l.depois, l.especialista, d ? FT[d.fonte] + (c.desfecho_quem === 'residente' ? ' (marcado pelo residente)' : '') : '', l.acertoAntes, l.acertoApp, l.acertoDepois, l.efeito, d && c.desfecho_quem !== 'residente' ? d.viuRespostas : null, !!(c.estudo && c.estudo.fotoTrocada), !!c.repete_de, c.residente_id, c.id].map(celula).join(';'));
+      });
     });
     return linhas.join('\r\n') + '\r\n';
   }
@@ -657,6 +957,9 @@ var Core = (function () {
        A TC responde o head-split: feita sem head-split tira a suspeita; feita com head-split leva à caixa própria. */
     var comorbSim = c.comorb === true || c.comorb === 'sim', tabacoSim = c.tabaco === true || c.tabaco === 'sim';
     var tcFeita = f.tc === 'sem_headsplit' || f.tc === 'com_headsplit', hsConf = f.tc === 'com_headsplit', hsSusp = f.headsplit === 'suspeita' && !tcFeita;
+    /* 0.31: o critério é nomeado; "pelo menos um critério" não dizia qual */
+    function critCir() { var t = cirMotivos.map(function (k) { return { transl100: 'diáfise sem contato com a cabeça (translação de 100% ou mais)', tm10: 'tuberosidade maior desviada mais de 10 mm' }[k]; }).filter(Boolean);
+      return t.length ? 'critério para discutir cirurgia: ' + t.join(' e ') : 'pelo menos um critério para discutir cirurgia'; }
     var partes34 = f.partes === '3' || f.partes === '4', p34 = has(age) && age >= th.idadeECR && partes34, cirMotivos = [], alertaTipos = [];
     function add(id, kind, text, ev, src, curto) { var it = { id: id, kind: kind, text: text, ev: ev, src: src || [] }; if (curto) it.curto = curto; items.push(it); }
     /* escala em dúvida: os milímetros do AP ficam fora das regras, e a caixa não tranquiliza com eles */
@@ -675,11 +978,15 @@ var Core = (function () {
     /* 0.29: "não vejo fratura" só vale sozinho; com traço, partes, head-split ou TC positiva respondidos, o caso segue como fratura */
     var semFx = f.fratura === 'nao' && !f.fx_cc && !f.fx_tm && !f.fx_tme && !f.fx_ca && !f.partes && f.headsplit !== 'suspeita' && f.tc !== 'com_headsplit';
     var fxDuv = f.fratura === 'duvida' && !f.fx_cc && !f.fx_tm && !f.fx_tme && !f.fx_ca && !f.partes && f.headsplit !== 'suspeita' && f.tc !== 'com_headsplit';   /* 0.30: ninguém disse que há fratura, mas ela é suspeitada */
-    if (semFx && fxLux) add('R02c', 'urg', 'Luxação sem fratura vista nestas radiografias. Antes de reduzir, confira nas incidências se não há traço no colo: com dúvida, não reduza e peça TC. Radiografia depois da redução, para confirmar e procurar fratura. O app trata da fratura do úmero proximal: siga a rotina de luxação do serviço.', 'Regra de segurança');
+    var nInc = [f.v_ap, f.v_y, f.v_ax].filter(function (v) { return v === true; }).length;
+    if (semFx && fxLux) add('R02c', 'urg', 'Luxação sem fratura vista nestas radiografias.' + (nInc === 1 ? ' Falta a segunda incidência' + (f.v_ap ? ' (perfil escapular ou axilar)' : '') + ' antes de reduzir: numa só, a fratura escapa mais.' : '') + (f.lux === 'posterior' ? ' Na posterior, não reduza no PS sem o ortopedista.' : '') + ' Antes de reduzir, confira nas incidências se não há traço no colo: com dúvida, não reduza e peça TC. Radiografia depois da redução, para confirmar e procurar fratura. O app trata da fratura do úmero proximal: siga a rotina de luxação do serviço.', 'Regra de segurança');
     else if (fxDuv && fxLux) add('R02d', 'urg', 'Luxação com suspeita de fratura: não reduza antes de excluir traço no colo. Peça TC e avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos.', 'Coorte', [SRC.green22, SRC.robinson19]);
-    else if (luxReduzida) add('R02b', 'info', 'Fratura-luxação com fratura isolada da tuberosidade maior, já reduzida no PS e com raio-X depois da redução sem traço no colo. Meça o desvio da tuberosidade no raio-X depois da redução: é ele que orienta a conduta. Numa série, a redução fechada deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Se aparecer traço no colo, TC e avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    else if (luxReduzida) add('R02b', 'info', 'Fratura-luxação com fratura isolada da tuberosidade maior, já reduzida no PS e com raio-X depois da redução sem traço no colo. Meça o desvio da tuberosidade no raio-X depois da redução: é ele que orienta a conduta.' + (f.lux === 'posterior' ? '' : ' Numa série, a redução fechada deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%.') + ' Se aparecer traço no colo, TC e avaliação por ombrista.', f.lux === 'posterior' ? 'Regra de segurança' : 'Coorte', f.lux === 'posterior' ? [] : [SRC.mackenzie21]);
     /* 0.30: "só a tuberosidade maior" vem muitas vezes da leitura do app, que perde traço no colo. A redução no PS só é liberada quando a pessoa responde que procurou e não há traço no colo */
-    else if (fxLux && soTM && f.semColo === 'sim') add('R02b', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
+    /* 0.31: a série que apoia a redução no PS (Mackenzie 2021) só reduziu depois de duas incidências adequadas, e o resumo não separa a luxação posterior */
+    else if (fxLux && soTM && f.semColo === 'sim' && f.lux === 'posterior') add('R02f', 'urg', 'Luxação posterior com fratura da tuberosidade maior: não reduza no PS sem o ortopedista. A série que apoia a redução no PS (86% de sucesso) não informa, no resumo, o resultado na luxação posterior. Peça TC se houver qualquer dúvida de traço no colo.', 'Regra de segurança', [SRC.mackenzie21]);
+    else if (fxLux && soTM && f.semColo === 'sim' && nInc < 2) add('R02g', 'urg', 'Fratura-luxação com fratura isolada da tuberosidade maior, ' + (nInc === 0 ? 'sem as incidências informadas. Faltam duas incidências (AP e perfil escapular ou axilar)' : (f.v_ap ? 'vista só no AP. Falta a segunda incidência (perfil escapular ou axilar)' : 'vista em uma incidência só. Falta a segunda')) + ' antes de reduzir: ela confirma a direção da luxação e ajuda a procurar traço no colo. Na dúvida, não reduza: TC antes. Avaliação por ombrista.', 'Regra de segurança', [SRC.mackenzie21]);
+    else if (fxLux && soTM && f.semColo === 'sim') add('R02b', 'urg', 'Fratura-luxação anterior com fratura isolada da tuberosidade maior: a redução fechada no PS, sob sedação, é aceitável. Numa série, com duas incidências adequadas antes, deu certo em 86% das tentativas, e o traço propagou para o colo em 0,5%. Faça raio-X depois da redução, para confirmar a redução e procurar traço no colo. Se houver qualquer dúvida de traço no colo, não reduza: TC antes. Avaliação por ombrista.', 'Coorte', [SRC.mackenzie21]);
     else if (fxLux && soTM && f.reduzidaPS === 'sim') add('R02e', 'urg', 'Fratura-luxação já reduzida no PS, mas não se sabe se há traço no colo. Procure o traço no raio-X depois da redução. Se a dúvida continuar, peça TC e avaliação por ombrista antes de decidir.', 'Regra de segurança');
     else if (fxLux) add('R02', 'urg', (soTM ? 'Só a tuberosidade maior está marcada, e ' + (f.semColo === 'nao_sei' ? 'não se sabe' : 'falta responder') + ' se há traço no colo. ' : '') + 'Fratura-luxação com traço no colo, ou sem certeza de que a fratura é só da tuberosidade maior: não reduza no PS. Peça TC antes de qualquer redução e a avaliação por ombrista. Com traço no colo sem desvio, a tentativa de redução no PS desviou o traço em 6 de 8 casos. No Delphi do Neer Circle, a fratura-luxação de quatro partes foi o único padrão com consenso para cirurgia em idosos com comorbidades. Os ensaios randomizados não cobrem fratura-luxação.', 'Coorte', [SRC.green22, SRC.robinson19, SRC.neer]);
 
@@ -929,16 +1236,16 @@ var Core = (function () {
     }
     else if (raro2 && !semVista && !hsSusp && !hsConf) { estado = 'sem_padrao_raro'; level = 'warn'; title = 'Padrão raro: discuta com ombrista'; lead = 'Duas partes sem traço no colo cirúrgico, com fratura ' + (f.fx_ca && f.fx_tme ? 'do colo anatômico e da tuberosidade menor' : f.fx_ca ? 'do colo anatômico' : 'da tuberosidade menor') + ', é um padrão que os ensaios quase não incluíram: o rascunho não lista opções. Considere TC para confirmar o traço.'; }
     else if (semVista) { estado = 'sem_incidencias'; level = 'na'; title = 'Informe as incidências disponíveis'; lead = 'Sem saber quais incidências existem, o rascunho não considera a luxação excluída e não sugere nada.'; }
-    else if (hsConf) { estado = 'head_split'; level = 'warn'; title = 'Head-split ou traço articular confirmado na TC: decisão com ombrista'; lead = 'A TC confirmou head-split ou traço articular. Os ensaios randomizados e a posição canadense não cobrem esse padrão: o rascunho não aponta um padrão, e a lista de opções não tem papéis.'; }
+    else if (hsConf) { estado = 'head_split'; level = 'warn'; title = 'Head-split ou traço articular confirmado na TC: decisão com ombrista'; lead = 'A TC confirmou head-split ou traço articular. Os ensaios randomizados e a posição canadense não cobrem esse padrão: o rascunho não aponta um padrão, e a ordem da lista não é preferência.'; }
     else if (hsSusp) { estado = 'tc_antes'; level = 'warn'; title = 'Peça TC antes de decidir'; lead = 'Há suspeita de head-split ou traço articular. A radiografia não é confiável para isso, e o achado muda a conduta: o rascunho não sugere tratamento antes da TC.'; }
     else if (age < th.idadeECR && nMed === 0 && !temCir) { estado = 'sem_medidas'; level = 'na'; title = 'Marque os pontos para ver a sugestão'; lead = 'Nenhuma medida de desvio foi feita. O rascunho só sugere tratamento não operatório como padrão com as partes de Neer e as medidas essenciais.' + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : '');
       /* 0.29: com as partes de Neer, a proposta sai pela classificação e pelo paciente (o estrato), sem padrão e dizendo o que não foi verificado */
       if (soTM && !has(m.gtMm)) { title = TIT_TM_SEM; lead = LEAD_TM_SEM; }
       else if (partesOk) { title = TIT_SEM_MED; lead = LEAD_SEM_MED + (minFalta.length ? ' Falta: ' + minFalta.join(', ') + '.' : ''); } }
-    else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem pelo menos um critério de exceção.';
+    else if (temCir && age >= th.idadeECR) { estado = 'excecao_cirurgia'; level = 'warn'; title = 'Padrão não operatório, com critério para discutir cirurgia'; lead = 'A evidência geral favorece não operar nesta idade, mas este caso tem ' + critCir() + '.';
       /* 0.27: o título acompanha o padrão da fratura; o estado e a cor não mudam */
       if (soTM && cirMotivos.indexOf('tm10') >= 0) { title = 'Tubérculo maior isolado desviado mais de 10 mm: fora dos ensaios, discuta a fixação com ombrista'; lead = 'Os ensaios randomizados e a posição canadense não incluíram o tubérculo maior isolado. Acima de 10 mm de desvio, a escolha entre fixar e não operar é do ombrista, com o paciente.'; }
-      else if (p34) { title = 'Decisão compartilhada, com critério para discutir cirurgia'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente, e este caso tem pelo menos um critério de consenso para discutir cirurgia.'; } }
+      else if (p34) { title = 'Decisão compartilhada, com critério para discutir cirurgia'; lead = 'Fratura em ' + f.partes + ' partes a partir de 60 anos. O tratamento não operatório e a artroplastia reversa são opções a discutir com o paciente, e este caso tem ' + critCir() + '.'; } }
     else if (temCir) { estado = 'discutir_cirurgia'; level = 'warn'; title = 'Discutir cirurgia com ombrista'; lead = 'Há critério de desvio numa faixa etária em que os consensos favorecem operar.'; }
     else if (escRuim && has(gtBruto)) { estado = 'sem_escala'; level = 'na'; title = 'Confira a escala para ver a sugestão'; lead = 'O círculo da cabeça (H1 a H3) parece errado, e o desvio da tuberosidade maior em milímetros não é confiável. Confira os três pontos: o rascunho não sugere conduta com a escala em dúvida.'; }
     else if (faltaTr) { estado = 'falta_translacao'; level = 'warn'; title = 'Falta medir a translação'; lead = 'Ângulo de ' + fmt(m.nsa, 0) + '°, no corte de varo (' + th.varo + '°) ou abaixo, e a translação entre a cabeça e a diáfise não foi medida. ' + TXTR + ' Marque S1, S2 e a diáfise (P1, P2, X1, X4) no AP, ou os pontos do perfil: o rascunho não sugere conduta sem a translação.'; }
@@ -1094,7 +1401,8 @@ var Core = (function () {
       return { partes: p, nome: PARTES_SE[p], res: r, est: e && e.opcoes && e.opcoes.length ? e : null, chave: e ? papeisTexto(e.opcoes) + '|' + e.osso : r.estado + '|' + r.title };
     });
     /* três e quatro partes com a mesma lista viram uma linha só */
-    if (semP && lin[2].chave === lin[3].chave) { lin[2].nome = 'Três ou quatro partes'; lin[2].partes = '3+4'; lin.pop(); }
+    if (semP && lin[2].chave === lin[3].chave) { lin[2].nome = 'Três ou quatro partes'; lin[2].partes = '3+4'; lin.pop();
+      if (c.idade < 60) { var xj = Object.assign({}, ctx, { f: Object.assign({}, g, { partes: '3', conjunta: true }) }), ej = estratoDo(evaluate(xj), xj); if (ej && ej.opcoes && ej.opcoes.length) lin[2].est = ej; } }
     if (semP) lin[1].nome = 'Duas partes (' + (g.fx_cc ? 'colo cirúrgico' : [g.fx_ca && 'colo anatômico', g.fx_tm && 'tuberosidade maior', g.fx_tme && 'tuberosidade menor'].filter(Boolean).join(' ou ') || 'colo cirúrgico') + ')';
     var gt = ctx.m && has(ctx.m.gtMm);
     return { se: se, semPartes: semP, linhas: lin, nota: gt ? '' : 'Se a tuberosidade maior estiver fraturada, meça o desvio dela: 5 mm ou mais pode mudar a conduta, mesmo em uma parte.' };
@@ -1126,7 +1434,7 @@ var Core = (function () {
     alerta: 'Alerta: as medidas deste caso pedem atenção antes de decidir (o motivo está na caixa).',
     excecao: 'Exceção: translação de 100% ou mais, ou tubérculo maior desviado mais de 10 mm, a partir de 60 anos.',
     vascular: 'Vascular: diáfise medializada com translação de 100% ou mais, ou fratura-luxação. Cheque pulsos e perfusão.',
-    varo6064: 'Varo entre 60 e 64 anos: ângulo abaixo de 115°, numa faixa de idade sem ensaio randomizado.',
+    varo6064: 'Varo entre 60 e 64 anos: ângulo abaixo de 115°, numa faixa de idade sem ensaio que decida.',
     fora_ensaios: 'Fora dos ensaios: os ensaios randomizados não cobrem o tubérculo maior isolado.',
     fronteira_idade: 'Fronteira de idade: entre 55 e 65 anos, um ano a mais ou a menos troca o estrato.',
     no_limite: 'No limite: uma medida está dentro do erro de medida de um corte que muda a sugestão.'
@@ -1152,7 +1460,7 @@ var Core = (function () {
     varo6064: LE('Pesa contra: varo abaixo de 115° teve pior Oxford sem cirurgia numa coorte de 3 e 4 partes.', [SRC.matheron24], 'Coorte', '104 pacientes com fratura de 3 e 4 partes tratados sem cirurgia'),
     cb2004: LE('Em 2 partes impactadas em varo, o grau de varo não piorou a função em 1 ano; a idade foi o principal preditor.', [SRC.cb2004], 'Coorte', '99 pacientes com fratura A2.2 impactada em varo, tratados sem cirurgia'),
     tabaco: LE('Tabagismo é preditor independente de pseudartrose sem cirurgia.', [SRC.goudie], 'Coorte', POP_GOUDIE),
-    jovemSemEnsaio: LE('Sem ensaio nesta idade: o resultado dos ensaios a partir de 60 anos não se transfere.', [SRC.cochrane, SRC.lapner], 'Revisão', 'Cochrane 2022: evidência ausente ou insuficiente abaixo de 60 anos; posição canadense: efeito desconhecido nos mais jovens', 'Em andamento: Young Shoulder CARE, ensaio de 50 a 65 anos, osteossíntese contra não operatório, 60 pacientes previstos.'),
+    jovemSemEnsaio: LE('Ensaios insuficientes nesta idade: o resultado a partir de 60 anos não se transfere.', [SRC.cochrane, SRC.lapner], 'Revisão', 'Cochrane 2022: evidência ausente ou insuficiente abaixo de 60 anos; posição canadense: efeito desconhecido nos mais jovens', 'Em andamento: Young Shoulder CARE, ensaio de 50 a 65 anos, osteossíntese contra não operatório, 60 pacientes previstos.'),
     sgaPlaca: LE('St. Gallen: placa se a reconstrução estável for possível, abaixo de 65 anos.', [SRC.spross19], 'Coorte', 'algoritmo de nível III, coorte prospectiva de 192 pacientes'),
     kersch: LE('Abaixo de 50 anos, a placa foi a preferência em padrões complexos num levantamento de cirurgiões.', [SRC.kersch], 'Opinião de cirurgiões', '340 cirurgiões, 7.012 cenários; preferência, não resultado', 'Entre 50 e 70 anos houve equilíbrio entre placa e reversa.'),
     artroSga: LE('Último recurso nesta idade: o St. Gallen indica hemiartroplastia quando a reconstrução estável não é possível, abaixo de 65 anos. Não há ensaio.', [SRC.spross19], 'Coorte', 'algoritmo de nível III, coorte prospectiva de 192 pacientes'),
@@ -1171,8 +1479,9 @@ var Core = (function () {
     placaValgoOk: LE('No valgo, a placa falhou bem menos que no varo: complicações em 19% contra 79%.', [SRC.solberg], 'Coorte', '70 placas bloqueadas em pacientes acima de 55 anos com 3 e 4 partes, estudo retrospectivo', 'Constant de 71 contra 63; melhor resultado com extensão metafisária acima de 2 mm.'),
     placaValgoLim: LE('No valgo, a placa só se discute abaixo de 70 anos e com osso bom (DTI de 1,4 ou mais).', [SRC.solberg, SRC.spross19], 'Coorte', 'Solberg: 70 placas acima de 55 anos, retrospectivo; St. Gallen: abaixo de 65 anos ou osso bom, nível III'),
     kussad: LE('Contra o não operatório, a reversa somou 8 pontos de Constant em média, perto do mínimo importante (9,3), com certeza baixa.', [SRC.kussad, SRC.miquel24, SRC.hanisch26, SRC.du26], 'ECR', 'metanálise de 3 ensaios, 190 pacientes de 60 anos ou mais com 3 e 4 partes', '+8,49 (0,53 a 16,46); com o intervalo modificado, −0,55 a 17,53. Complicações em 5 de 90 contra 4 de 100; reoperação só após reversa (2 de 90). Miquel 2024, acima de 70 anos: 8,84 (1,57 a 16,11). Hanisch 2026, 60 a 90 anos: WOOS de 76,9 contra 56,2 (mínimo importante de 12,4), estudo pequeno. Reversa primária com menos revisão que a de salvamento: risco relativo de 0,41 em 17 estudos observacionais (Du 2026); parte da diferença pode ser seleção.'),
-    revIdade: LE('Os ensaios da reversa tiveram média de idade acima de 70 anos.', [SRC.miquel24, SRC.hanisch26], 'ECR', 'Miquel 2024: acima de 70 anos; Hanisch 2026: 60 a 90 anos, média de 72,9'),
-    rev80: LE('A partir de 80 anos, a reversa melhorou a dor, sem ganho de função sobre o não operatório.', [SRC.lopiz19, SRC.lopiz25lp], 'ECR', '59 pacientes analisados, de 80 anos ou mais, com 3 ou 4 partes', 'Nos sobreviventes do mesmo ensaio, com cerca de 7,5 anos, o Constant foi de 62 contra 51 a favor da reversa (29 de 62 pacientes; Lopiz 2025).'),
+    revIdade: LE('Pesa contra: os ensaios da reversa tiveram média de idade acima de 70 anos.', [SRC.miquel24, SRC.hanisch26], 'ECR', 'Miquel 2024: acima de 70 anos; Hanisch 2026: 60 a 90 anos, média de 72,9'),
+    rev80: LE('A partir de 80 anos, em 12 meses, a reversa melhorou a dor, sem ganho de função sobre o não operatório.', [SRC.lopiz19], 'ECR', '59 pacientes analisados, de 80 anos ou mais, com 3 ou 4 partes'),
+    rev80lp: LE('No mesmo ensaio, com cerca de 7,5 anos, a função foi melhor com a reversa (Constant de 62 contra 51) e a dor foi igual.', [SRC.lopiz25lp], 'ECR', 'só os 29 sobreviventes, de 62 pacientes: resultado a confirmar'),
     revValgo: LE('Não equivalente neste padrão: os ensaios da reversa não separaram a impactada em valgo.', [SRC.delphi, SRC.hanisch26], 'ECR', 'o DelPhi incluiu só fraturas AO/OTA B2 e C2; NITEP e Hanisch não relataram o valgo à parte'),
     contraParcial: LE('Pesa contra: a ajuda parcial se associou a pior resultado depois da reversa, com razão de chances de 3,6.', [SRC.lopiz26crit], 'Coorte', '117 reversas em pacientes de 75 anos ou mais com 3 ou 4 partes, coorte retrospectiva', 'IC 95% de 1,5 a 8,4, em análise univariada; na multivariada, só o ASA ficou independente.'),
     revIndep: LE('Os ensaios da reversa incluíram pacientes independentes.', [SRC.delphi, SRC.hanisch26], 'ECR', 'DelPhi: sem demência nem doença neurológica; Hanisch: sem pacientes institucionalizados nem com baixa cooperação'),
@@ -1182,10 +1491,12 @@ var Core = (function () {
     platzer: LE('Desvio abaixo de 5 mm: 97% de resultados bons ou excelentes sem cirurgia.', [SRC.platzer], 'Série de casos', '135 pacientes com desvio de 1 a 5 mm, tratados sem cirurgia e seguidos por 3,7 anos em média', 'Acima de 3 mm o resultado foi um pouco pior, sem significância estatística; pacientes na oitava e na nona décadas tiveram resultado pior.'),
     park: LE('Atividade acima da cabeça: fixar a partir de 3 mm é opinião, tirada de uma série pequena de operados.', [SRC.park97], 'Opinião de especialistas', '14 pacientes operados', 'A mesma fonte sugere fixar acima de 5 mm em jovem ativo.'),
     tmDiverge: LE('Entre 5 e 10 mm as fontes divergem: a AO considera significativo acima de 5 mm, e o St. Gallen indica fixar acima de 5 mm abaixo de 65 anos ou com osso bom.', [SRC.ao, SRC.spross19], 'Opinião de especialistas', 'St. Gallen: algoritmo de nível III, coorte prospectiva de 192 pacientes'),
+    tmAcima: LE('A AO já considera significativo o desvio acima de 5 mm, e o St. Gallen indica fixar abaixo de 65 anos ou com osso bom. Não há ensaio.', [SRC.ao, SRC.spross19], 'Opinião de especialistas', 'St. Gallen: algoritmo de nível III, coorte prospectiva de 192 pacientes'),
     tmSemEnsaio: LE('Sem ensaio para o tubérculo maior isolado: para a Cochrane, a evidência é ausente ou insuficiente.', [SRC.cochrane], 'Revisão', 'fratura de tubérculo em 2 partes; PROFHER e NITEP exigiam traço no colo'),
     tmFora: LE('Acima de 10 mm não há ensaio: a posição canadense excluiu o tubérculo isolado, e para a Cochrane a evidência é ausente ou insuficiente.', [SRC.lapner, SRC.cochrane], 'Revisão', 'tubérculo maior isolado: fora da posição canadense, do PROFHER e do NITEP'),
     ripoll: LE('Medidas em 2D subestimaram o desvio do tubérculo em 1 a 2,6 mm contra a medida 3D: perto de 5 ou de 10 mm, considere TC.', [SRC.ripoll], 'Estudo de medida', '77 TCs; medidas 2D projetadas da própria TC, não de radiografia simples'),
-    tmFragil: LE('Pesa contra: na baixa reserva, a fixação do tubérculo é evitada por consenso; não há estudo nesta população.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado'),
+    excArterial: LE('Exceção: lesão arterial, em que redução e fixação fazem parte do reparo. Diáfise sem contato com a cabeça: investigue a artéria.', [SRC.kriechling24], 'Coorte', 'série de lesões arteriais em fratura do úmero proximal'),
+    tmFragil: LE('Pesa contra: não há estudo da fixação do tubérculo nesta população, e os autores do Delphi favorecem o não operatório no paciente mais doente.', [SRC.neer], 'Opinião de especialistas', 'Delphi com 86 especialistas; no paciente de 75 anos com comorbidades, só houve consenso na fratura-luxação de 4 partes, para operar'),
     hsPeters: LE('Osteossíntese do head-split: complicações em 88% numa série de casos.', [SRC.peters], 'Série de casos', '30 casos (24 osteossínteses, 4 reversas e 2 hemiartroplastias), nível IV', 'Necrose em 42%, revisão em 29% e falha clínica em 50% das osteossínteses.'),
     hsReversa: LE('Os autores da série concluem que a reversa pode ser a opção mais previsível em idosos.', [SRC.peters], 'Série de casos', '30 casos, nível IV; só 4 reversas'),
     hsCons: LE('Head-split é fator de decisão em dois consensos de especialistas.', [SRC.dach, SRC.floyd], 'Consenso', 'Delphi com 18 ombristas e Delphi com 29 cirurgiões'),
@@ -1237,11 +1548,11 @@ var Core = (function () {
     var fuma = simNao(c.tabaco) === 'sim' ? LN.tabaco : null;
     var r30 = null;
     res.items.forEach(function (i) { if (i.id === 'R30' && i.curto && !aGoudie) r30 = LE(i.curto, [SRC.goudie], 'Coorte', POP_GOUDIE); });
-    function op(id, papel, linhas, nome) { ops.push({ id: id, nome: nome || OPCOES_ESTRATO[id], papel: papel, linhas: linhas.filter(Boolean) }); }
+    function op(id, papel, linhas, semEnsaio) { ops.push({ id: id, nome: OPCOES_ESTRATO[id], papel: papel, linhas: linhas.filter(Boolean), semEnsaio: semEnsaio === true }); }
     var fragTx = [mot.dependente ? 'dependência' : '', mot.cog ? 'comprometimento cognitivo grave' : '', mot.comorb ? 'comorbidade grave' : ''].filter(Boolean);
     var leveTx = [mot.demanda ? 'baixa demanda' : '', mot.parcial ? 'ajuda parcial' : ''].filter(Boolean);
-    var favorFragil = LE('Pesa a favor: ' + listaOu(fragTx.length ? fragTx : ['dependência', 'comprometimento cognitivo grave', 'comorbidade grave']) + '.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado');
-    var favorLeve = LE('Pesa a favor: ' + listaOu(leveTx.length ? leveTx : ['baixa demanda', 'ajuda parcial']) + '.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; preferência, não resultado');
+    var favorFragil = LE('Pesa a favor: ' + listaOu(fragTx.length ? fragTx : ['dependência', 'comprometimento cognitivo grave', 'comorbidade grave']) + '. Os autores do Delphi favorecem o não operatório, sem consenso formal.', [SRC.neer], 'Opinião de especialistas', 'Delphi com 86 especialistas; as comorbidades e a demanda pesam na decisão, mas no idoso doente só houve consenso na fratura-luxação de 4 partes');
+    var favorLeve = LE('Pesa a favor: ' + listaOu(leveTx.length ? leveTx : ['baixa demanda', 'ajuda parcial']) + '. No Delphi, a demanda pesa na decisão, sem consenso sobre operar.', [SRC.neer], 'Opinião de especialistas', 'Delphi com 86 especialistas; a demanda funcional pesa na decisão, sem consenso sobre operar ou não');
     var contraFragil = LE('Pesa contra: ' + listaOu(fragTx.length ? fragTx : ['dependência', 'comprometimento cognitivo grave', 'comorbidade grave']) + ' se associou a pior resultado depois da reversa, em estudo retrospectivo.', [SRC.lopiz26crit], 'Coorte',
       '117 reversas em pacientes de 75 anos ou mais com 3 ou 4 partes, coorte retrospectiva', 'Comprometimento cognitivo grave foi o preditor mais forte (p < 0,001); Charlson acima de 5 com razão de chances de 2,7 (1,1 a 6,3); falta de apoio social, 4,1 (1,2 a 13,6). Análise univariada: na multivariada, só o ASA ficou independente.');
     var prazo = (has(m.nsa) && m.nsa < th.varo) || exTransl ? LN.prazoArtro : null;
@@ -1254,20 +1565,20 @@ var Core = (function () {
         op('naoop', P, [favor, LN.platzer, fuma]);
         if (acima && !baixa) op('fixtm', 'D', [LN.park]);
       } else if (banda === 'm5a10') {
-        if (jov) { op('fixtm', 'A', [LN.tmDiverge, LN.ripoll]); op('naoop', 'A', [LN.tmSemEnsaio, fuma]); }
-        else { op('naoop', P, [favor, LN.tmSemEnsaio, fuma]); op('fixtm', baixa ? 'E' : 'D', baixa ? [LN.tmFragil, LN.tmDiverge] : [LN.tmDiverge, LN.ripoll]); }
-      } else if (jov) { op('fixtm', 'A', [LN.tmDiverge, LN.tmFora]); op('naoop', 'D', [LN.tmFora, fuma]); }
-      else if (nivel === 'com') { op('naoop', 'A', [LN.tmFora, fuma]); op('fixtm', 'A', [LN.tmFora, LN.tmDiverge, LN.ripoll]); }
+        if (jov) { op('fixtm', 'A', [LN.tmDiverge, LN.ripoll], true); op('naoop', 'A', [LN.tmSemEnsaio, fuma], true); }
+        else { op('naoop', P, [favor, LN.tmSemEnsaio, fuma], true); op('fixtm', baixa ? 'E' : 'D', baixa ? [LN.tmFragil, LN.tmDiverge] : [LN.tmDiverge, LN.ripoll]); }
+      } else if (jov) { op('fixtm', 'A', [LN.tmAcima, LN.tmFora]); op('naoop', 'D', [LN.tmFora, fuma]); }
+      else if (nivel === 'com') { op('naoop', 'A', [LN.tmFora, fuma], true); op('fixtm', 'A', [LN.tmAcima, LN.tmFora, LN.ripoll], true); }
       else { op('naoop', 'A', [favor, LN.tmFora, fuma]); op('fixtm', nivel === 'leve' ? 'D' : 'E', nivel === 'leve' ? [LN.tmFora, LN.tmDiverge] : [LN.tmFragil, LN.tmFora]); }
     } else if (jov) {
-      var fragJ = mot.dependente || mot.cog || mot.comorb, pct = f.partes === '4' ? (f.impac === 'valgo' ? 95 : 100) : 98;
-      op('fix', 'A', [LE('Especialistas: ' + pct + '% operariam uma vinheta parecida, num paciente de 55 anos saudável. É preferência, não resultado.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; o resumo não informa o grau de desvio da vinheta'),
+      var fragJ = mot.dependente || mot.cog || mot.comorb, pct = f.conjunta ? '95% a 100%' : (f.partes === '4' ? (f.impac === 'valgo' ? '95%' : '100%') : '98%');   /* 0.31: três ou quatro partes numa linha só: a faixa, conforme o padrão */
+      op('fix', 'A', [LE('Especialistas: ' + pct + ' operariam uma vinheta parecida, num paciente de 55 anos saudável' + (f.conjunta ? ', conforme o padrão' : '') + '. É preferência, não resultado.', [SRC.neer], 'Consenso', 'Delphi com 86 especialistas; o resumo não informa o grau de desvio da vinheta'),
         LN.sgaPlaca, (p34 && age < 50) ? LN.kersch : null]);
       op('naoop', (!p34 || fragJ) ? 'A' : 'D', [fragJ ? favorFragil : null, LN.jovemSemEnsaio, r30, fuma]);
       if (p34) op('artro', 'D', [LN.artroSga]);
     } else if (!p34) {
       /* 60+ com 2 partes: simples (com reserva) ou baixa reserva */
-      var motivos = [aGoudie ? LN.motGoudie : null, (aDelphi && !aGoudie) ? LN.motDelphi2 : null, exTransl ? LN.motTransl100 : null, exTm ? LN.motTm10 : null,
+      var motivos = [aGoudie ? LN.motGoudie : null, exTransl ? LN.motTransl100 : null, exTm ? LN.motTm10 : null, (aDelphi && !aGoudie) ? LN.motDelphi2 : null,
         (varo && nivel === 'com') ? LN.motVaro : null, vasc ? LN.motVasc : null].filter(Boolean);
       if (nivel === 'fragil') motivos = vasc ? [LN.motVasc] : [];
       op('naoop', P, [aGoudie ? LN.contraGoudie : null, nivel === 'fragil' ? favorFragil : (nivel === 'leve' ? favorLeve : null), varo ? LN.varo6064 : null, varo ? LN.cb2004 : null, LN.nitep2, LN.profher, LN.cb2001, r30, fuma]);
@@ -1289,7 +1600,7 @@ var Core = (function () {
         lPlaca = [LN.placaNitep, c4 ? LN.placa6064ok : LE('De 60 a 64 anos, a placa só se discute com DTI de 1,4 ou mais, sem cominuição medial e com os critérios de Hertel ausentes. Neste caso: ' + falta.join('; ') + '.', [SRC.spross19, SRC.vacc, SRC.osterhoff], 'Coorte', 'St. Gallen: placa abaixo de 65 anos ou com osso bom, nível III')].concat(extraPlaca);
       } else { papelPlaca = 'E'; lPlaca = [LN.placaNitep].concat(extraPlaca); }
       op('naoop', (nivel === 'com') ? 'A' : P, contraN.concat([nivel === 'fragil' ? favorFragil : (nivel === 'leve' ? favorLeve : null), nEvid, valgo ? LN.nitep34 : ((f.partes === '4' && age >= 65) ? LN.boons : null), exTm ? LN.tm10em34 : null, fuma]));
-      op('reversa', (nivel === 'com' && !valgo) ? 'A' : 'D', reservaLinhas.concat([(valgo && nivel === 'com') ? LN.revValgo : null, age < 65 ? LN.revIdade : null, age >= 80 ? LN.rev80 : null, LN.kussad, (aDelphi && age >= 65 && age <= 85) ? LN.delphi : null, prazo]));
+      op('reversa', (nivel === 'com' && !valgo) ? 'A' : 'D', reservaLinhas.concat([(valgo && nivel === 'com') ? LN.revValgo : null, age >= 80 ? LN.rev80 : null, age >= 80 ? LN.rev80lp : null, LN.kussad, age < 65 ? LN.revIdade : null, (aDelphi && age >= 65 && age <= 85) ? LN.delphi : null, prazo]));
       op('placa', papelPlaca, lPlaca);
       op('hemi', 'E', [LN.hemiCan, (f.partes === '4' && age >= 65) ? LN.boons : null]);
     }
@@ -1332,16 +1643,34 @@ var Core = (function () {
     var sem = grupos.map(function (g) { var r = grupos.filter(function (x) { return x !== g; }); return [0, 1].map(function (k) { return papeisCom(r, k); }); });
     var so = grupos.map(function (g) { return [0, 1].map(function (k) { return papeisCom([g], k); }); });
     ops.forEach(function (o) {
+      /* 0.31: no idoso frágil só a lesão arterial (ou a diáfise sem contato, que põe a artéria em risco) muda o papel da fixação: fica em EVITAR, com a exceção escrita */
+      if (nivel === 'fragil' && o.papel === 'E' && (o.id === 'placa' || o.id === 'fix' || o.id === 'fixtm')) {
+        if (todos.concat.apply(todos, so).some(function (p) { return p[o.id] !== 'E'; })) { o.linhas = o.linhas.slice(0, 1).concat([LN.excArterial], o.linhas.slice(1)).slice(0, 3); o.detalhes = o.detalhes.slice(0, 1).concat([LN.excArterial], o.detalhes.slice(1)); }
+        return;
+      }
       if (o.papel !== 'E' || !todos.concat.apply(todos, so).some(function (p) { return p[o.id] !== 'E'; })) return;
       var pesa = grupos.filter(function (g, i) { return so[i].some(function (p) { return p[o.id] !== 'E'; }) || sem[i].every(function (p) { return p[o.id] === 'E'; }); });
       if (!pesa.length) pesa = grupos;
       o.papel = 'D'; o.papelNome = PAPEIS.D; o.depende = true;
-      var l = LE('Depende do que falta medir (' + listaE2(pesa.map(function (g) { return g.nome; })) + '): com as medidas, esta opção pode passar a EVITAR.', [], 'Regra do app', '');
+      var l = LE('Depende do que falta medir (' + listaE2(pesa.map(function (g) { return g.nome; })) + '): com as medidas, esta opção pode passar a “Evitar”.', [], 'Regra do app', '');
       o.linhas = [l].concat(o.linhas).slice(0, 3); o.detalhes = [l].concat(o.detalhes);
     });
     return ops;
   }
   function listaE2(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || ''); }
+  /* 0.31: o degrau de cada opção na lista, em palavras: a ordem é a do apoio na literatura, e no mesmo degrau estão empatadas */
+  function degrausDe(ops) {
+    ops = ops || []; var topo = ['P', 'A'].filter(function (p) { return ops.some(function (o) { return o.papel === p; }); })[0], n = ops.filter(function (o) { return o.papel === topo; }).length;
+    return ops.map(function (o) { return !o.papel ? '' : (o.papel === 'E' ? 'Evitar' : (o.papel === topo ? (o.semEnsaio ? (o.papel === 'P' || n === 1 ? 'Primeira opção, sem ensaio' : 'Sem ensaio: a discutir') : (n > 1 ? 'Mais apoiada, empatada' : 'Mais apoiada')) : (o.id === 'artro' ? 'Último recurso' : o.papel === 'A' ? 'Alternativa' : (o.depende ? 'Depende de medir' : 'Só em caso escolhido')))); });
+  }
+  /* 0.31: as frases que a lista mostra sem tocar. Fora de "Evitar", a primeira é a que sustenta o degrau (nas do meio, o motivo para discutir); a que pesa contra vem embaixo, também à vista */
+  function frasesDe(o) {
+    var l = (o.detalhes && o.detalhes.length ? o.detalhes : o.linhas) || [], acha = function (re, nao) { return l.filter(function (x) { return re.test(x.texto) !== !!nao; })[0]; }, contra = acha(/^Pesa contra/), exc = acha(/^Exceção/);
+    if (!o.papel || !l.length) return l.slice(0, 1);
+    if (o.papel === 'E') return [l[0], exc && exc !== l[0] ? exc : null].filter(Boolean);
+    var a = (o.papel === 'D' ? acha(/^(Motivo para discutir|Depende do que)/) : null) || acha(/^Pesa contra/, true) || l[0];
+    return [a, contra && contra !== a ? contra : null].filter(Boolean);
+  }
   function papeisTexto(ops) { return (ops || []).map(function (o) { return o.id + ':' + (o.papel || '-'); }).join(';'); }
   /* o estrato do caso. Devolve null onde a caixa não lista opções (urgência, dado faltando, TC pendente, partes e medidas que não batem, varo não excluído),
      sem as partes de Neer, ou com 1 parte e medida que atinge desvio. */
@@ -1352,7 +1681,7 @@ var Core = (function () {
     if (res.estado === 'head_split') {
       var hs = [{ id: 'reversa', linhas: [LN.hsReversa, LN.hsFora] }, { id: 'fix', linhas: [LN.hsPeters, LN.hsPrazo] }, { id: 'hemi', linhas: [LN.hsFora] }, { id: 'naoop', linhas: [LN.hsCons, LN.hsFora] }];
       hs.forEach(function (o) { o.nome = OPCOES_ESTRATO[o.id]; o.papel = null; o.papelNome = ''; o.detalhes = o.linhas.slice(); });
-      return { versao: ESTRATO_VERSAO, id: 'fora_headsplit', nome: 'Fora dos estratos · head-split ou traço articular confirmado na TC', intro: 'Os ensaios randomizados e a posição canadense não cobrem head-split: a lista não tem papéis.',
+      return { versao: ESTRATO_VERSAO, id: 'fora_headsplit', nome: 'Fora dos estratos · head-split ou traço articular confirmado na TC', intro: 'Os ensaios randomizados e a posição canadense não cobrem head-split: a ordem da lista não é preferência.',
         osso: 'fora', paciente: null, reserva: { completa: reservaDo(c).completa, faltam: [] }, marcas: [], marcasVisiveis: [], atencao: [], calculadora: null, semPapeis: true, pedir: [], opcoes: hs,
         nota: 'Nenhuma é o padrão, e a ordem da lista não é preferência: decisão com ombrista.' };
     }
@@ -1374,8 +1703,8 @@ var Core = (function () {
     if (osso === 'sem_desvio') { id = 'sem_desvio'; nome = 'Sem desvio · 1 parte'; ops = opcoesE(rv.nivel || 'com'); paciente = jov ? 'jovem' : (rv.nivel || 'a_informar'); }
     else if (jov) {
       ops = opcoesE('com');
-      if (osso === 'tm') { id = 'tm_jovem'; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · abaixo de 60 anos'; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
-      else { id = 'jovem'; nome = 'Jovem desviada · ' + NP[partes] + (valgo ? ', impactada em valgo' : ''); intro = 'Abaixo de 60 anos não há ensaio randomizado: os papéis vêm de consenso de especialistas.'; }
+      if (osso === 'tm') { id = 'tm_jovem'; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · abaixo de 60 anos'; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: a ordem vem de séries e da opinião de especialistas.'; }
+      else { id = 'jovem'; nome = 'Jovem desviada · ' + NP[partes] + (valgo ? ', impactada em valgo' : ''); intro = 'Abaixo de 60 anos nenhum ensaio decide: eles incluíram poucos pacientes dessa idade. A lista vem da opinião de especialistas.' + (partes === '2' ? ' Por isso o empate: 98% deles operariam, mas nenhum ensaio mostrou vantagem.' : ''); }
     } else {
       var nivel = rv.nivel;
       if (!nivel) {
@@ -1387,11 +1716,11 @@ var Core = (function () {
         pedir = rv.faltam.slice(); paciente = 'a_informar';
         id = (osso === 'tm' ? 'tm_' : '') + 'reserva_a_informar';
         nome = (osso === 'tm' ? 'Tubérculo maior isolado · ' + bandaTx : '60+ · ' + NP[partes] + (valgo ? ', impactada em valgo' : '')) + ' · reserva a informar';
-        intro = semPapeis ? 'Para ver o papel de cada opção, responda no passo do paciente: ' + pedir.join(', ') + '. Sem isso, a lista abaixo não tem papéis.'
-          : 'Falta responder sobre o paciente (' + pedir.join(', ') + '), mas a resposta não mudaria nenhum papel abaixo.';
+        intro = semPapeis ? 'Para ver a ordem de apoio, responda no passo do paciente: ' + pedir.join(', ') + '.'
+          : 'Falta responder sobre o paciente (' + pedir.join(', ') + '), mas a resposta não mudaria a ordem abaixo.';
       } else {
         ops = opcoesE(nivel); paciente = nivel;
-        if (osso === 'tm') { id = 'tm_' + nivel; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · ' + RT[nivel]; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: os papéis vêm de séries e de consenso.'; }
+        if (osso === 'tm') { id = 'tm_' + nivel; nome = 'Tubérculo maior isolado · ' + bandaTx + ' · ' + RT[nivel]; intro = 'Os ensaios randomizados não cobrem o tubérculo maior isolado: a ordem vem de séries e da opinião de especialistas.'; }
         else if (nivel === 'com') {
           id = osso === 'p2' ? 'simples' : (valgo ? 'valgo' : 'complexa');
           nome = (osso === 'p2' ? '60+ simples · ' : '60+ complexa · ') + NP[partes] + (valgo ? ', impactada em valgo' : '') + ' · com reserva';
@@ -1407,7 +1736,7 @@ var Core = (function () {
     if (calc) atencao.push('Para pesar o risco: existe uma calculadora externa de mortalidade em 1 ano, validada a partir de 65 anos. O app não calcula nem mostra esse número; o artigo traz o endereço.');
     return { versao: ESTRATO_VERSAO, id: id, nome: nome, intro: intro, osso: osso === 'p34' && valgo ? 'p34_valgo' : osso, paciente: paciente, reserva: { completa: rv.completa, faltam: rv.faltam }, marcas: marcas, marcasVisiveis: vis,
       atencao: atencao, calculadora: calc, semPapeis: semPapeis, semMedidas: semMed, pedir: pedir, opcoes: ops,
-      nota: semPapeis ? (ops && ops.length ? 'Sem o papel de cada opção, a ordem da lista não é preferência.' : '') : (res.level === 'ok' ? 'PADRÃO é o que a evidência apoia; as demais têm o papel escrito ao lado.' : 'Opções com o mesmo papel são equivalentes: a ordem entre elas não é preferência.') };
+      nota: semPapeis ? (ops && ops.length ? 'Até lá, a ordem da lista não é preferência.' : '') : (res.level === 'ok' ? (ops.some(function (o) { return o.semEnsaio && o.papel === 'P'; }) ? 'A primeira é o padrão do app; não há ensaio para este quadro.' : 'A primeira é a que a evidência apoia para este quadro.') : (degrausDe(ops).some(function (g) { return /empatada|Sem ensaio/.test(g); }) ? 'Entre as opções ' + (ops.some(function (o) { return o.semEnsaio; }) ? 'sem ensaio' : 'empatadas') + ', a ordem não é preferência.' : '')) };
   }
   /* o papel que o estrato dá a uma conduta (a marcada antes pelo residente, ou a feita pelo serviço): 'P', 'A', 'D', 'E', 'nao_listada', ou null sem estrato com papéis */
   function papelDe(conduta, est) {
@@ -1422,7 +1751,8 @@ var Core = (function () {
   /* o que fica gravado no caso quando o resultado abre (versão congelada da tabela) */
   function estratoCompacto(est, hora) {
     if (!est) return { versao: ESTRATO_VERSAO, id: 'sem_estrato', marcas: [], opcoes: '', riscoCompleto: null, hora: hora || null };
-    return { versao: est.versao, id: est.id, marcas: est.marcas.slice(), opcoes: papeisTexto(est.opcoes), riscoCompleto: est.reserva ? est.reserva.completa === true : null, hora: hora || null };
+    return { versao: est.versao, id: est.id, marcas: est.marcas.slice(), opcoes: papeisTexto(est.opcoes), riscoCompleto: est.reserva ? est.reserva.completa === true : null, hora: hora || null,
+      semEnsaio: est.opcoes.some(function (o) { return o.semEnsaio === true; }) || undefined };   /* para o painel dizer o mesmo rótulo que a tela mostrou */
   }
   function estratoLimpo(e) {
     if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
@@ -1430,7 +1760,7 @@ var Core = (function () {
     var d = (e.discordo && typeof e.discordo === 'object' && !Array.isArray(e.discordo)) ? e.discordo : null;
     return { versao: curto(e.versao, 8), id: curto(e.id, 40), marcas: (Array.isArray(e.marcas) ? e.marcas : []).filter(function (k) { return PRIORIDADE_MARCAS.indexOf(k) >= 0; }),
       opcoes: curto(e.opcoes, 120) || '', riscoCompleto: e.riscoCompleto === true ? true : (e.riscoCompleto === false ? false : null), hora: isoOuNada(e.hora),
-      discordo: d ? { motivo: umDe(d.motivo, DISCORDO_MOTIVOS), hora: isoOuNada(d.hora) } : null };
+      discordo: d ? { motivo: umDe(d.motivo, DISCORDO_MOTIVOS), hora: isoOuNada(d.hora) } : null, semEnsaio: e.semEnsaio === true || undefined };
   }
 
   /* Algoritmo de St. Gallen, versão de 2019, lido do fluxograma reproduzido em Moosmann 2026. */
@@ -1621,7 +1951,7 @@ var Core = (function () {
     { n: 'Iyengar 2011 e Martínez 2021', u: SRC.martinez.u, quem: 'Revisão de 650 pacientes sem cirurgia, e ensaio de imobilização por uma ou três semanas.', achado: 'Consolidação de 98% e Constant médio de 74. Uma semana de imobilização não mudou dor nem função até dois anos.' },
     { n: 'Hoskins & Haase 2026', u: SRC.hoskins.u, quem: 'Revisão dos limiares em uso.', achado: 'Nenhum corte em milímetros ou graus foi validado como critério de tratamento em ensaio randomizado.' },
     { n: 'Green 2022', u: SRC.green22.u, quem: 'Fratura-luxação do úmero proximal com tentativa de redução fechada no PS.', achado: 'Com traço no colo sem desvio, a redução no PS desviou o traço em 6 de 8 casos. Não reduzir no PS com traço no colo; TC antes.' },
-    { n: 'Mackenzie 2021', u: SRC.mackenzie21.u, quem: 'Luxação anterior com fratura isolada da tuberosidade maior, reduzida no PS.', achado: 'Redução no PS bem-sucedida em 86%, com propagação do traço para o colo em 0,5%. Raio-X depois da redução.' },
+    { n: 'Mackenzie 2021', u: SRC.mackenzie21.u, quem: 'Luxação glenoumeral com fratura da tuberosidade associada, reduzida no PS só depois de duas incidências adequadas.', achado: 'Redução no PS bem-sucedida em 162 de 188 (86%), com propagação do traço para o colo em 0,5%. O resumo não separa a luxação anterior da posterior.' },
     { n: 'Kriechling 2024', u: SRC.kriechling24.u, quem: 'Lesão arterial em fratura do úmero proximal.', achado: 'Diáfise medializada com separação completa: razão de chances de 39,5; fratura-luxação: 5,0. Os sinais clássicos de isquemia distal muitas vezes faltam.' },
     { n: 'Matheron 2024', u: SRC.matheron24.u, quem: 'Fraturas de 3 ou 4 partes tratadas sem cirurgia.', achado: 'Varo abaixo de 115° e tuberosidade maior desviada mais de 5 mm associados a pior Oxford Shoulder Score.' },
     { n: 'Miquel 2024 e Hanisch 2026', u: SRC.miquel24.u, quem: 'Dois ensaios randomizados: reversa contra não operatório em 3 ou 4 partes (acima de 70 anos; de 60 a 90 anos).', achado: 'Constant de 61,2 contra 52,4 (diferença de 8,8); WOOS de 76,9 contra 56,2, com 3 pseudartroses e 5 migrações para cirurgia no não operatório. O segundo é pequeno.' },
@@ -2305,7 +2635,7 @@ var Core = (function () {
 
   return { fotoDestino: fotoDestino, fotosDestinos: fotosDestinos, fotoProxima: fotoProxima, vistasDoCaso: vistasDoCaso, FILA: FILA, filaDoCtx: filaDoCtx, filaMarca: filaMarca, filaPodeEnviar: filaPodeEnviar, filaDepois: filaDepois, filaEspera: filaEspera, filaErro: filaErro,
     filaDescartavel: filaDescartavel, filaJunta: filaJunta, rascunhoDeOutroResidente: rascunhoDeOutroResidente, travadoDeResidente: travadoDeResidente, soAqui: soAqui, soAquiTexto: soAquiTexto, abaEndereco: abaEndereco, abaDoEndereco: abaDoEndereco,
-    iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaL1Guardado: iaL1Guardado, iaLeitura: iaLeitura, iaVistas: iaVistas, iaSoForaDoAP: iaSoForaDoAP, coerencia: coerencia, medidasDaConduta: medidasDaConduta, gtForaTexto: gtForaTexto, IA_NOTA: IA_NOTA, LEAD_SEM_FX: LEAD_SEM_FX, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
+    versaoAntes: versaoAntes, iaPergunta1: iaPergunta1, iaPergunta2: iaPergunta2, iaPreenche: iaPreenche, iaSugere: iaSugere, iaL1Guardado: iaL1Guardado, iaLeitura: iaLeitura, iaVistas: iaVistas, iaSoForaDoAP: iaSoForaDoAP, coerencia: coerencia, medidasDaConduta: medidasDaConduta, gtForaTexto: gtForaTexto, IA_NOTA: IA_NOTA, LEAD_SEM_FX: LEAD_SEM_FX, iaConfirmar: iaConfirmar, IA_CAMPOS: IA_CAMPOS, versaoAntes: versaoAntes, sgaLinha: sgaLinha,
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
     treinoExclui: treinoExclui, treinoHash: treinoHash, treinoOrdem: treinoOrdem, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
@@ -2315,7 +2645,8 @@ var Core = (function () {
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
     ESCALA: ESCALA, escala: escala, DEFINICOES: DEFINICOES, ROT: ROT, ERRO_MED: ERRO_MED, SEM_SUGESTAO: SEM_SUGESTAO, opcoesConduta: opcoesConduta, opcoesNota: opcoesNota, sgaLinha: sgaLinha, anguloNeutro: anguloNeutro, MC: MC, incerteza: incerteza, computeMeasures: computeMeasures, interpret: interpret, evaluate: evaluate, sga2019: sga2019, photoQuality: photoQuality, moirePico: moirePico, moireNota: moireNota, fmt: fmt, has: has, circle3: circle3, DUPLA_IDS: DUPLA_IDS, mediaPontos: mediaPontos, marcacaoDupla: marcacaoDupla, segundosEntre: segundosEntre, NIVEIS: NIVEIS, CONDUTA_ANTES: CONDUTA_ANTES,
     ANOS_RES: ANOS_RES, PARTES_NEER: PARTES_NEER, LUX_CONF: LUX_CONF, CONDUTAS_FEITAS: CONDUTAS_FEITAS, FONTES_RES: FONTES_RES, VIU_APP: VIU_APP, grupoConduta: grupoConduta,
-    previaLimpa: previaLimpa, desfechoLimpo: desfechoLimpo, estudoCompacto: estudoCompacto, acertoCaso: acertoCaso, resumoAcertos: resumoAcertos, textoAcertos: textoAcertos,
+    notasComparacao: notasComparacao, degrausDe: degrausDe, iaAteTrava: iaAteTrava, antesDe: antesDe, efeitoDe: efeitoDe, foiParaOApp: foiParaOApp, foraDaConta: foraDaConta, textoFora: textoFora, mesmaConduta: mesmaConduta, soEspecialista: soEspecialista, frasesDe: frasesDe, ITENS_COMPARA: ITENS_COMPARA, ITEM_NOME: ITEM_NOME, desfechoTexto: desfechoTexto, previaLimpa: previaLimpa, depoisLimpo: depoisLimpo, condutaAppLimpa: condutaAppLimpa, condutaDepoisLimpa: condutaDepoisLimpa, comparaLeitura: comparaLeitura, decisaoLeitura: decisaoLeitura, condutaDoApp: condutaDoApp, comparaCaso: comparaCaso,
+    resumoEfeito: resumoEfeito, textoEfeito: textoEfeito, marcadosPorVoce: marcadosPorVoce, linhasComparacao: linhasComparacao, planilhaComparacao: planilhaComparacao, COMPARACAO_COLUNAS: COMPARACAO_COLUNAS, desfechoLimpo: desfechoLimpo, estudoCompacto: estudoCompacto, acertoCaso: acertoCaso, resumoAcertos: resumoAcertos, textoAcertos: textoAcertos, marcadosPorVoce: marcadosPorVoce,
     PLANILHA_COLUNAS: PLANILHA_COLUNAS, planilhaResidentes: planilhaResidentes, horaLocal: horaLocal,
     estratoDo: estratoDo, ESTRATO_VERSAO: ESTRATO_VERSAO, PAPEIS: PAPEIS, papelDe: papelDe, estratoCompacto: estratoCompacto, estratoLimpo: estratoLimpo, reservaDo: reservaDo,
     MARCA_NOME: MARCA_NOME, MARCA_TEXTO: MARCA_TEXTO, DISCORDO_MOTIVOS: DISCORDO_MOTIVOS, TC_STATUS: TC_STATUS, HS_RES: HS_RES };
@@ -2332,3 +2663,4 @@ export const treinoOrdem = m.exports.treinoOrdem;
 export const ANOS_RES = m.exports.ANOS_RES;
 export const desfechoLimpo = m.exports.desfechoLimpo;
 export const estudoCompacto = m.exports.estudoCompacto;
+export const versaoAntes = m.exports.versaoAntes;

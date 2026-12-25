@@ -59,10 +59,22 @@ def desfecho_limpo(caso):
         return None
     r = {}
     for k, ok in (('partes', ('1', '2', '3', '4')), ('luxacao', ('nao', 'anterior', 'posterior')), ('conduta', CONDUTAS),
-                  ('fonte', ('tc', 'cirurgia', 'staff', 'dois_staff', 'outro')), ('viuApp', ('sim', 'nao', 'nao_sei'))):
-        if d.get(k) in ok:
+                  ('fonte', ('tc', 'cirurgia', 'staff', 'dois_staff', 'outro')), ('viuApp', ('sim', 'nao', 'nao_sei')),
+                  ('headSplit', ('sim', 'nao', 'nao_avaliado')), ('fratura', ('sim', 'nao')), ('condutaDe', ('especialista',))):
+        if isinstance(d.get(k), str) and d[k] in ok:
             r[k] = d[k]
-    if not (r.get('partes') or r.get('luxacao') or r.get('conduta')):
+    if r.get('partes'):
+        r['fratura'] = 'sim'
+    onde = [t for t in ('cc', 'tm', 'tme', 'ca') if isinstance(d.get('tracos'), list) and t in d['tracos']]   # 0.31: onde era a fratura
+    if onde and r.get('fratura') != 'nao':
+        r['fratura'], r['tracos'] = 'sim', onde
+    if not r.get('conduta'):
+        r.pop('condutaDe', None)
+    if d.get('feita') in CONDUTAS:   # 0.31: a conduta do primeiro atendimento, quando a opinião do especialista entrou por cima
+        r['feita'] = d['feita']
+    if isinstance(d.get('viuRespostas'), bool):   # 0.31: o responsável abriu as respostas do residente e do app antes de marcar?
+        r['viuRespostas'] = d['viuRespostas']
+    if not (r.get('partes') or r.get('luxacao') or r.get('conduta') or r.get('fratura')):
         return None
     return {'resultado': r, 'quem': caso.get('desfechoQuem') if caso.get('desfechoQuem') in ('residente', 'responsavel') else None,
             'em': caso.get('desfechoEm')[:40] if isinstance(caso.get('desfechoEm'), str) else None,

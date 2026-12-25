@@ -62,5 +62,5 @@ fs.writeFileSync(path.join(root, 'servidor', 'src', 'nucleo.js'),
   'export const iaPergunta1 = m.exports.iaPergunta1;\nexport const iaPergunta2 = m.exports.iaPergunta2;\n' +
   'export const VERSAO = m.exports.VERSAO;\n' +
   'export const treinoLeitura = m.exports.treinoLeitura;\nexport const treinoFalta = m.exports.treinoFalta;\nexport const treinoOrdem = m.exports.treinoOrdem;\n' +
-  'export const ANOS_RES = m.exports.ANOS_RES;\nexport const desfechoLimpo = m.exports.desfechoLimpo;\nexport const estudoCompacto = m.exports.estudoCompacto;\n');
+  'export const ANOS_RES = m.exports.ANOS_RES;\nexport const desfechoLimpo = m.exports.desfechoLimpo;\nexport const estudoCompacto = m.exports.estudoCompacto;\nexport const versaoAntes = m.exports.versaoAntes;\n');
 console.log('servidor/src/nucleo.js gerado');
