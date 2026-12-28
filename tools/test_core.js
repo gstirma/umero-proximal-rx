@@ -1441,7 +1441,7 @@ async function testaSw() {
   const res = (nome, ok) => ({ nome, ok: ok !== false, type: 'basic', clone() { return this; } });
   const corre = (p, ms) => Promise.race([p, new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(() => r('ESPERANDO'))))) ]);
   try {
-    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.32'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
+    chk('sw: o nome do cache mudou e leva a versão do app', /const CACHE = 'uprx-0\.33'/.test(src) && src.includes("'uprx-" + C.VERSAO), (src.match(/const CACHE = '([^']+)'/) || [])[1]);
     chk('sw: o motor do leitor não passa pelo cache do app (o navegador e o app guardam o deles), e o modelo é rota /api/', /onnxruntime-web/.test(src) && !/wasm|modelo\//i.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'sem respondWith');
     { const b = monta(); let ate = null; b.ouv.activate({ waitUntil(p) { ate = p; } }); await ate;
       chk('sw: na ativação apaga só os caches antigos deste app (uprx-), não os de outro app no mesmo endereço', b.apagados.join() === 'uprx-v3,uprx-0.21,uprx-0.21b', b.apagados.join()); }
@@ -2154,7 +2154,19 @@ async function testaSw() {
 }
 
 testaSw().then(() => {
-  chk('versão do app',C.VERSAO === '0.32', C.VERSAO);
+  chk('versão do app',C.VERSAO === '0.33', C.VERSAO);
+  { /* 0.33: a redução da foto é do app, igual em todo aparelho */
+    const ui = html.match(/<script>([\s\S]*?)<\/script>\s*$/)[1], ent = ui.slice(ui.indexOf('function ltEntrada('), ui.indexOf('/* as notas, as partes e os mapas'));
+    chk('0.33: a entrada do leitor não usa a redução do navegador', ent.length > 200 && !/drawImage/.test(ent) && /C\.reduzArea\(C\.cinza\(/.test(ent), ent.length);
+    chk('0.33: a foto grande também é reduzida pelo app, com a do navegador só de reserva', /C\.reduzFoto\(W, H, c\.width, c\.height/.test(ui) && /if \(!feita\) g\.drawImage\(im, 0, 0, c\.width, c\.height\);/.test(ui), '');
+    const W = 701, H = 613, px = new Uint8ClampedArray(W * H * 4); let u = 7; for (let i = 0; i < px.length; i++) { u = (u * 1103515245 + 12345) % 2147483648; px[i] = i % 4 === 3 ? 255 : u >> 16; }
+    const ped = [], faixa = (y, n) => { ped.push([y, n]); return px.subarray(y * W * 4, (y + n) * W * 4); };
+    for (const [w, h] of [[400, 350], [233, 204], [700, 612]]) { const o = C.reduzFoto(W, H, w, h, faixa); let pior = 0; for (let a = 0; a < 3; a++) { const g = new Uint8Array(W * H); for (let j = 0; j < g.length; j++) g[j] = px[4 * j + a]; const e = C.reduzArea(g, W, H, w, h); for (let j = 0; j < e.length; j++) pior = Math.max(pior, Math.abs(e[j] - o[4 * j + a])); } chk('0.33: a foto em faixas, a ' + w + 'x' + h + ', é a média por área em cada cor', pior <= 1 && o.length === w * h * 4 && o[3] === 255, pior); }
+    chk('0.33: pede a foto em faixas de no máximo 256 linhas, sem pular nenhuma', ped.every((p) => p[1] <= 256) && ped.slice(0, 3).reduce((a, p) => a + p[1], 0) === H, ped.slice(0, 3));
+    const g4 = Uint8Array.from([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160]); chk('0.33: 4x4 para 2x2 é a média de cada quadrado', [...C.reduzArea(g4, 4, 4, 2, 2)].join() === '35,55,115,135', [...C.reduzArea(g4, 4, 4, 2, 2)]);
+    chk('0.33: ampliar é bilinear, e o mesmo tamanho não muda nada', [...C.reduzArea(Uint8Array.from([0, 100]), 2, 1, 4, 1)].join() === '0,25,75,100' && C.reduzArea(g4, 4, 4, 4, 4) === g4, [...C.reduzArea(Uint8Array.from([0, 100]), 2, 1, 4, 1)]);
+    chk('0.33: tons de cinza com os pesos do treino', [...C.cinza([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 90, 90, 90, 255])].join() === '76,150,29,90', '');
+  }
 
   chk('todo ponto tem exemplo',C.LANDMARKS.every(l => C.SAMPLE_PTS[l.id]), C.LANDMARKS.length + ' pontos');
   console.log(fail ? fail + ' FALHAS' : 'TUDO OK');

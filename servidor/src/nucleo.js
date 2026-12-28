@@ -4,7 +4,7 @@ const m = { exports: {} };
 
 /* Núcleo sem DOM: pontos, geometria, leitura das medidas e regras do rascunho. */
 var Core = (function () {
-  var VERSAO = '0.32';
+  var VERSAO = '0.33';
   var VIEWS = {
     ap: { nome: 'AP', titulo: 'Pontos na incidência AP' },
     pf: { nome: 'Perfil', titulo: 'Pontos no perfil escapular' },
@@ -2088,6 +2088,46 @@ var Core = (function () {
     var k = L / Math.max(ret.w, ret.h);
     return { k: k, ox: Math.floor((L - Math.max(1, Math.round(ret.w * k))) / 2), oy: Math.floor((L - Math.max(1, Math.round(ret.h * k))) / 2) };
   }
+  /* 0.33: a redução da foto é do próprio app, com a média por área usada no treino. A do navegador muda de aparelho para aparelho, e a mesma foto dava
+     notas diferentes no iPhone e no Android. */
+  function cinza(px) {   /* pixels da tela (vermelho, verde, azul e opacidade) em tons de cinza de 0 a 255 */
+    var n = px.length >> 2, g = new Uint8Array(n), i, j;
+    for (i = 0, j = 0; j < n; i += 4, j++) g[j] = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    return g;
+  }
+  /* g: cinza de 8 bits, W por H, linha a linha; devolve w por h. Média por área ao reduzir, bilinear ao ampliar (INTER_AREA e INTER_LINEAR, no treino) */
+  function reduzArea(g, W, H, w, h) {
+    if (w === W && h === H) return g;
+    var pesos = function (N, n) {
+      var e = N / n, l = [], i, a, b, p, k, s;
+      for (i = 0; i < n; i++) {
+        if (e < 1) { p = (i + 0.5) * e - 0.5; a = Math.max(0, Math.min(N - 1, Math.floor(p))); b = Math.min(N - 1, a + 1); s = Math.max(0, Math.min(1, p - a)); l.push([a, b > a ? [1 - s, s] : [1]]); continue; }
+        a = i * e; b = Math.min(N, (i + 1) * e); k = Math.floor(a); p = [];
+        for (s = k; s < b - 1e-9; s++) p.push((Math.min(b, s + 1) - Math.max(a, s)) / e);
+        l.push([k, p]);
+      }
+      return l;
+    };
+    var px = pesos(W, w), py = pesos(H, h), t = new Float32Array(w * H), o = new Uint8Array(w * h), x, y, k, s, q, d;
+    for (y = 0; y < H; y++) for (x = 0; x < w; x++) { q = px[x][1]; d = y * W + px[x][0]; s = 0; for (k = 0; k < q.length; k++) s += q[k] * g[d + k]; t[y * w + x] = s; }
+    for (y = 0; y < h; y++) { q = py[y][1]; d = py[y][0]; for (x = 0; x < w; x++) { s = 0; for (k = 0; k < q.length; k++) s += q[k] * t[(d + k) * w + x]; o[y * w + x] = Math.max(0, Math.min(255, Math.round(s))); } }
+    return o;
+  }
+  /* a foto grande, em cor e em faixas de linhas, para não abrir a imagem inteira de uma vez no celular. faixa(y, n): os pixels de n linhas inteiras, a partir da linha y */
+  function reduzFoto(W, H, w, h, faixa) {
+    var ex = W / w, ey = H / h, s = new Float32Array(w * h * 3), l = new Float32Array(w * 3), o = new Uint8ClampedArray(w * h * 4), ini = [], pes = [], N = 256, x, y, k, i, j, a, b, q;
+    for (x = 0; x < w; x++) { a = x * ex; b = Math.min(W, a + ex); ini.push(Math.floor(a)); q = []; for (k = Math.floor(a); k < b - 1e-9; k++) q.push((Math.min(b, k + 1) - Math.max(a, k)) / ex); pes.push(q); }
+    for (var y0 = 0; y0 < H; y0 += N) {
+      var n = Math.min(N, H - y0), f = faixa(y0, n);
+      for (y = 0; y < n; y++) {
+        for (x = 0; x < w; x++) { var r = 0, v = 0, u = 0, p; q = pes[x]; i = (y * W + ini[x]) * 4; for (k = 0; k < q.length; k++, i += 4) { p = q[k]; r += p * f[i]; v += p * f[i + 1]; u += p * f[i + 2]; } l[3 * x] = r; l[3 * x + 1] = v; l[3 * x + 2] = u; }
+        a = (y0 + y) / ey; b = (y0 + y + 1) / ey;
+        for (j = Math.floor(a); j < h && j < b - 1e-9; j++) { p = Math.min(b, j + 1) - Math.max(a, j); for (k = j * w * 3, i = 0; i < l.length; i++) s[k + i] += p * l[i]; }
+      }
+    }
+    for (i = 0, j = 0; i < s.length; i += 3, j += 4) { o[j] = Math.round(s[i]); o[j + 1] = Math.round(s[i + 1]); o[j + 2] = Math.round(s[i + 2]); o[j + 3] = 255; }
+    return o;
+  }
   /* a caixa de um mapa de n por n: a mancha que contém o ponto mais quente, acima de corte x máximo. De 0 a 1 no quadrado; null com o mapa frio (caixa_do_mapa, no treino) */
   function caixaDoMapa(v, n, corte, piso) {
     var p = 0, i, m; for (i = 1; i < n * n; i++) if (v[i] > v[p]) p = i;
@@ -2716,7 +2756,7 @@ var Core = (function () {
     TREINO_TRACOS: TREINO_TRACOS, ehTreino: ehTreino, treinoEntrada: treinoEntrada, treinoLeitura: treinoLeitura, treinoFalta: treinoFalta, treinoPreenche: treinoPreenche, treinoSaida: treinoSaida,
     TREINO_ESQUEMA: TREINO_ESQUEMA, TREINO_MOTIVOS: TREINO_MOTIVOS, TREINO_LUX: TREINO_LUX, TREINO_INCID: TREINO_INCID, TREINO_LEITORES: TREINO_LEITORES, TREINO_RELER: TREINO_RELER,
     treinoExclui: treinoExclui, treinoHash: treinoHash, neerSugerido: neerSugerido, txFaixa: txFaixa, acertoApp: acertoApp, treinoOrdem: treinoOrdem, treinoBlocos: treinoBlocos, TREINO_BLOCO: TREINO_BLOCO, treinoResumo: treinoResumo, treinoTexto: treinoTexto, planilhaTreino: planilhaTreino, treinoForm: treinoForm, treinoIgual: treinoIgual, treinoHistorico: treinoHistorico, treinoReler: treinoReler,
-    RE_MODELO: RE_MODELO, leitorValido: leitorValido, encaixe: encaixe, caixaDoMapa: caixaDoMapa, voltaCaixa: voltaCaixa, leitorRecorte: leitorRecorte, leitorCorteFora: leitorCorteFora, leitorLe: leitorLe, leitorNota: leitorNota, propostaSe: propostaSe, propostaCompacta: propostaCompacta, PARTES_SE: PARTES_SE, TIT_DUV_FX: TIT_DUV_FX, LEAD_DUV_FX: LEAD_DUV_FX,
+    RE_MODELO: RE_MODELO, leitorValido: leitorValido, encaixe: encaixe, cinza: cinza, reduzArea: reduzArea, reduzFoto: reduzFoto, caixaDoMapa: caixaDoMapa, voltaCaixa: voltaCaixa, leitorRecorte: leitorRecorte, leitorCorteFora: leitorCorteFora, leitorLe: leitorLe, leitorNota: leitorNota, propostaSe: propostaSe, propostaCompacta: propostaCompacta, PARTES_SE: PARTES_SE, TIT_DUV_FX: TIT_DUV_FX, LEAD_DUV_FX: LEAD_DUV_FX,
     iaLe1: iaLe1, iaLe2: iaLe2, iaRecorte: iaRecorte, iaJunta: iaJunta, circuloAjustado: circuloAjustado,
     REGIOES: REGIOES, normRegiao: normRegiao, regioesSaida: regioesSaida, regioesEntrada: regioesEntrada, regioesFaltando: regioesFaltando,
     VERSAO: VERSAO, VIEWS: VIEWS, GROUPS: GROUPS, LANDMARKS: LANDMARKS, SAMPLE_PTS: SAMPLE_PTS, T: T, QT: QT, SRC: SRC, LIMIARES: LIMIARES, EVID: EVID,
